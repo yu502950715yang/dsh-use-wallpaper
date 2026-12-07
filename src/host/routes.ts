@@ -334,7 +334,7 @@ function readBody(
 export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions): void {
   ctx.inject(['webServer'], (httpCtx: any) => {
     const rawServer = httpCtx.webServer;
-    // S2 加固（2026-11-10）：记录「GUI 页面的 Host」——非 /web 路由被请求时记下（上限 8，FIFO）。
+    // S2 加固（2026-11-10）：记录「GUI 页面的 Host」——非 /web 路由被请求时记下（上限 64，超出忽略、不淘汰）。
     // /wallpapers/web 若收到这些 Host 的请求，说明壁纸 iframe 自我导航回 GUI origin 想拿壁纸文档
     // （此时新文档 origin = GUI origin 且 sandbox 的 allow-same-origin 仍在 ⇒ 可访问 parent.document）⇒ 403。
     // 壁纸 iframe 的承载 origin 是「另一回环主机名」（dsh web）或「宿主 transport origin」（桌面壳），
@@ -345,15 +345,13 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
     // （dsh web 的 GUI、以及壁纸自我导航逃逸）都带它。1.0 设计文档「桌面版不参与 HTTP Host 判定」的
     // 意图由本判据落实；若把代理请求也登记，桌面 iframe（承载 origin = 宿主 HTTP origin）会恒 403。
     const guiHosts = new Set<string>();
+    const GUI_HOST_MAX = 64;
+    // 只增不淘汰：淘汰会让跨站请求伪造别名 Host 把真正的 GUI Host 挤出集合，从而绕过 403。
     const rememberGuiHost = (req: any): void => {
       if (typeof req?.headers?.['sec-fetch-site'] !== 'string') return;
       const host = String(req?.headers?.host ?? '').trim().toLowerCase();
-      if (!host || guiHosts.has(host)) return;
+      if (!host || guiHosts.has(host) || guiHosts.size >= GUI_HOST_MAX) return;
       guiHosts.add(host);
-      if (guiHosts.size > 8) {
-        const oldest = guiHosts.values().next().value;
-        if (oldest) guiHosts.delete(oldest);
-      }
     };
     // 统一包装 register：非 /web 路由在入口记录 GUI Host；/web 自身不记录（否则会把自己判成 GUI）。
     const server = {

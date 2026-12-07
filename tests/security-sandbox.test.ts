@@ -201,6 +201,25 @@ describe('S2：/wallpapers/web 承载 Host 绑定', () => {
     );
     expect(res.statusCode).toBe(200);
   });
+
+  it('别名 Host 不能把已登记的 GUI host 挤出', async () => {
+    seedWeb('w1');
+    register('');
+    await routes.get('/wallpapers/list')!(
+      makeReq('/wallpapers/list', { host: '127.0.0.1:58769', 'sec-fetch-site': 'same-origin' }), makeRes(),
+    );
+    // 壁纸 iframe 可跨站请求并伪造 Host 头：连续登记别名不得淘汰真正的 GUI Host
+    for (let i = 0; i < 8; i++) {
+      await routes.get('/wallpapers/list')!(
+        makeReq('/wallpapers/list', { host: `h${i}.localhost:58769`, 'sec-fetch-site': 'cross-site' }), makeRes(),
+      );
+    }
+    const res = makeRes();
+    await routes.get('/wallpapers/web')!(
+      makeReq('/wallpapers/web/w1/index.html', { host: '127.0.0.1:58769' }), res,
+    );
+    expect(res.statusCode).toBe(403);
+  });
 });
 
 describe('S2：危险 MIME 收紧 + nosniff', () => {
