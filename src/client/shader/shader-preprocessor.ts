@@ -195,10 +195,14 @@ export function normalizeFloatIntLiterals(src: string): string {
   // 剩余裸 int 字面量补 .0（浮点上下文；1.0 之类已有小数点的不会被匹配，
   // 因为数字前不允许 . 或字母、数字后不允许 . 或字母）
   out = out.replace(/(?<![\w.])-?\d+(?![\w.])/g, (m) => `${m}.0`);
-  // 还原保护段
-  protectedBlocks.forEach((block, i) => {
-    out = out.replace(`__WEI_PROTECTED_${i.toString(36)}__`, block);
-  });
+  // 还原保护段：函数式替换避免块内 `$&`/`$1` 被当成替换模式；递归解析嵌套占位符
+  const restore = (text: string, maxIndex: number): string =>
+    text.replace(/__WEI_PROTECTED_([0-9a-z]+)__/g, (whole, i: string) => {
+      const idx = parseInt(i, 36);
+      // 只跟随更早创建的块（正常嵌套）；自引用/超前引用只可能是源码字面量，原样保留以防环
+      return idx < maxIndex ? restore(protectedBlocks[idx] ?? '', idx) : whole;
+    });
+  out = restore(out, protectedBlocks.length);
   return out;
 }
 
@@ -654,12 +658,20 @@ export function preprocessWeShader(source: string, combos: Record<string, number
   // 嵌套头迭代展开至稳定：common_composite.h 内含 #include "common.h"/
   // "common_blending.h"，单趟 Object.entries 循环会残留（composite 键序在
   // common 之后，内层 include 的展开时机已过）——头自带 #ifndef guard 防
-  // 重复定义，迭代安全。
+  // 重复定义，迭代安全。展开次数与输出体积设硬上限，超限抛错（调用方 catch 跳过该 pass）。
+  const MAX_INCLUDE_EXPANSIONS = 64;
+  const MAX_SHADER_BYTES = 4 * 1024 * 1024;
+  let expansions = 0;
   let prev: string;
   do {
     prev = out;
     for (const [name, header] of Object.entries(WE_HEADERS)) {
-      out = out.split(`#include "${name}"`).join(markHeaderText(header));
+      const needle = `#include "${name}"`;
+      if (!out.includes(needle)) continue;
+      expansions += out.split(needle).length - 1;
+      if (expansions > MAX_INCLUDE_EXPANSIONS) throw new Error('shader include budget exceeded');
+      out = out.split(needle).join(markHeaderText(header));
+      if (out.length > MAX_SHADER_BYTES) throw new Error('shader too large after include expansion');
     }
   } while (out !== prev);
   // WE 引擎对所有效果 shader 隐式提供基础函数头（common.h）：

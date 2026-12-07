@@ -35059,9 +35059,11 @@ function normalizeFloatIntLiterals(src) {
   out = out.replace(/(?:==|!=|<=|>=|<|>)\s*-?\d+(?![\w.])/g, protect);
   out = out.replace(/\d\.?\d*[eE][+-]?\d+/g, protect);
   out = out.replace(/(?<![\w.])-?\d+(?![\w.])/g, (m) => `${m}.0`);
-  protectedBlocks.forEach((block, i) => {
-    out = out.replace(`__WEI_PROTECTED_${i.toString(36)}__`, block);
+  const restore = (text, maxIndex) => text.replace(/__WEI_PROTECTED_([0-9a-z]+)__/g, (whole, i) => {
+    const idx = parseInt(i, 36);
+    return idx < maxIndex ? restore(protectedBlocks[idx] ?? "", idx) : whole;
   });
+  out = restore(out, protectedBlocks.length);
   return out;
 }
 function floatifyIntVarUses(src) {
@@ -35396,11 +35398,19 @@ function preprocessWeShader(source, combos) {
   });
   let out = fixHlslImplicitVectorTruncation(src);
   const hadExplicitCommon = out.includes('#include "common.h"');
+  const MAX_INCLUDE_EXPANSIONS = 64;
+  const MAX_SHADER_BYTES = 4 * 1024 * 1024;
+  let expansions = 0;
   let prev;
   do {
     prev = out;
     for (const [name, header] of Object.entries(WE_HEADERS)) {
-      out = out.split(`#include "${name}"`).join(markHeaderText(header));
+      const needle = `#include "${name}"`;
+      if (!out.includes(needle)) continue;
+      expansions += out.split(needle).length - 1;
+      if (expansions > MAX_INCLUDE_EXPANSIONS) throw new Error("shader include budget exceeded");
+      out = out.split(needle).join(markHeaderText(header));
+      if (out.length > MAX_SHADER_BYTES) throw new Error("shader too large after include expansion");
     }
   } while (out !== prev);
   if (!hadExplicitCommon) {

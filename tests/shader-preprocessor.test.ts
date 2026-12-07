@@ -1,7 +1,7 @@
 // tests/shader-preprocessor.test.ts
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { preprocessWeShader, extractUniformAnnotations, reconcileVaryingDeclarations } from '../src/client/shader/shader-preprocessor.js';
+import { preprocessWeShader, extractUniformAnnotations, reconcileVaryingDeclarations, normalizeFloatIntLiterals } from '../src/client/shader/shader-preprocessor.js';
 import { WE_HEADERS } from '../src/client/shader/we-headers.js';
 
 const waterwavesFrag = (() => {
@@ -229,6 +229,33 @@ describe('preprocessWeShader', () => {
     expect(out).toContain('ApplyCompositeOffset');
     expect(out).toContain('ApplyBlending');  // 内层 common_blending.h 已展开
     expect(out).toContain('greyscale');      // 内层 common.h 已展开
+  });
+});
+
+// ── 预算上限（Task 6）：include 放大与输出体积必须有硬上限，超限抛错由调用方 catch 跳过该 pass ──
+describe('preprocessWeShader 预算上限', () => {
+  it('include 放大超限直接拒绝', () => {
+    const src = Array.from({ length: 200 }, () => '#include "common.h"').join('\n') + '\nvoid main(){}';
+    expect(() => preprocessWeShader(src, {})).toThrow(/shader too large|include budget/);
+  });
+  it('展开后输出超 4 MiB 直接拒绝', () => {
+    const src = `// ${'x'.repeat(4 * 1024 * 1024)}\n#include "common.h"\nvoid main(){}`;
+    expect(() => preprocessWeShader(src, {})).toThrow(/shader too large/);
+  });
+});
+
+describe('normalizeFloatIntLiterals 保护段还原', () => {
+  it('保护段还原不解释 $&', () => {
+    const out = normalizeFloatIntLiterals('int x = $&;\nvoid main(){}');
+    expect(out).toContain('int x = $&;');
+  });
+  it('嵌套保护段不泄漏占位符', () => {
+    const out = normalizeFloatIntLiterals('int a[2];\nvoid main(){}');
+    expect(out).toBe('int a[2];\nvoid main(){}');
+  });
+  it('源码里的占位符字面量不触发无限递归', () => {
+    const src = 'int a[__WEI_PROTECTED_0__];\nvoid main(){}';
+    expect(normalizeFloatIntLiterals(src)).toBe(src);
   });
 });
 
