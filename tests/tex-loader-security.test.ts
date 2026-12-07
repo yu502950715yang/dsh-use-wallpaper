@@ -2,6 +2,7 @@ import { describe, expect, it, afterEach } from 'vitest';
 import { makeTex } from './fixtures/make-tex.js';
 import {
   parseTex, setTexBudget, getTexBudget, DEFAULT_TEX_BUDGET, expectedDecompressedBytes, TEX_FORMAT,
+  textureFromTex,
 } from '../src/client/tex-loader.js';
 
 // S3 加固回归（2026-11-10）：纹理解压预算与「按 format+尺寸推导分配」。
@@ -124,5 +125,54 @@ describe('S3：预算可配置（profile config 调整后立即生效）', () =>
   it('非法配置值（0 / 负数 / NaN）回退默认值', () => {
     setTexBudget({ maxMipBytes: 0, maxTextureBytes: Number.NaN, maxMipCount: -5, maxDimension: 0 });
     expect(getTexBudget()).toEqual(DEFAULT_TEX_BUDGET as unknown as Record<string, number>);
+  });
+});
+
+// Task 5：非 LZ4 载荷同样不可信——按 format+宽高推导尺寸校验；短数据不得进入翻转（会越界抛错）。
+describe('Task 5：非 LZ4 尺寸校验与短数据守卫', () => {
+  it('非 LZ4 载荷小于推导尺寸 → 拒绝（不按 header 分配 1GB）', () => {
+    const buf = makeTex({
+      format: TEX_FORMAT.RGBA8888,
+      imageWidth: 4096,
+      imageHeight: 4096,
+      images: [[{ width: 4096, height: 4096, data: new Uint8Array(0) }]],
+    });
+    expect(parseTex(buf)).toBeNull();
+  });
+
+  it('非 LZ4 载荷等于推导尺寸（正常素材）→ 正常解析（零误伤）', () => {
+    const raw = new Uint8Array(8 * 8 * 4).fill(5);
+    const buf = makeTex({ format: TEX_FORMAT.RGBA8888, images: [[mip(8, 8, raw)]] });
+    const info = parseTex(buf)!;
+    expect(info.mipmaps[0]!.data).toEqual(raw);
+  });
+
+  it('头部 ImageWidth/ImageHeight 超 maxDimension → null（防止 crop 用巨大 map）', () => {
+    setTexBudget({ maxDimension: 64 });
+    const buf = makeTex({
+      format: TEX_FORMAT.RGBA8888,
+      imageWidth: 4096,
+      imageHeight: 4096,
+      images: [[mip(8, 8, new Uint8Array(8 * 8 * 4))]],
+    });
+    expect(parseTex(buf)).toBeNull();
+  });
+
+  it('textureFromTex 对短像素数据返回 null（不再抛 RangeError）', async () => {
+    const info = {
+      width: 16, height: 16, textureWidth: 16, textureHeight: 16,
+      format: TEX_FORMAT.RGBA8888, flags: 0, imageFormat: -1,
+      mipmaps: [{ width: 16, height: 16, data: new Uint8Array(4) }],
+    } as never;
+    expect(await textureFromTex(info)).toBeNull();
+  });
+
+  it('textureFromTex 对短 DXT 块数据返回 null（块行翻转不越界）', async () => {
+    const info = {
+      width: 16, height: 16, textureWidth: 16, textureHeight: 16,
+      format: TEX_FORMAT.DXT5, flags: 0, imageFormat: -1,
+      mipmaps: [{ width: 16, height: 16, data: new Uint8Array(8) }],
+    } as never;
+    expect(await textureFromTex(info)).toBeNull();
   });
 });

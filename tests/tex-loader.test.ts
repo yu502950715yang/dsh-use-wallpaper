@@ -191,7 +191,7 @@ describe('parseTex 精灵表（TEXS000x）', () => {
   it('无 TEXS 段 / 网格装不下帧数 → sprite undefined（回退按宽高推帧数，绝不抛）', () => {
     const noSection = parseTex(makeTex({
       format: TEX_FORMAT.R8, flags: 4,
-      images: [[{ width: 1024, height: 1024, data: new Uint8Array(1024).fill(1) }]],
+      images: [[{ width: 1024, height: 1024, data: new Uint8Array(1024 * 1024).fill(1) }]],
     }))!;
     expect(noSection.sprite).toBeUndefined();
     // 帧尺寸 = 整张纹理 → 网格 1×1 装不下 4 帧 → 不当作规则精灵表。
@@ -271,9 +271,9 @@ describe('convertUnormToRgba', () => {
 // 判定必须是纯函数（node 可测，不碰 DOM）：flags 带 Video 位 **且** 载荷是 mp4 容器。
 describe('isVideoTexPayload（视频纹理判定，纯函数）', () => {
   const MP4 = new Uint8Array([0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]); // …size+ftyp+isom
-  const texWith = (flags: number, data: Uint8Array) => parseTex(makeTex({
+  const texWith = (flags: number, data: Uint8Array, width = 1280, height = 720) => parseTex(makeTex({
     flags, container: 'TEXB0003', imageFormat: -1, format: TEX_FORMAT.RGBA8888,
-    images: [[{ width: 1280, height: 720, data }]],
+    images: [[{ width, height, data }]],
   }))!;
 
   it('flags 带 Video 位 + 载荷是 mp4（ftyp）→ true', () => {
@@ -286,7 +286,8 @@ describe('isVideoTexPayload（视频纹理判定，纯函数）', () => {
   });
 
   it('载荷像 mp4 但 flags 没有 Video 位 → false（以 flags 为准）', () => {
-    expect(isVideoTexPayload(texWith(0, MP4))).toBe(false);
+    // 2×2 RGBA = 16B：原始载荷长度须与推导尺寸一致（短载荷已由 parseTex 拒绝）
+    expect(isVideoTexPayload(texWith(0, new Uint8Array([...MP4, 0, 0, 0, 0]), 2, 2))).toBe(false);
   });
 
   it('载荷过短（< 12B）不越界读、判 false', () => {

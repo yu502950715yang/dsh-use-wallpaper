@@ -186,6 +186,8 @@ export function parseTex(buf: Uint8Array): TexInfo | null {
   if (containerOffset < 0) return null;
   const width = readI32(buf, containerOffset - 12);  // ImageWidth
   const height = readI32(buf, containerOffset - 8);  // ImageHeight
+  // 头部 map 尺寸同样是素材声明：超上限拒绝（cropToMap 会用它推导裁剪区）
+  if (width > texBudget.maxDimension || height > texBudget.maxDimension) return null;
 
   const v2 = container === 'TEXB0002\0';
   const v3plus = container === 'TEXB0003\0' || container === 'TEXB0004\0';
@@ -269,11 +271,22 @@ export function parseTex(buf: Uint8Array): TexInfo | null {
         if (data.length !== expected) return null; // 数据不足/损坏 ⇒ 整纹理拒绝（走降级链）
         mipmaps.push({ width: mw, height: mh, data });
       } else {
-        // 非 LZ4：载荷由 bytesLen 约束；同样计入总预算
-        totalDecompressed += bytesLen;
-        if (totalDecompressed > texBudget.maxTextureBytes) return null;
-        // 拷贝为纯 Uint8Array：与 LZ4 分支输出类型一致，且不 alias 输入 buffer
-        mipmaps.push({ width: mw, height: mh, data: new Uint8Array(payload) });
+        // 非 LZ4：编码图像/视频载荷是压缩流，不适用「像素尺寸」口径，仍按 bytesLen 计预算
+        const encoded = imageFormat === FIF.JPEG || imageFormat === FIF.PNG || imageFormat === FIF.WEBP
+          || (flags & FLAG_VIDEO) !== 0;
+        if (encoded) {
+          totalDecompressed += bytesLen;
+          if (totalDecompressed > texBudget.maxTextureBytes) return null;
+          mipmaps.push({ width: mw, height: mh, data: new Uint8Array(payload) });
+        } else {
+          // 载荷长度同样不可信：按 format+宽高推导，不足即拒绝（多出的字节不保留）
+          const expected = expectedDecompressedBytes(format, mw, mh);
+          if (expected <= 0 || expected > texBudget.maxMipBytes) return null;
+          if (bytesLen < expected) return null;
+          totalDecompressed += expected;
+          if (totalDecompressed > texBudget.maxTextureBytes) return null;
+          mipmaps.push({ width: mw, height: mh, data: new Uint8Array(payload.subarray(0, expected)) });
+        }
       }
     }
   }
@@ -670,6 +683,9 @@ export async function textureFromTex(info: TexInfo, opts?: TexLoadOptions): Prom
     // rowOrder 决定是否翻转 —— 翻转必须用裁剪后的宽高（否则行距错位）；RG88/R8 无分支直接 return null 会让
     // 这类纹理加载失败落白图兜底。
     const cropped = cropToMap(mip.data, mip.width, mip.height, info.width, info.height, info.format, info.flags);
+    // 短数据在翻转前拒绝：flipRows 按 width*height*4 定行距，长度不足会越界抛错
+    const bpp = info.format === TEX_FORMAT.RG88 ? 2 : info.format === TEX_FORMAT.R8 ? 1 : 4;
+    if (cropped.data.length < cropped.width * cropped.height * bpp) return null;
     const src = info.format === TEX_FORMAT.RGBA8888 ? cropped.data : convertUnormToRgba(cropped.data, info.format, opts?.alphaPriority !== false);
     const rows = topDown ? src : flipRows(src, cropped.width, cropped.height, 4);
     const tex = new THREE.DataTexture(rows, cropped.width, cropped.height, THREE.RGBAFormat);
@@ -695,6 +711,9 @@ export async function textureFromTex(info: TexInfo, opts?: TexLoadOptions): Prom
     // 纹理必然 complete）、`magFilter = LinearFilter`；④ **先按 map 尺寸裁掉 2 的幂填充**（DXT 按 4×4 块裁剪，
     // 见 cropToMap）再反转块行序 —— 裁剪在前，翻转的块行距才与裁剪后的宽度一致。
     const cropped = cropToMap(mip.data, mip.width, mip.height, info.width, info.height, info.format, info.flags);
+    // 块数据不足时 flipCompressedRows 会按块行距写越界，先拒绝
+    const blocksExpected = Math.ceil(cropped.width / 4) * Math.ceil(cropped.height / 4) * blockSize;
+    if (cropped.data.length < blocksExpected) return null;
     const blocks = topDown ? cropped.data : flipCompressedRows(cropped.data, cropped.width, cropped.height, blockSize);
     const tex = new THREE.CompressedTexture(
       [{
