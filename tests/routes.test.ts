@@ -1504,10 +1504,24 @@ describe('不可信文件读取上限', () => {
   it('media file：project.json 超过元数据上限 → 404（不整块读取）', async () => {
     const d = join(dir, 'mf-big');
     mkdirSync(d, { recursive: true });
+    // 夹具必须落在 mf-big/ 内：落在壁纸根会退化成「文件不存在 → 404」的假阳性
     writeFileSync(join(d, 'project.json'), ' '.repeat(MAX_METADATA_BYTES + 1)
       + JSON.stringify({ type: 'video', file: 'a.mp4' }));
     writeFileSync(join(d, 'a.mp4'), MP4);
+    // 正常大小的对照组：排除「media file 一律 404」也能让超限断言通过
+    const ok = join(dir, 'mf-ok');
+    mkdirSync(ok, { recursive: true });
+    writeFileSync(join(ok, 'project.json'), JSON.stringify({ type: 'video', file: 'a.mp4' }));
+    writeFileSync(join(ok, 'a.mp4'), MP4);
     registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir });
+
+    const okRes = makeStreamRes();
+    await routes.get('prefix /wallpapers/media')!(
+      makeBodyReq('/wallpapers/media/mf-ok/file', { headers: {} }), okRes);
+    await okRes.done;
+    expect(okRes.statusCode).toBe(200);
+    expect(okRes.body.equals(MP4)).toBe(true);
+
     const res = makeStreamRes();
     await routes.get('prefix /wallpapers/media')!(
       makeBodyReq('/wallpapers/media/mf-big/file', { headers: {} }), res);
