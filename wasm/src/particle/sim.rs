@@ -1605,6 +1605,22 @@ mod tests {
         assert!(sim.time > time, "边界 0.25s 应正常推进，got {}", sim.time);
     }
 
+    /// override.alpha 是**乘数**（可 >1，加色雨层 overbright）：alpharandom 0.5 × 2 = 1.0 必须保留。
+    /// 回归 3660373677「Rain perspective」：三条加色雨层 alpha=2 曾被当粒子 alpha 削成 1 ⇒ 亮度减半。
+    #[test]
+    fn override_alpha_multiplier_above_one_kept() {
+        let mut sim = mk_prewarm_sim(5.0, 10.0, 0.0, 4);
+        sim.init.alpha_min = 0.5;
+        sim.init.alpha_max = 0.5;
+        sim.override_spec = crate::particle::parse_particle_override(r#"{"alpha":2}"#).unwrap();
+        sim.spawn();
+        assert_eq!(
+            sim.build_instance_vertices()[9],
+            1.0,
+            "alpharandom 0.5 × override.alpha 2 应为 1.0（不是 0.5）"
+        );
+    }
+
     /// controlpointattract（官方 `ControlPointAttractOperator::Update`）：
     /// `diff = center - pos`，`|diff| < threshold` 时
     /// `vel += normalize(diff) * scale*dt*(1 - |diff|/threshold)`（**线性衰减**：边缘 0、中心满力）。

@@ -209,6 +209,11 @@ pub fn parse_particle_override(json: &str) -> Option<ParticleOverride> {
         return None;
     }
     let num = |k: &str| v.get(k).map(|x| scalar(x, 1.0)).unwrap_or(1.0);
+    // alpha 是乘数（>1 = 加色 overbright）；非有限/非法值回退 0，缺失 = 恒等 1。
+    let alpha = v
+        .get("alpha")
+        .map(|x| clampf(scalar(x, f32::NAN), 0.0, MAX_OVERRIDE_ALPHA))
+        .unwrap_or(1.0);
     // 官方 `OverrideSpawnProgram`：`color`（legacy，0-255）先 /255 再 `UiColorToLinear`(=v²)；
     // `colorn`（已归一）直接 v²。二者只取其一（`color` 优先，与 OWE FromJosn 的 if/else if 一致）。
     let color = if let Some(c) = v.get("color") {
@@ -221,7 +226,7 @@ pub fn parse_particle_override(json: &str) -> Option<ParticleOverride> {
         })
     };
     Some(ParticleOverride {
-        alpha: clampf(num("alpha"), 0.0, 1.0),
+        alpha,
         size: clampf(num("size"), 0.0, MAX_SIZE),
         lifetime: clampf(num("lifetime"), 0.0, MAX_LIFETIME),
         speed: clampf(num("speed"), 0.0, MAX_OVERRIDE_SPEED),
@@ -408,6 +413,8 @@ pub const MAX_LIFETIME: f32 = 3600.0;
 pub const MAX_SIZE: f32 = 16384.0;
 /// override.speed 是速度乘数；256 只挡天文数字（1e9 会让单帧位移溢出）。
 pub const MAX_OVERRIDE_SPEED: f32 = 256.0;
+/// override.alpha 是乘数：>1 用于加色 overbright（真实素材到 2），16 只挡天文数字。
+pub const MAX_OVERRIDE_ALPHA: f32 = 16.0;
 
 /// 夹到 `[lo, hi]`；非有限值回退 `lo`（调用方均为「素材声明值」，不可信）。
 fn clampf(v: f32, lo: f32, hi: f32) -> f32 {
@@ -781,11 +788,22 @@ mod tests {
         assert_eq!(o.rate, 4096.0);
         assert_eq!(o.lifetime, 3600.0);
         assert_eq!(o.size, 16384.0);
-        assert_eq!(o.alpha, 1.0);
+        assert_eq!(o.alpha, 2.0, "override.alpha 是乘数，>1（overbright）必须保留");
 
         let s = try_parse_particle_spec(r#"{"emitter":[{"rate":1e9}],"initializer":[{"name":"lifetimerandom","min":1e38,"max":1e38}]}"#).unwrap();
         assert!(s.emitter.rate <= 4096.0);
         assert!(s.init.lifetime_max <= 3600.0);
+    }
+
+    /// override.alpha 是乘数：允许 >1（加色雨层 overbright），非有限/非法值回退 0。
+    #[test]
+    fn override_alpha_allows_overbright_and_rejects_non_finite() {
+        assert_eq!(parse_particle_override(r#"{"alpha":2}"#).unwrap().alpha, 2.0);
+        assert_eq!(parse_particle_override(r#"{"alpha":1.15}"#).unwrap().alpha, 1.15);
+        assert_eq!(parse_particle_override(r#"{"alpha":1e39}"#).unwrap().alpha, 0.0, "溢出 → 0");
+        assert_eq!(parse_particle_override(r#"{"alpha":"inf"}"#).unwrap().alpha, 0.0);
+        assert_eq!(parse_particle_override(r#"{"alpha":"NaN"}"#).unwrap().alpha, 0.0);
+        assert_eq!(parse_particle_override(r#"{}"#).unwrap().alpha, 1.0, "缺失 = 恒等");
     }
 
     /// override 的 count/speed 与 spec 的 size/alpha 同一口径夹紧（count = maxcount 上限）。

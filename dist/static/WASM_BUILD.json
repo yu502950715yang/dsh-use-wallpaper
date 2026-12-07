@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-07T04:01:16.629Z",
+  "generatedAt": "2026-12-07T04:09:49.685Z",
   "buildCommand": "cd wasm && wasm-pack build --no-opt --target web --release --features cpu-sim",
   "toolchain": {
     "rustc": "1.96.0",
@@ -9,7 +9,7 @@
   },
   "source": {
     "wasmSrcCommit": "fa8a696af0b4b3b255223c12fdbb5904d6779a20",
-    "wasmSrcDirty": false
+    "wasmSrcDirty": true
   },
   "quickjs": {
     "version": "0.32.0",
@@ -22,8 +22,8 @@
       "size": 11499
     },
     "dist/static/we_scene_wasm_bg.wasm": {
-      "sha256": "692e28a28c7ec9f6f9b8d4cbb22ca6df7e9d236d6aea7a75dbff05a43d3eeb3b",
-      "size": 163666
+      "sha256": "81d3f020755abf7141b507a7dbb1c526b2fb5dc0ad87705f61afb52ea74cc5f7",
+      "size": 163654
     },
     "dist/static/quickjs.wasm": {
       "sha256": "105c3bed22d457e43e3d1c3c1c6959fda62a8fe06f0fc8a985303c3a2be72232",
