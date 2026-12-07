@@ -83,6 +83,60 @@ describe('PkgReader', () => {
     expect(new PkgReader(pkg, { maxBytes: pkg.length }).byteLength).toBe(pkg.length);
   });
 
+  it('路径入参超限在 stat 预检阶段拒绝', () => {
+    const d = mkdtempSync(join(tmpdir(), 'wp-max-'));
+    const p = join(d, 'big.pkg');
+    try {
+      const buf = makePkg([{ name: 'scene.json', data: Buffer.from('{"objects":[]}') }]);
+      writeFileSync(p, buf);
+      expect(() => new PkgReader(p, { maxBytes: buf.length - 1 })).toThrow(/too large/);
+      expect(new PkgReader(p, { maxBytes: buf.length }).byteLength).toBe(buf.length);
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+
+  it('字节预算正向淘汰：记账精确、淘汰最旧、存活后插入者', () => {
+    const d = mkdtempSync(join(tmpdir(), 'wp-cache-bytes-'));
+    const a = join(d, 'a.pkg');
+    const b = join(d, 'b.pkg');
+    try {
+      const aBuf = makePkg([{ name: 'scene.json', data: Buffer.from('{"objects":[]}') }]);
+      const bBuf = makePkg([{ name: 'scene.json', data: Buffer.alloc(20, 0x20) }]);
+      writeFileSync(a, aBuf);
+      writeFileSync(b, bBuf);
+      const cache = createPkgReaderCache({ maxBytes: 100 }); // 52 + 58 > 100，单包均 ≤ 100
+      const ra = cache.get(a);
+      expect(cache.stats()).toEqual({ entries: 1, bytes: aBuf.length });
+      const rb = cache.get(b);
+      expect(cache.stats()).toEqual({ entries: 1, bytes: bBuf.length });
+      expect(cache.get(b)).toBe(rb); // B 存活且命中同实例，未重读
+      expect(cache.get(a)).not.toBe(ra); // A 已被淘汰 → 重建
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+
+  it('单包超过缓存字节预算时不入缓存，也不挤掉已有条目', () => {
+    const d = mkdtempSync(join(tmpdir(), 'wp-cache-huge-'));
+    const a = join(d, 'a.pkg');
+    const b = join(d, 'huge.pkg');
+    try {
+      const aBuf = makePkg([{ name: 'scene.json', data: Buffer.from('{"objects":[]}') }]);
+      const bBuf = makePkg([{ name: 'scene.json', data: Buffer.alloc(64, 0x20) }]);
+      writeFileSync(a, aBuf);
+      writeFileSync(b, bBuf);
+      const cache = createPkgReaderCache({ maxBytes: 60 }); // a 52 ≤ 60 < b 102
+      const ra = cache.get(a);
+      const rb = cache.get(b);
+      expect(rb.readEntry('scene.json')!.length).toBe(64);
+      expect(cache.stats()).toEqual({ entries: 1, bytes: aBuf.length });
+      expect(cache.get(a)).toBe(ra); // 已有缓存未受影响
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+
   it('缓存按条目数与字节预算淘汰', () => {
     const d = mkdtempSync(join(tmpdir(), 'wp-cache-'));
     const a = join(d, 'a.pkg');

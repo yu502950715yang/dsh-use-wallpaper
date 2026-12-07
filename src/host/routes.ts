@@ -65,6 +65,8 @@ export function createPkgReaderCache(opts: { maxEntries?: number; maxBytes?: num
       const hit = cache.get(pkgPath);
       if (hit && hit.mtimeMs === mtimeMs) return hit.reader;
       const reader = new PkgReader(pkgPath);
+      // 超大单包不入缓存，避免冲掉其他壁纸条目（代价：每次请求重读）
+      if (reader.byteLength > maxBytes) return reader;
       if (hit) {
         cache.delete(pkgPath);
         bytes -= hit.reader.byteLength;
