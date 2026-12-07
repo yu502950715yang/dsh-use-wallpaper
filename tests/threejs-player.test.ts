@@ -2077,19 +2077,37 @@ describe('ThreeScenePlayer loadSceneToThree', () => {
     expect(fitParticleCapacity(specs)).toEqual([true, true, true, false, false]);
   });
 
-  // 缺 maxcount 的层 wasm 仍按 rate×mean_life 估算发射 → 按渲染兜底 DEFAULT_PARTICLE_CAPACITY 计预算，不得 0 计费绕过。
-  it('fitParticleCapacity：未声明 maxcount 的层按 DEFAULT_PARTICLE_CAPACITY 计预算', () => {
-    expect(fitParticleCapacity(['{}', 'not json', '{"maxcount":0}'])).toEqual([true, true, true]);
-    // 兜底容量同样参与累计：单层 cap < 1024 即超额。
-    expect(fitParticleCapacity(['{}'], DEFAULT_PARTICLE_CAPACITY - 1)).toEqual([false]);
-    // 只有 rate 的单层精确占 1024，再加 1 就装不下。
-    const rateOnly = JSON.stringify({ emitter: [{ rate: 10 }] });
-    expect(fitParticleCapacity([rateOnly], DEFAULT_PARTICLE_CAPACITY)).toEqual([true]);
-    expect(fitParticleCapacity([rateOnly, JSON.stringify({ maxcount: 1 })], DEFAULT_PARTICLE_CAPACITY))
-      .toEqual([true, false]);
-    // 显式 cap：100 + 1024 刚好 1124。
-    expect(fitParticleCapacity([JSON.stringify({ maxcount: 100 }), '{}'], 1124)).toEqual([true, true]);
-    expect(fitParticleCapacity([JSON.stringify({ maxcount: 100 }), '{}'], 1123)).toEqual([true, false]);
+  // 缺声明 maxcount 的层 wasm 会按 rate×平均寿命估算容量（不是不发射）→ 预算必须同口径计费，防 0 计费绕过。
+  it('fitParticleCapacity：未声明 maxcount 按 wasm 同口径估算（rate×平均寿命，1..16384）', () => {
+    // `{}`：rate 缺省 10、寿命缺省 1 → 恰好 10（不是 1024）。
+    expect(fitParticleCapacity(['{}'], 10)).toEqual([true]);
+    expect(fitParticleCapacity(['{}'], 9)).toEqual([false]);
+    expect(fitParticleCapacity(['{}', '{}', '{}'], 30)).toEqual([true, true, true]);
+    expect(fitParticleCapacity(['{}', '{}', '{}'], 29)).toEqual([true, true, false]);
+    // 非法 JSON / maxcount:0 → wasm parse 回退全默认（rate 10 × 寿命 1 = 10）。
+    expect(fitParticleCapacity(['not json', '{"maxcount":0}'], 20)).toEqual([true, true]);
+    // 只有 rate：rate=100 × 寿命缺省 1 = 100；再加 maxcount=1 就装不下。
+    const rateOnly = JSON.stringify({ emitter: [{ rate: 100 }] });
+    expect(fitParticleCapacity([rateOnly], 100)).toEqual([true]);
+    expect(fitParticleCapacity([rateOnly, JSON.stringify({ maxcount: 1 })], 100)).toEqual([true, false]);
+    // 字符串数字 + min/max 平均：rate "20"、寿命 "2"/"4" → 20×3 = 60。
+    const strings = JSON.stringify({
+      emitter: [{ rate: '20' }],
+      initializer: [{ name: 'lifetimerandom', min: '2', max: '4' }],
+    });
+    expect(fitParticleCapacity([strings, '{}'], 70)).toEqual([true, true]);
+    expect(fitParticleCapacity([strings, '{}'], 69)).toEqual([true, false]);
+    // 非纯数字字符串回退缺省 rate=10（wasm scalar 整体解析失败，不按前缀截取）。
+    expect(fitParticleCapacity([JSON.stringify({ emitter: [{ rate: '20px' }] })], 10)).toEqual([true]);
+    // 3 层 rate=4096、寿命 4：每层 16384，32768 只够 2 层。
+    const heavy = JSON.stringify({ emitter: [{ rate: 4096 }], initializer: [{ name: 'lifetimerandom', min: 4, max: 4 }] });
+    expect(fitParticleCapacity([heavy, heavy, heavy])).toEqual([true, true, false]);
+    // clamp 与 wasm 一致：rate≤4096、寿命≤3600；估算最小 1。
+    const mega = JSON.stringify({ emitter: [{ rate: 1e9 }], initializer: [{ name: 'lifetimerandom', min: 1e38, max: 1e38 }] });
+    expect(fitParticleCapacity([mega, mega])).toEqual([true, true]);
+    const idle = JSON.stringify({ emitter: [{ rate: 0 }] });
+    expect(fitParticleCapacity([idle], 1)).toEqual([true]);
+    expect(fitParticleCapacity([idle], 0)).toEqual([false]);
   });
 
   // 声明值超过 wasm 硬上限时按有效容量 16384 计费（不得按 40000 原始值误杀粒子-only scene）。

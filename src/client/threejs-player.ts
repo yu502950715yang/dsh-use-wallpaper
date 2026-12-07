@@ -35,7 +35,7 @@ import {
   PARTICLE_FLOATS_PER_INSTANCE, particleCapacity, simEmitterOffset, textureTexelRatio, particlePerspMatrix,
   specMaxcount, specRenderer, specPerspective, specSparseEventSource, specEmitterOrigin, particlePerspectiveCamera,
   frameCountFromDims, textureFrameCount, textureSpriteInfo, textureFrameGrid,
-  DEFAULT_PARTICLE_CAPACITY, MAX_PARTICLE_HARD_CAP,
+  MAX_PARTICLE_HARD_CAP,
 } from './particle-assets.js';
 import { attachIsolated } from './layer-factory.js';
 import { addParticle, updateParticles } from './particle-layer-factory.js';
@@ -1458,12 +1458,37 @@ export interface ThreeSceneLoadResult {
 // 场景级粒子实例预算：防多粒子层叠加把实例缓冲放大到撑爆显存。
 export const MAX_SCENE_PARTICLES = 32768;
 
-/** 按装配顺序累计有效容量（声明值按 wasm 硬上限封顶，未声明按渲染兜底），返回每层能否装入预算。 */
+// 与 wasm `MAX_RATE` / `MAX_LIFETIME` 同口径（不可信素材数值上限）。
+const MAX_PARTICLE_RATE = 4096;
+const MAX_PARTICLE_LIFETIME = 3600;
+
+/** wasm `scalar` 同口径：数字或字符串首 token，非有限/非法回退 dflt。 */
+function specScalar(v: unknown, dflt: number): number {
+  const token = typeof v === 'string' ? v.trim().split(/\s+/)[0] : undefined;
+  const n = typeof v === 'number' ? v : token ? Number(token) : NaN;
+  return Number.isFinite(n) ? n : dflt;
+}
+
+/** 复刻 wasm 对未声明 maxcount 的容量估算：rate×平均寿命，clamp 到 1..MAX_PARTICLE_HARD_CAP。 */
+function estimatedParticleCapacity(specJson: string): number {
+  let raw: Record<string, unknown> | null = null;
+  try { raw = JSON.parse(specJson) as Record<string, unknown>; } catch { /* 非法 JSON 走全默认（wasm parse_particle_spec 同口径） */ }
+  const emitter = Array.isArray(raw?.emitter) ? raw.emitter[0] as Record<string, unknown> | undefined : undefined;
+  const rate = Math.min(Math.max(specScalar(emitter?.rate, 10), 0), MAX_PARTICLE_RATE);
+  const inits = Array.isArray(raw?.initializer) ? raw.initializer as Array<Record<string, unknown>> : [];
+  const life = inits.find((i) => typeof i === 'object' && i !== null && i.name === 'lifetimerandom');
+  const min = Math.min(Math.max(specScalar(life?.min, 1), 0), MAX_PARTICLE_LIFETIME);
+  const max = Math.min(Math.max(specScalar(life?.max, 1), 0), MAX_PARTICLE_LIFETIME);
+  const est = Math.ceil(rate * 0.5 * (min + max));
+  return Number.isFinite(est) && est >= 1 ? Math.min(est, MAX_PARTICLE_HARD_CAP) : 1;
+}
+
+/** 按装配顺序累计有效容量（声明值按 wasm 硬上限封顶；未声明复刻 wasm 的 rate×平均寿命估算），返回每层能否装入预算。 */
 export function fitParticleCapacity(specs: string[], cap = MAX_SCENE_PARTICLES): boolean[] {
   let used = 0;
   return specs.map((spec) => {
     const declared = specMaxcount(spec);
-    const n = declared > 0 ? Math.min(declared, MAX_PARTICLE_HARD_CAP) : DEFAULT_PARTICLE_CAPACITY;
+    const n = declared > 0 ? Math.min(declared, MAX_PARTICLE_HARD_CAP) : estimatedParticleCapacity(spec);
     if (used + n > cap) return false;
     used += n;
     return true;

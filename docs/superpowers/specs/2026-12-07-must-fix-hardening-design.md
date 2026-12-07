@@ -47,3 +47,11 @@
 - `npm run build` 后 `lib/` 与 `src/` 同步；`npm run build:client` 后 `dist/client.js` 同步。
 - `cargo test`（wasm 侧新增 clamp 用例）通过；不要求本轮重建 wasm 产物（无行为变更的解析 clamp 需要重建，执行时按 Task 9 步骤）。
 - `SECURITY.md` / `AGENT.md` 记录新的边界与残余风险。
+
+## Errata（实施后订正，2026-12-07）
+
+- 决策 5：`flipRows` / `flipCompressedRows` 的**函数签名未改**（入参与返回仍是 `Uint8Array`，不返回 null）；
+  短数据在解析/翻转前的校验处拒绝，由调用方走降级链。
+- 决策 7：override `alpha` 是**乘数**，实际上限为 `[0,16]`（不是 `[0,1]`，保留 overbright）；spec 的
+  `initializer.alpha_min/max` 仍夹 `[0,1]`。场景预算每层容量：声明值 `min(maxcount,16384)`，未声明复刻
+  wasm 估算 `ceil(rate×平均寿命)`（1..16384）。

@@ -13,7 +13,7 @@ Status: implemented
 - **PkgReader 单包 512 MiB、缓存 32 条/256 MiB；超过缓存预算的单包不入缓存**：避免一次 `readFileSync` 打崩宿主，也避免超大包冲掉所有正常条目。代价是 256–512 MiB 的包每次重读、并发请求可能各持一份。
 - **非 LZ4 `.tex` 也按 `format + 宽高` 推导 expected**：`bytesLen < expected` 拒绝、mip 宽高受 `maxDimension`、翻转前守卫短数据；编码图像/视频是压缩流，仍按预算计、不按 raw 校验（`flags` bit5 的畸形 raw 可绕过，但受预算约束且下游解码失败即降级）。
 - **override alpha 作为乘数保留到 16**：spec alpha 是透明度，钳 `[0,1]`；override alpha 是乘数（WE 用它做加色 overbright，真实素材到 2、样本 3660373677 alpha=2 / 2597392171 1.15），钳到 1 会把发光粒子压暗。16 只挡天文数字。
-- **粒子场景预算 32768，按每层预算容量累计**：`min(maxcount,16384)`、未声明按 1024；多粒子层叠加是主要放大器，超出预算跳过该层而不是把单层 `maxcount` 砍到很小。wasm 侧另有 rate ≤4096、lifetime ≤3600s、size ≤16384、speed ≤256、count ≤16384、dt >0.25s 丢弃、每帧 spawn ≤ maxcount。
+- **粒子场景预算 32768，按每层预算容量累计**：声明值 `min(maxcount,16384)`、未声明复刻 wasm 估算 `ceil(rate×平均寿命)`（1..16384，不按 0/1024 固定）；多粒子层叠加是主要放大器，超出预算跳过该层而不是把单层 `maxcount` 砍到很小。wasm 侧另有 rate ≤4096、lifetime ≤3600s、size ≤16384、speed ≤256、count ≤16384、dt >0.25s 丢弃、每帧 spawn ≤ maxcount。
 - **`.mdl` 候选扫描上限 256 个 offset（9..264）**：`plausibleIndexBytes` 在分配前拒绝不可信索引；扫描要防 O(n²)，所以按 offset 封顶。代价是材质串异常长/网格靠后的真实模型可能被误拒，列入真实素材回归。
 - **运行时只加最小守卫**：取消 generation 检查（不重试 fg2、stale 装配 dispose）、renderer `current===result` 时释放 player/sims；resize 的 `setPlan` 不清纹理槽、在途按 key 去重（换壁纸 `setChains` 仍清）；`EffectRunner` 置 `disposed`、await/pass 前检查、晚到纹理跳过 `__shared` 并释放、dispose 幂等。不动既有效果跑合逻辑。
 - **不做 per-page token `/web` 鉴权，也不做流式**：前者要让 DSH 宿主签发/注入 token，属宿主契约变更；后者是后续优化。两者都记为已知残余，不是本轮遗漏。

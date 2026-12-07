@@ -31251,11 +31251,33 @@ var ThreeScenePlayer = class {
   }
 };
 var MAX_SCENE_PARTICLES = 32768;
+var MAX_PARTICLE_RATE = 4096;
+var MAX_PARTICLE_LIFETIME = 3600;
+function specScalar(v, dflt) {
+  const token = typeof v === "string" ? v.trim().split(/\s+/)[0] : void 0;
+  const n = typeof v === "number" ? v : token ? Number(token) : NaN;
+  return Number.isFinite(n) ? n : dflt;
+}
+function estimatedParticleCapacity(specJson) {
+  let raw = null;
+  try {
+    raw = JSON.parse(specJson);
+  } catch {
+  }
+  const emitter = Array.isArray(raw?.emitter) ? raw.emitter[0] : void 0;
+  const rate = Math.min(Math.max(specScalar(emitter?.rate, 10), 0), MAX_PARTICLE_RATE);
+  const inits = Array.isArray(raw?.initializer) ? raw.initializer : [];
+  const life = inits.find((i) => typeof i === "object" && i !== null && i.name === "lifetimerandom");
+  const min = Math.min(Math.max(specScalar(life?.min, 1), 0), MAX_PARTICLE_LIFETIME);
+  const max = Math.min(Math.max(specScalar(life?.max, 1), 0), MAX_PARTICLE_LIFETIME);
+  const est = Math.ceil(rate * 0.5 * (min + max));
+  return Number.isFinite(est) && est >= 1 ? Math.min(est, MAX_PARTICLE_HARD_CAP) : 1;
+}
 function fitParticleCapacity(specs, cap = MAX_SCENE_PARTICLES) {
   let used = 0;
   return specs.map((spec) => {
     const declared = specMaxcount(spec);
-    const n = declared > 0 ? Math.min(declared, MAX_PARTICLE_HARD_CAP) : DEFAULT_PARTICLE_CAPACITY;
+    const n = declared > 0 ? Math.min(declared, MAX_PARTICLE_HARD_CAP) : estimatedParticleCapacity(spec);
     if (used + n > cap) return false;
     used += n;
     return true;
