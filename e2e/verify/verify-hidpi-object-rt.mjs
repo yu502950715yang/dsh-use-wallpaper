@@ -21,13 +21,16 @@
 //    此前 e2e 自己复制一套装配逻辑，导致「e2e 全绿但真机模糊」（见提交 3fd6b00）。
 //
 // 用法：
-//   node e2e/verify/verify-hidpi-object-rt.mjs [--id=2683211654] [--dprs=1,2] [--phase=5]
+//   node e2e/verify/verify-hidpi-object-rt.mjs [--id=2911105183] [--dprs=1,2] [--phase=5]
 //        [--no-particles] [--tag=post] [--out=hidpi-object-rt]
-// 环境变量等价形式：ID / DPRS / PHASE / NO_PARTICLES=1 / TAG / OUT，
+//   性能测量：加 [--perf] [--w=1920] [--h=1080] [--perf-ms=6000]（跳过虚拟时钟与截图，
+//        输出帧间隔 / 提交耗时 / 对象 RT 显存估算，写 <tag>-perf.json）
+// 环境变量等价形式：ID / DPRS / PHASE / NO_PARTICLES=1 / TAG / OUT / PERF=1 / VIEW_W / VIEW_H / PERF_MS，
 // 另需 WE_WORKSHOP（壁纸目录）与 WE_ASSETS（WE 安装目录）。
 // 退出码：0 = 全部断言通过；1 = 有断言失败或脚本异常（CI 门禁）。
 //
-// 产物：e2e/.out/<out>/<tag>-dpr<d>.png（+ -t2.png 相位稳定性自检帧）与 <tag>-summary.json
+// 产物：e2e/.out/<out>/<tag>-dpr<d>.png（+ -t2.png 相位稳定性自检帧）与 <tag>-summary.json；
+//      --perf 写 <tag>-perf.json
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -48,7 +51,7 @@ const argOf = (name, dflt) => {
   const eq = hit.indexOf('=');
   return eq < 0 ? true : hit.slice(eq + 1);
 };
-const ID = String(argOf('id', process.env.ID ?? '2683211654'));
+const ID = String(argOf('id', process.env.ID ?? '2911105183'));
 const DPRS = String(argOf('dprs', process.env.DPRS ?? '1,2')).split(',').map((s) => Number(s.trim()));
 const PHASE = Number(argOf('phase', process.env.PHASE ?? 5));            // 冻结的动画时刻（秒）
 const NO_PARTICLES = !!(argOf('no-particles', process.env.NO_PARTICLES === '1' ? true : false) || process.env.NO_PARTICLES === '1');
@@ -71,6 +74,11 @@ const MAG = String(argOf('mag', process.env.MAG ?? ''));
 const RT_SAMPLES = String(argOf('rtsamples', process.env.RT_SAMPLES ?? ''));
 const RT_DUMP = !!(argOf('rtdump', process.env.RTDUMP === '1' ? true : false) || process.env.RTDUMP === '1');
 const EXP_QS = `${RT_FIX ? `&rt=${RT_FIX}` : ''}${RT_MAP ? `&rtmap=${RT_MAP}` : ''}${MAG ? `&mag=${MAG}` : ''}${RT_SAMPLES ? `&rtsamples=${RT_SAMPLES}` : ''}${RT_DUMP ? '&rtdump=1' : ''}`;
+// --perf：性能/显存测量模式（2026-12-07 收尾用）。跳过虚拟时钟与截图/像素比较，跑真实 RAF：
+//   帧间隔中位数/p95、renderer.render 提交耗时、对象 RT 显存估算（__fxRtMemory）、renderer.info.memory。
+//   `--w/--h` 指定画布 CSS 尺寸（1080p=1920x1080 / 4K=3840x2160），窗口与画布同尺寸（避免测试假象）。
+const PERF = !!(argOf('perf', false) || process.env.PERF === '1');
+const PERF_MS = Number(argOf('perf-ms', process.env.PERF_MS ?? 6000));
 mkdirSync(OUT, { recursive: true });
 
 const PORT = httpPort(9831);
@@ -79,10 +87,11 @@ const EDGE = resolveEdgePath();
 const WALLPAPER_DIR = WE_WORKSHOP;
 const WE_ASSETS = join(WE_ASSETS_ROOT, 'assets');
 const STATIC_DIR = join(repo, 'dist', 'static');
-// 画布/截图坐标系：固定 CSS 1280×720（窗口 1400×900）；截图裁到画布区域。
+// 画布/截图坐标系：默认 CSS 1280×720（窗口 1400×900）；截图裁到画布区域。
 // dpr=2 时画布缓冲 = 2560×1440，截图应为 2560×1440（脚本会实测并自适应 clip.scale）。
-const VIEW = { w: 1280, h: 720 };
-const WINDOW = { w: 1400, h: 900 };
+// --perf 模式可用 --w/--h 放大到 1080p/4K；此时窗口 = 画布（否则 window 密度与 canvas 密度不一致）。
+const VIEW = { w: Number(argOf('w', process.env.VIEW_W ?? 1280)), h: Number(argOf('h', process.env.VIEW_H ?? 720)) };
+const WINDOW = PERF ? { w: VIEW.w, h: VIEW.h } : { w: VIEW.w + 120, h: VIEW.h + 180 };
 
 // 终端着色（FAIL 标红）——判定结果不依赖颜色（另有字面 `[FAIL]`/`[PASS]` 标记），
 // 颜色只在真 TTY 下输出，避免重定向到日志文件时混入 ANSI 控制码。
@@ -128,7 +137,12 @@ const PKGS = new Map();
 const pkgOf = (id) => { if (!PKGS.has(id)) PKGS.set(id, readPkg(id)); return PKGS.get(id); };
 const sceneOf = (id) => {
   const files = pkgOf(id);
-  const raw = files?.get(sceneEntry(id)) ?? files?.get('scene.json');
+  if (!files) {
+    throw new Error(`找不到壁纸 ${id} 的 scene.pkg（检查 --id，或 WE_WORKSHOP=${WALLPAPER_DIR}）`);
+  }
+  const entry = sceneEntry(id);
+  const raw = files.get(entry) ?? files.get('scene.json');
+  if (!raw) throw new Error(`壁纸 ${id} 的 scene.pkg 里没有 ${entry} 或 scene.json`);
   return JSON.parse(Buffer.from(raw).toString('utf8'));
 };
 
@@ -315,7 +329,7 @@ async function runDpr(dpr, cdpPort) {
     await send('Runtime.enable'); await send('Page.enable');
     // ★ dpr 支持：把页面的设备像素比钉到 dpr（window.devicePixelRatio = dpr）
     await send('Emulation.setDeviceMetricsOverride', { width: WINDOW.w, height: WINDOW.h, deviceScaleFactor: dpr, mobile: false });
-    await send('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK_SHIM });
+    if (!PERF) await send('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK_SHIM });
     await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/?id=${ID}&vw=${VIEW.w}&vh=${VIEW.h}&entry=${encodeURIComponent(sceneEntry(ID))}${NO_PARTICLES ? '&wasm=none' : ''}${VCLOCK ? `&vclock=${VCLOCK}` : ''}${EXP_QS}` });
     const t0 = Date.now();
     let ready = null;
@@ -326,6 +340,27 @@ async function runDpr(dpr, cdpPort) {
     }
     if (!ready) throw new Error('harness 未就绪（90s 超时）');
     const vp = await json('window.__fxApplyViewport()');
+    if (PERF) {
+      // 真实时钟：去掉虚拟时钟后跑 warmup + PERF_MS 的真实 RAF，再取帧间隔/提交耗时/显存估算。
+      await sleep(2000);
+      await evalJS('window.__fxResetFrameStamps()');
+      await sleep(PERF_MS);
+      const perf = await json(`{ timing: window.__fxFrameTiming(),
+        rtMemory: window.__fxRtMemory ? window.__fxRtMemory() : null,
+        mem: window.__player?.renderer?.info?.memory ?? null,
+        gl: (() => { try { const g = window.__player.renderer.getContext();
+          const e = g.getExtension('WEBGL_debug_renderer_info');
+          return { renderer: e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER),
+                   vendor: e ? g.getParameter(e.UNMASKED_VENDOR_WEBGL) : g.getParameter(g.VENDOR) };
+        } catch (err) { return { err: String(err) }; } })() }`);
+      const pageLogs = await json('window.__fxLogs ?? []');
+      const consErrs = [...logs, ...(Array.isArray(pageLogs) ? pageLogs : [])].filter((l) => l.level === 'error');
+      // 性能模式只需要观测字段（不做 msaa 探针 / rtDump 这些会额外渲染的实验仪器）。
+      const state = await json(`{ stats: window.__fxStats(), cam: window.__fxCameraRect(), chains: window.__fxChains(),
+        isolated: window.__fxIsolated(), quads: window.__fxQuads(), mountedRt: window.__fxMountedRt,
+        msaa: null, rtDump: null, rtMemory: window.__fxRtMemory ? window.__fxRtMemory() : null }`);
+      return { ok: true, dpr, ready, viewport: vp, state, perf, consErrs };
+    }
     // 冻结时钟 → 钉相位；等若干帧用同一 g_Time 重绘
     await evalJS(`window.__vnow = ${Math.round(PHASE * 1000)}`);
     await sleep(900);
@@ -381,6 +416,7 @@ try {
 
   const shots = {};
   const mountedAssertions = []; // ★ 挂载期 RT 断言结果（回归 3fd6b00）
+  const perfRuns = []; // --perf 模式的原始数据（写 <tag>-perf.json）
   for (let i = 0; i < DPRS.length; i++) {
     const dpr = DPRS[i];
     const r = await runDpr(dpr, CDP_PORT + i);
@@ -390,7 +426,7 @@ try {
     console.log(`  harness ok=${r.ready.ok} err=${r.ready.err ?? 'null'}  playerCaught=${r.ready.playerCaught} stageCaught=${r.ready.stageCaught}`);
     if (VCLOCK) console.log(`  页面虚拟时间（--vclock=${VCLOCK}，装配后 +5s）= ${r.state.vclock ?? 'n/a'}`);
     console.log(`  window.devicePixelRatio=${st.devicePixelRatio}  画布缓冲=${st.canvasAttrW}×${st.canvasAttrH}  CSS=${st.canvasCssW}×${st.canvasCssH}`);
-    console.log(`  截图尺寸=${r.sizeA[0]}×${r.sizeA[1]}（期望 ${VIEW.w * dpr}×${VIEW.h * dpr}）  连拍第二帧=${r.sizeB[0]}×${r.sizeB[1]}`);
+    if (!PERF) console.log(`  截图尺寸=${r.sizeA[0]}×${r.sizeA[1]}（期望 ${VIEW.w * dpr}×${VIEW.h * dpr}）  连拍第二帧=${r.sizeB[0]}×${r.sizeB[1]}`);
     console.log(`  隔离对象数=${st.isolated}  主相机视锥=${JSON.stringify(r.state.cam)}`);
     console.log(`  效果链条目=${JSON.stringify(r.state.chains)}`);
     for (const e of r.state.isolated) {
@@ -407,10 +443,11 @@ try {
       console.log(`    主场景 quad ${qd.material} world=${Math.round(qd.worldW)}×${Math.round(qd.worldH)}`
         + ` pos=(${qd.pos.map((v) => Math.round(v)).join(',')})  截图像素矩形=[${rc[0]},${rc[1]}]..[${rc[2]},${rc[3]}]`);
     }
-    // ── ★ 挂载期 RT 尺寸断言（回归 3fd6b00 + 2026-09-14 清晰度口径）──────────────
+    // ── ★ 挂载期 RT 不变量断言（回归 3fd6b00 + 2026-12-07 A′ 口径）──────────────
     // 采样点在 harness 里、**早于** `__fxApplyViewport()`：它记录的是 `three-renderer` 在挂载期
-    // 算出的 rtWidth/rtHeight（真机上从不 resize，这就是最终值）。期望值由 harness 里的**独立
-    // oracle**给出：|world| × 屏幕密度（= 画布缓冲宽 / cover 视锥宽），等比收口到 4096。
+    // 算出的 rtWidth/rtHeight（真机上从不 resize，这就是最终值）。
+    // 判据（不是等式）：RT ≥ 屏占位下限（|world| × 挂载期密度）、比例与世界一致、≤ 4096；
+    // 2026-10-12 的 A′ 方案允许 RT 升到源纹理分辨率 ⇒ RT > 屏占位是**合法**的，等式判据已退役。
     // ⚠️ 这里必须**判定**，不能只打印：此前 e2e 全绿而真机模糊，正是因为没有任何一条断言看这个值。
     const mrt = r.state.mountedRt;
     let mountFail = false;
@@ -420,22 +457,32 @@ try {
     if (!mrt || mrt.ok !== true) {
       mountFail = true;
       console.log(`  ${RED}[FAIL] 挂载期隔离 RT 观测不可用：${mrt?.why ?? 'window.__fxMountedRt 缺失'}`);
-      console.log(`  ${RED}[FAIL] 挂载期 RT 尺寸偏差 —— 这类缺陷曾被 onViewportResize 掩盖（见提交 3fd6b00）${RST}`);
+      console.log(`  ${RED}[FAIL] 挂载期 RT 不变量被破坏 —— 这类缺陷曾被 onViewportResize 掩盖（见提交 3fd6b00）${RST}`);
     } else {
       console.log(`    挂载期视口(player)=${mrt.mountViewport.join('×')}  window.innerWidth/Height=${mrt.windowInner.join('×')}`
         + `  dpr=${mrt.dpr}  场景=${(mrt.scene ?? []).map((v) => Math.round(v)).join('×')}`);
       console.log(`    屏幕密度（独立 oracle）：挂载期=${mrt.mountScale?.toFixed(6)}`
         + `  声明视口=${mrt.declaredScale?.toFixed(6)}（声明视口=${mrt.declaredViewport.join('×')}）`);
-      console.log('    期望值口径：|world| × 屏幕密度（画布缓冲宽 / cover 视锥宽），等比收口 4096（独立 oracle，不 import lib）');
+      console.log('    判据：RT ≥ 屏占位下限（|world| × 屏幕密度，等比收口 4096）、比例与 world 一致、≤ 4096；');
+      console.log('          RT > 屏占位 = 升到源分辨率（A′，合法）；puppet 只查合法与上限。独立 oracle，不 import lib。');
       for (const it of mrt.items) {
         const post = (r.state.isolated ?? []).find((e) => e.id === it.id)?.rt ?? null;
-        const tag = it.match ? `${GRN}MATCH${RST}` : `${RED}MISMATCH${RST}`;
+        const tag = it.match
+          ? (it.puppet ? `${GRN}PUPPET-SRC${RST}` : it.upgraded ? `${GRN}UPGRADED${RST}` : `${GRN}MATCH${RST}`)
+          : `${RED}${it.undersized ? 'UNDERSIZED' : it.overCap ? 'OVER-CAP' : 'ASPECT'}${RST}`;
         console.log(`    [挂载期] obj ${it.id}(${it.kind}) world=${it.world.map((v) => Math.round(v)).join('×')}`
-          + `  挂载期 RT=${it.rt.join('×')}  期望=${it.expect.join('×')}  ⇒ ${tag}`);
-        console.log(`       对照：旧口径(world×dpr 收口视口×dpr)@挂载期预算=${it.expectOldFormula?.join('×')}`
-          + `${it.matchOldFormula ? `  ${RED}← 挂载期 RT 与旧口径一致（清晰度回归）${RST}` : ''}`
-          + `  | 声明视口期望=${it.expectDeclared.join('×')}`
-          + `  | 旧口径@声明视口预算=${it.expectOldFormulaDeclared?.join('×')}`
+          + `  挂载期 RT=${it.rt.join('×')}  屏占位下限=${it.expect.join('×')}  ⇒ ${tag}`);
+        if (it.undersized) {
+          console.log(`        ${RED}RT 低于屏占位（「只升不降」被破坏；3fd6b00 那类）${RST}`);
+        } else if (it.overCap) {
+          console.log(`        ${RED}RT 超出 4096 硬上限或非正尺寸${RST}`);
+        } else if (!it.aspectOk) {
+          console.log(`        ${RED}RT 比例与 world 不一致（相机范围/钳制当基准的典型症状）${RST}`);
+        } else if (it.upgraded) {
+          console.log(`        升到源分辨率（A′）：RT > 屏占位，合法，不判红`);
+        }
+        console.log(`       对照（诊断，不判定）：旧口径@挂载期预算=${it.expectOldFormula.join('×')}`
+          + `  | 声明视口屏占位=${it.expectDeclared.join('×')}`
           + `  | 3fd6b00 前公式=${it.expectDefectFormula.join('×')}`
           + `  | __fxApplyViewport() 之后 RT=${post ? post.join('×') : 'n/a'}`);
         if (!it.match) mountFail = true;
@@ -444,13 +491,13 @@ try {
       // 若直接报 PASS 就是**假绿**（本项目历史上正因「看着全绿」漏过真缺陷，见提交 3fd6b00 与 AGENT §7.12）。
       mountSkip = (mrt.items ?? []).length === 0;
       if (mountSkip) {
-        console.log(`  ${YEL}[SKIP]${RST} 本壁纸**没有隔离对象**（无 effects 对象）⇒ 挂载期 RT 尺寸断言**无样本可判**`);
+        console.log(`  ${YEL}[SKIP]${RST} 本壁纸**没有隔离对象**（无 effects 对象）⇒ 挂载期 RT 不变量断言**无样本可判**`);
         console.log(`  ${YEL}[SKIP]${RST} 这不等于通过：本次没有验证到任何对象 RT。要覆盖该断言请用带 effects 的壁纸。`);
       } else if (mountFail) {
-        console.log(`  ${RED}[FAIL] 挂载期 RT 尺寸与期望不符（期望口径：|world| × 屏幕密度，等比收口 4096）`);
-        console.log(`  ${RED}[FAIL] 挂载期 RT 尺寸偏差 —— 这类缺陷曾被 onViewportResize 掩盖（见提交 3fd6b00）${RST}`);
+        console.log(`  ${RED}[FAIL] 挂载期 RT 不变量被破坏（RT < 屏占位 / 比例失真 / 超 4096）`);
+        console.log(`  ${RED}[FAIL] 挂载期 RT 不变量被破坏 —— 这类缺陷曾被 onViewportResize 掩盖（见提交 3fd6b00）${RST}`);
       } else {
-        console.log(`  ${GRN}[PASS]${RST} 挂载期 RT 尺寸 == 期望（|world| × 屏幕密度，等比收口 4096）`);
+        console.log(`  ${GRN}[PASS]${RST} 挂载期 RT 不变量成立（RT ≥ 屏占位、比例一致、≤ 4096）`);
       }
     }
     mountedAssertions.push({ dpr, fail: mountFail, skip: mountSkip, sample: mrt });
@@ -477,6 +524,30 @@ try {
       for (const it of m.items) console.log(`    obj ${it.id} ${it.rtWidth}×${it.rtHeight} runner=${it.runner} → ${(it.bytes / 1048576).toFixed(2)} MB`);
       console.log(`    合计 ${(m.totalBytes / 1048576).toFixed(2)} MB`);
     }
+    if (PERF) {
+      const p = r.perf;
+      const t = p?.timing ?? {};
+      const iv = t.intervalMs;
+      const rm = t.renderMsPerFrame;
+      const fps = iv && iv.median > 0 ? 1000 / iv.median : null;
+      console.log(`  ── 性能（真实 RAF，${PERF_MS}ms，视口 ${VIEW.w}×${VIEW.h}）──`);
+      console.log(`    GPU=${p?.gl?.renderer ?? '?'}（vendor=${p?.gl?.vendor ?? '?'}）`);
+      console.log(`    frames=${t.frames ?? '?'}  帧间隔 median=${iv ? iv.median.toFixed(2) : '?'}ms`
+        + ` p95=${iv ? iv.p95.toFixed(2) : '?'}ms  ⇒ FPS≈${fps ? fps.toFixed(1) : '?'}（headless 60Hz 封顶）`);
+      console.log(`    renderer.render median=${rm ? rm.median.toFixed(2) : '?'}ms`
+        + ` p95=${rm ? rm.p95.toFixed(2) : '?'}ms  调用数/帧 median=${t.renderCallsPerFrame?.median ?? '?'}`);
+      console.log(`    对象 RT 估算=${p?.rtMemory?.totalBytes ? (p.rtMemory.totalBytes / 1048576).toFixed(2) : '?'} MB`
+        + `  textures=${p?.mem?.textures ?? '?'}  geometries=${p?.mem?.geometries ?? '?'}`);
+      perfRuns.push({
+        dpr, view: VIEW, gpu: p?.gl ?? null, timing: t,
+        rtMemoryBytes: p?.rtMemory?.totalBytes ?? null,
+        textures: p?.mem?.textures ?? null, geometries: p?.mem?.geometries ?? null,
+        isolated: (p?.rtMemory?.items ?? []).length,
+        mountedRtAssertion: { fail: mountFail, skip: mountSkip, sample: mrt },
+      });
+      shots[dpr] = { ok: true, dpr, state: r.state, perf: p };
+      continue; // 性能模式不截图、不做像素比较
+    }
     writeFileSync(join(OUT, `${TAG}-dpr${dpr}.png`), r.A);
     writeFileSync(join(OUT, `${TAG}-dpr${dpr}-t2.png`), r.B);
     for (const [which, rb] of Object.entries(r.readbacks ?? {})) {
@@ -487,8 +558,15 @@ try {
     shots[dpr] = { ok: true, dpr, sizeA: r.sizeA, sizeB: r.sizeB, state: r.state, ready: r.ready, consErrs: r.consErrs, bufA: r.A, bufB: r.B };
   }
 
+  if (PERF) {
+    writeFileSync(join(OUT, `${TAG}-perf.json`), JSON.stringify({
+      id: ID, tag: TAG, view: VIEW, dprs: DPRS, runs: perfRuns,
+    }, null, 2));
+    console.log(`\n[perf] 已写 ${join(OUT, `${TAG}-perf.json`)}`);
+  }
+
   const okDprs = DPRS.filter((d) => shots[d]?.ok);
-  if (okDprs.length >= 2) {
+  if (!PERF && okDprs.length >= 2) {
     const [d1, d2] = okDprs;
     console.log(`\n===== 逐像素比较：dpr=${d1} vs dpr=${d2} =====`);
     const A1 = decodePng(shots[d1].bufA);
@@ -531,10 +609,11 @@ try {
     id: ID, tag: TAG, dprs: DPRS, mountedRtAssertion: mountedAssertions,
   }, null, 2));
 
-  // ── ★ 结论：挂载期 RT 尺寸断言 ──────────────────────────────────────────────
-  console.log('\n===== 结论：挂载期 RT 尺寸断言 =====');
+  // ── ★ 结论：挂载期 RT 不变量断言 ────────────────────────────────────────────
+  console.log('\n===== 结论：挂载期 RT 不变量断言 =====');
   console.log(`  断言口径：挂载期（__fxApplyViewport() 之前）的 player.isolatedObjects()[].rtWidth/rtHeight`
-    + ` 必须 == |world| × 屏幕密度（画布缓冲宽 / cover 视锥宽），等比收口 4096。`);
+    + ` 必须 ≥ |world| × 屏幕密度（画布缓冲宽 / cover 视锥宽）、比例与 world 一致、≤ 4096；`
+    + ` RT 大于屏占位 = 升到源分辨率（A′，合法）。puppet 只查尺寸合法与上限。`);
   const mountFails = mountedAssertions.filter((m) => m.fail);
   const mountSkips = mountedAssertions.filter((m) => m.skip);
   const mountChecked = mountedAssertions.filter((m) => !m.skip && !m.fail);
@@ -542,26 +621,26 @@ try {
     console.log(`  ${RED}[FAIL] 未采集到任何挂载期样本（所有 dpr 都失败或未跑）—— 断言未生效${RST}`);
     process.exitCode = 1;
   } else if (mountFails.length > 0) {
-    console.log(`  ${RED}[FAIL] 挂载期 RT 尺寸断言**未通过**（dpr=${mountFails.map((m) => m.dpr).join(',')}，共 ${mountFails.length}/${mountedAssertions.length} 个 dpr 偏差）${RST}`);
+    console.log(`  ${RED}[FAIL] 挂载期 RT 不变量断言**未通过**（dpr=${mountFails.map((m) => m.dpr).join(',')}，共 ${mountFails.length}/${mountedAssertions.length} 个 dpr 偏差）${RST}`);
     for (const m of mountFails) {
       const bad = (m.sample?.items ?? []).filter((i) => !i.match);
       for (const b of bad) {
-        console.log(`  ${RED}[FAIL] dpr=${m.dpr} obj ${b.id}: 挂载期 RT=${b.rt.join('×')} ≠ 期望 ${b.expect.join('×')}`
-          + `（world=${b.world.map((v) => Math.round(v)).join('×')}；旧口径=${b.expectOldFormula?.join('×')}，`
-          + `3fd6b00 前公式=${b.expectDefectFormula.join('×')}，声明视口期望=${b.expectDeclared.join('×')}）${RST}`);
+        const why = b.undersized ? 'RT < 屏占位' : b.overCap ? 'RT 超 4096/非正' : 'RT 比例与 world 不一致';
+        console.log(`  ${RED}[FAIL] dpr=${m.dpr} obj ${b.id}: 挂载期 RT=${b.rt.join('×')}，屏占位下限=${b.expect.join('×')}`
+          + `（world=${b.world.map((v) => Math.round(v)).join('×')}；${why}）${RST}`);
       }
     }
-    console.log(`  ${RED}[FAIL] 挂载期 RT 尺寸偏差 —— 这类缺陷曾被 onViewportResize 掩盖（见提交 3fd6b00）：`
+    console.log(`  ${RED}[FAIL] 挂载期 RT 不变量被破坏 —— 这类缺陷曾被 onViewportResize 掩盖（见提交 3fd6b00）：`
       + `本脚本后续的 __fxApplyViewport() 会用 stage 记录的未钳制 world 重算 RT，把挂载期的错误尺寸覆盖成正确尺寸，`
       + `因此像素比较/尺度判据全绿而真机（从不 resize）一直是错的。${RST}`);
-    process.exitCode = 1; // 断言是**门禁**：不等即非零退出（可接 CI），不是只打印一行日志
+    process.exitCode = 1; // 断言是**门禁**：不变量不成立即非零退出（可接 CI），不是只打印一行日志
   } else if (mountChecked.length === 0) {
     // 全部 dpr 都是「无隔离对象」⇒ 本次**没有产生任何断言样本**。退出码保持 0（不是失败），
     // 但必须显式标注为 SKIP —— 空断言报 PASS 正是历史上漏掉真缺陷的方式（提交 3fd6b00）。
     console.log(`  ${YEL}[SKIP]${RST} 未产生任何断言样本（dpr=${mountSkips.map((m) => m.dpr).join(',')} 均无隔离对象）`
       + ` —— **不计为通过**；换一张带 effects 的壁纸才能真正验证该断言。`);
   } else {
-    console.log(`  ${GRN}[PASS]${RST} 挂载期 RT 尺寸断言全部通过（dpr=${mountChecked.map((m) => m.dpr).join(',')}）`);
+    console.log(`  ${GRN}[PASS]${RST} 挂载期 RT 不变量断言全部通过（dpr=${mountChecked.map((m) => m.dpr).join(',')}）`);
     if (mountSkips.length > 0) {
       console.log(`  ${YEL}[SKIP]${RST} 另有 dpr=${mountSkips.map((m) => m.dpr).join(',')} 无隔离对象、未参与断言。`);
     }

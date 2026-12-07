@@ -477,10 +477,12 @@ const objRtOldOracle = (worldW, worldH, dpr, budgetW, budgetH) => {
 const clamp4096 = (v) => Math.max(1, Math.min(Math.abs(Number.isFinite(v) ? v : 0), OBJ_RT_MAX));
 
 /** 挂载期隔离对象 RT 采样（**只读**，可反复调用；`__fxMountedRt` 是它的一次冻结快照）。
- *  - `expect`      = 现口径 oracle（world, **挂载期** scene/视口/密度）；
- *  - `expectDeclared` = 同一口径但用 harness 声明视口 VW×VH（对照用）；
- *  - `expectOldFormula` = 旧口径（world × dpr 收口到视口 × dpr）—— 一眼看出是否退回旧行为；
- *  - `expectDefectFormula` = 3fd6b00 前的钳 4096 公式。 */
+ *  - `expect`      = 屏占位下限（world × **挂载期**密度，等比收口 4096）；
+ *  - `match`       = 不变量判据：RT ≥ 屏占位、比例与世界一致、≤ 4096（puppet 只查合法/上限）。
+ *    ⚠️ 2026-12-07 起不再用「RT == 屏占位」的等式判据：2026-10-12 的 A′ 方案允许 RT 升到
+ *    源纹理分辨率（`isolatedRtSize`，`AGENT.md` §7.36），同屏占位无关，等式必然假红。
+ *    判据变更的理由与证据见 `.agents/notes/implemented/testing/2026-12-07-hidpi-mount-rt-invariant.md`。
+ *  - `expectDeclared` / `expectOldFormula` / `expectDefectFormula` = 诊断对照值，不参与判定。 */
 window.__fxMountRtSample = () => {
   const p = window.__player;
   if (!p) return { ok: false, why: '未抓到 player 实例（原型补丁未命中）' };
@@ -503,17 +505,29 @@ window.__fxMountRtSample = () => {
       clamp4096(worldW), clamp4096(worldH), dpr, mountBudget[0], mountBudget[1],
     );
     const rt = [e.rtWidth, e.rtHeight];
+    const occW = expect.width;
+    const occH = expect.height;
+    const isPuppet = e.kind === 'puppet';
+    const upgraded = rt[0] > occW || rt[1] > occH;       // A′：合法升到源分辨率
+    const undersized = rt[0] < occW || rt[1] < occH;     // 只升不降被破坏（3fd6b00 那类）
+    const overCap = rt[0] > OBJ_RT_MAX || rt[1] > OBJ_RT_MAX || rt[0] < 1 || rt[1] < 1;
+    // 比例判据用交叉相乘，容差 max(w,h) ≈ 1px 舍入；退化世界尺寸不做比例判定。
+    const aspectOk = worldW > 0 && worldH > 0
+      ? Math.abs(rt[0] * worldH - rt[1] * worldW) <= Math.max(rt[0], rt[1])
+      : true;
     return {
       id: e.id, kind: e.kind,
       world: [worldW, worldH],
       rt,
       screenScale: [mountScale, declaredScale],
-      expect: [expect.width, expect.height],
+      expect: [occW, occH],
       expectDeclared: [expectDeclared.width, expectDeclared.height],
       expectOldFormula: [expectOld.width, expectOld.height],
       expectOldFormulaDeclared: [expectOldDeclared.width, expectOldDeclared.height],
       expectDefectFormula: [expectDefect.width, expectDefect.height],
-      match: rt[0] === expect.width && rt[1] === expect.height,
+      upgraded, undersized, aspectOk, overCap, puppet: isPuppet,
+      // puppet 的 RT 按源纹理（可小于屏占位），不套用下限/比例判据。
+      match: isPuppet ? !overCap : (!undersized && !overCap && aspectOk),
       matchDeclared: rt[0] === expectDeclared.width && rt[1] === expectDeclared.height,
       matchOldFormula: rt[0] === expectOld.width && rt[1] === expectOld.height,
       matchDefectFormula: rt[0] === expectDefect.width && rt[1] === expectDefect.height,

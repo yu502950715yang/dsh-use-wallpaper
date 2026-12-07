@@ -189,7 +189,7 @@ __wallpaperEngine.select(failId);
 # 1) 基准工作树（分支起点 7e30a9f = master 的 v0.7.0）；node_modules 用 junction 共享，不重装
 git worktree add .worktrees/before-health 7e30a9f
 cmd /c mklink /J E:\code\dsh-use-wallpaper\.worktrees\before-health\node_modules E:\code\dsh-use-wallpaper\node_modules
-# 2) 在基准工作树里出 before 截图（缺省壁纸 2683211654、dpr 1,2、冻结相位 5s）
+# 2) 在基准工作树里出 before 截图（缺省壁纸 2911105183、dpr 1,2、冻结相位 5s；旧记录用 2683211654，已不在当前库）
 cd .worktrees\before-health; node e2e/verify/verify-hidpi-object-rt.mjs --tag=before; cd ..\..
 # 3) 把 before 截图拷回主工作树：compare-shots 只在**一个目录**里找一对同名图
 Copy-Item .worktrees\before-health\e2e\.out\hidpi-object-rt\before-*.png e2e\.out\hidpi-object-rt\
@@ -202,10 +202,10 @@ cmd /c rmdir .worktrees\before-health\node_modules
 git worktree remove .worktrees\before-health --force
 ```
 
-- ⚠️ `verify-hidpi-object-rt.mjs` **自身**在该基准上就会 exit 1（它自带的「挂载期 RT 尺寸」断言在 `7e30a9f` 上已 FAIL，前后两轮的值**逐字相同**）⇒ 本项门禁只认 `compare-shots` 的退出码；两个 tag 的退出码应当一致。
+- ⚠️ 历史对照口径（2026-12-07 更新）：`verify-hidpi-object-rt.mjs` 的挂载期断言已从「RT == 屏占位」等式改为不变量（RT ≥ 屏占位、比例一致、≤4096），旧 worktree 的 exit 1 记录来自旧等式 oracle；本项门禁只认 `compare-shots` 的退出码，两个 tag 的退出码应当一致。
 - 归档位置：`.superpowers/sdd/2026-10-13-scene-live-watchdog/t5-shots/{before,after}-dpr{1,2}.png`（**本地归档、未入 git**）。
 - **视差轮（2026-10-13 Task 5）的基准换成 `6aa5375`**（= `feat/scene-parallax-puppet` 的分支起点，覆盖 Task 1-5 全部改动），worktree 名 `before-parallax`；归档 `.superpowers/sdd/2026-10-13-scene-parallax-puppet/t5-shots/{before,after}-dpr{1,2}.png`。缺省样本 `2683211654` 的 `general.cameraparallax=false` ⇒ 预期逐像素一致（或 ≤1 LSB）。
-- **puppet 轮（2026-10-13 Task 8）的基准 = `0a84cbb`**（puppet 特性开工前的最后一个提交），worktree 名 `before-puppet`；归档 `.superpowers/sdd/2026-10-13-scene-parallax-puppet/t8-shots/{before,after}-dpr{1,2}.png`。实测 `dpr=1/2` 均 `maxAbs=1`、「差 ≥ 2」像素 0（`compare-shots` exit 0）；两个 tag 的 `verify-hidpi-object-rt.mjs` 自身都是 exit 1（挂载期 RT 尺寸断言，前后逐字相同）。⚠️ 收尾时该脚本起的 headless Edge **不会自己退出**（profile 落在 `e2e/.out/...` 与 worktree 里）⇒ 删 worktree / 删目录前先按 profile 路径过滤掉这些 e2e 进程（不要动用户自己的 Edge 窗口）。
+- **puppet 轮（2026-10-13 Task 8）的基准 = `0a84cbb`**（puppet 特性开工前的最后一个提交），worktree 名 `before-puppet`；归档 `.superpowers/sdd/2026-10-13-scene-parallax-puppet/t8-shots/{before,after}-dpr{1,2}.png`。实测 `dpr=1/2` 均 `maxAbs=1`、「差 ≥ 2」像素 0（`compare-shots` exit 0）；两个 tag 的 `verify-hidpi-object-rt.mjs` 自身都是 exit 1（旧「挂载期 RT == 屏占位」等式断言，前后逐字相同；2026-12-07 起改为不变量口径）。⚠️ 收尾时该脚本起的 headless Edge **不会自己退出**（profile 落在 `e2e/.out/...` 与 worktree 里）⇒ 删 worktree / 删目录前先按 profile 路径过滤掉这些 e2e 进程（不要动用户自己的 Edge 窗口）。
 
 ---
 
@@ -221,7 +221,7 @@ git worktree remove .worktrees\before-health --force
 |---|---|---|---|
 | V1 | 选 `3793620838`，鼠标在窗口内缓慢移动 | 画面**整体**轻微**反向**漂移（鼠标右移 → 内容左移），幅度很小（amount=0.08） | 完全不动 → 接线未生效（Console 看有无 `[three] scene loaded id=3793620838`） |
 | V2 | 鼠标停下 | 画面**平滑收尾**（不是立刻停死，也不是过冲）—— `delay=0.1` 的滞后感 | 一停就死 = `delay` 插值未生效（§5.47） |
-| V3 | 选一张 `cameraparallax=false` 的壁纸（如缺省样本 `2683211654`） | 画面**完全不动**（零回归） | 动 = 关闭态没走「不写 position」分支 |
+| V3 | 选一张 `cameraparallax=false` 的壁纸（旧缺省样本 `2683211654` 已不在本机库，任选一张即可） | 画面**完全不动**（零回归） | 动 = 关闭态没走「不写 position」分支 |
 | V4 | 切到别的壁纸再切回 `3793620838` | 视差**仍然工作**；Console 里 `getEventListeners(window).pointermove` **切走前后数量不变且 ≥1**（不叠加、也没被提前卸掉；DSH 壳或别的插件也可能挂 window 监听 ⇒ 只比前后差值，不数绝对值） | 失效 → tracker 装/卸不配对；切回后比切走前多 → §5.43 类问题 |
 | V5 | 面板「暂停」壁纸后移动鼠标 | 画面**不动**（帧循环停了，视差随之停）；恢复后视差回来 | 还在动 → 暂停没停帧循环 |
 | V6 | **交叉观察项**（转交项 6 / §7.39）：在 `3793620838` 上盯住**带脚本位移**的对象（该 pkg 内**无 `.js` 脚本** ⇒ 本机预期看不到该症状） | 有脚本位移的视差壁纸里，脚本位移对象若「不动了」= 每帧写 `position` 盖掉了脚本写入 | 本机无样本可证伪；真遇到须按 §7.39 改叠加语义 |
@@ -323,7 +323,7 @@ getEventListeners(window).pointermove?.length
 > **以下需人在运行中的 DSH Web GUI 里操作（目视 / 试听 + 面板），agent 无法代跑。**
 > 前置同 §2.13：已 `npm run build` + `npm run build:client`，**重启 harness** 后**强刷** GUI；壁纸库含下列素材。
 > **自动化已覆盖的部分**：`npm run e2e:verify-v081` 对 `2454403969`（bloom 亮部占比，应用级 Glow off + **默认 Glow** 两组 A/B）、`2980088441`（**默认 Glow** 下四角像素 ≈ `#111418`）、`3765967112`（精灵表图标单帧）三项做像素判据，**退出码 0 = 通过**；观感、音量与其余素材**已于 2026-10-23 人眼验收通过**。
-> **零回归口径**：`e2e:hidpi` 的挂载期 RT 尺寸断言在 v0.8.0 基线即失败（**已知基线**，非本版引入；2026-10-23 人眼验收确认画面无问题）；`e2e:compare` 对 `2683211654` 会因 F7 预推进出现雾相位差异，属**预期变化**（记录为基线更新），不作为回归判据。
+> **零回归口径**：`e2e:hidpi` 的挂载期 RT 断言于 2026-12-07 改为**不变量判据**（A′ 允许 RT 升到源纹理分辨率，旧等式必然假红；`2911105183` 实测 15/15 PASS）；历史记录里的「v0.8.0 基线即失败」属旧等式 oracle 的历史。`e2e:compare` 对 `2683211654` 会因 F7 预推进出现雾相位差异，属**预期变化**（记录为基线更新），不作为回归判据。
 
 | # | 用例 | 步骤 | 期望结果 | 失败表现 |
 |---|---|---|---|---|
@@ -389,6 +389,27 @@ getEventListeners(window).pointermove?.length
 - 方法：`e2e/harness/harness-object-effects-entry.mjs` 生产入口 + 真实 `scene.pkg`，1920×1080 视口、dpr=1、`glow=off`、`wasm=none`、不冻结时钟；等暖机后 `__fxResetFrameStamps()`，取 10 帧的帧间隔中位数与 `renderer.render` 累计耗时，另用 3s `requestAnimationFrame` 计数佐证。临时脚本：`node e2e/.out/perf-v082.mjs --ids=2911105183,2132420420,2597392171 --frames=10 --warmup=3 [--swiftshader]`（`e2e/.out/` gitignored）。
 - **强制 SwiftShader（软件光栅化）**：291 `404.2 ms/帧 ≈ 2.5 fps`（6 段/帧、RT 估算 162.3 MiB，3s rAF 计数另为 1.8 fps）；213 `222.4 ms ≈ 4.5 fps`（RT 123.0 MiB）；259 `2578.1 ms ≈ 0.4 fps`（RT 222.9 MiB）。软件数字**远低于**真机，只作量级参考。
 - **默认 headless 后端（本机落 ANGLE/D3D11、RTX 3060）**：三张均 `16.6–16.7 ms/帧 ≈ 60 fps`（vsync 封顶，测不出余量），`renderer.render` 中位耗时 291/213/259 = `2.0 / 1.0 / 1.2 ms`。⇒ **1080p ≥30fps 的 DoD 仍以真机 V10 为准**，headless 不能替代。
+
+**2026-12-07 实测（`--perf`，真实 RAF；headless Edge + ANGLE/D3D11，RTX 3060 8GB；视口 = 窗口，dpr=1）**：
+
+命令：`node e2e/verify/verify-hidpi-object-rt.mjs --id=<id> --dprs=1 --perf --w=1920 --h=1080 --perf-ms=6000 --tag=perf-<id>-1080`（4K 换 `--w=3840 --h=2160`；原始数据写 `e2e/.out/hidpi-object-rt/<tag>-perf.json`）。
+
+| 壁纸 | 视口 | 对象 RT 估算 | render median / p95 | 帧间隔 median / p95 | frames |
+|---|---|---|---|---|---|
+| 2911105183 | 1920×1080 | 161.4 MB | 2.50 / 4.70 ms | 16.7 / 17.5 ms | 360 |
+| 1429403119 | 1920×1080 | 54.2 MB | 1.60 / 2.70 ms | 16.7 / 17.1 ms | 361 |
+| 2597392171 | 1920×1080 | 222.9 MB | 1.10 / 2.30 ms | 16.7 / 17.2 ms | 361 |
+| 3828798871 | 1920×1080 | 311.9 MB | 1.20 / 2.30 ms | 16.7 / 17.2 ms | 360 |
+| 3303428996 | 1920×1080 | 42.2 MB | 0.50 / 1.10 ms | 16.7 / 17.1 ms | 361 |
+| 2911105183 | 3840×2160 | 236.0 MB | 2.40 / 4.10 ms | 16.6 / 17.5 ms | 361 |
+| 1429403119 | 3840×2160 | 122.0 MB | 1.70 / 3.60 ms | 16.7 / 17.3 ms | 361 |
+| 2597392171 | 3840×2160 | 368.6 MB | 0.90 / 1.80 ms | 16.7 / 17.2 ms | 361 |
+| 3828798871 | 3840×2160 | 389.1 MB | 1.40 / 2.30 ms | 16.7 / 17.0 ms | 360 |
+| 3303428996 | 3840×2160 | 94.9 MB | 0.70 / 1.20 ms | 16.7 / 17.2 ms | 361 |
+
+- **结论**：5 张样本在 1080p 与 4K 下均 **60fps（vsync 封顶）**，`renderer.render` CPU 提交中位 **0.5–2.5 ms**、p95 ≤ 4.7 ms；4K 最重是 `3828798871`（双 puppet 链）389.1 MB 与 `2597392171`（3840×6000 三层）368.6 MB。
+- **口径**：帧间隔 16.7 ms 是 60Hz 天花板 ⇒ 只能证明「没掉帧」，**测不出 60 以上余量**；`renderer.render` 是 **CPU 提交耗时**（含同步 GL 调用、不含 GPU 光栅化），4K 数字不大是光栅化异步，不代表 GPU 时间。对象 RT 估算 = `Σ rtW×rtH×4×(1+2 ping-pong)`，**不含 depth / 驱动对齐 / 纹理槽**，不是 GPU RSS；`3828798871` 的 389.1 MB 略超 384 MB 软预算是因为 **puppet 不参与预算**（§7.36②）。
+- **与旧口径的关系**：2026-10-23 的 V10 人眼验收结论不变；本节补的是可复现数字，仍缺 **GPU timer / 有头浏览器** 的严格 FPS 与显存 cap。
 
 **勾选记录**（2026-10-23 人眼验收，全部通过）：验收人 用户 日期 2026-10-23 GPU/驱动 未记录 分辨率 未记录
 
@@ -494,7 +515,7 @@ getEventListeners(window).pointermove?.length
 - [x] M7：隐私（日志无曲目）+ 数据目录无媒体落盘（`frames/` 抓帧缓存除外）+ >25s 无 watcher 残留
 - [x] M8：浏览器 GUI / 失败路径（可选）
 
-**e2e 复跑（2026-10-30 final fix wave，本机 headless Edge / 真 GPU）**：`npm run e2e:media` exit 0（13/13 判据；FPS 探针 60.3，GPU=NVIDIA RTX 3060 D3D11）；`node e2e/verify/verify-media-layer.mjs --regression` exit 0（5 张 22/22 判据，含 `2980088441` 的 `[R6]`：text 层材质 color≈[1,1,1]（主判据）；辅助「文本区红色像素存在性」539（阈值无鉴别力，仅防空白））；`npm run e2e:media-perf` exit 0（10 条动画 `advance+sampleAndWrite+syncWorld` 本机两次实测 13.024 / 14.579µs/帧，N=2000，预算 <50µs）；`verify-colorblend` / `verify-v081-gaps` / `verify-v082` / `verify-text-clock-layer --no-teeth` / `verify-web-pointer-parallax` 均 exit 0。**未通过/未运行**：`verify-hidpi-object-rt` 挂载期 RT 尺寸断言为 v0.8.0 基线即有的已知红（见本文 §2.9）；`verify-isolated-rt-sharpness` 3/8 未过（`2132420420` / `3765967112` 为「多隔离」集合差异，`2911105183` 为锐度阈值未达、该张亦报多隔离）；**本轮未独立建立「改动前同样失败」的基线**，按「待 Task 11 后续 / 人工复核」记录，不归因为既有素材缺陷（未改隔离选择 / RT 尺寸 / 效果链逻辑；仅在隔离合成 quad 材质上打 `dynamicColorDisabled` 标记）；`verify-turn-trigger-card` 因本机 DSH asar 缺 `dsh-client-ui-primitives/lib/markdown/CodeBlock.module.css` 无法运行（环境缺失，与插件无关）。
+**e2e 复跑（2026-10-30 final fix wave，本机 headless Edge / 真 GPU）**：`npm run e2e:media` exit 0（13/13 判据；FPS 探针 60.3，GPU=NVIDIA RTX 3060 D3D11）；`node e2e/verify/verify-media-layer.mjs --regression` exit 0（5 张 22/22 判据，含 `2980088441` 的 `[R6]`：text 层材质 color≈[1,1,1]（主判据）；辅助「文本区红色像素存在性」539（阈值无鉴别力，仅防空白））；`npm run e2e:media-perf` exit 0（10 条动画 `advance+sampleAndWrite+syncWorld` 本机两次实测 13.024 / 14.579µs/帧，N=2000，预算 <50µs）；`verify-colorblend` / `verify-v081-gaps` / `verify-v082` / `verify-text-clock-layer --no-teeth` / `verify-web-pointer-parallax` 均 exit 0。**未通过/未运行**：`verify-hidpi-object-rt` 挂载期 RT 尺寸断言为 v0.8.0 基线即有的已知红（见本文 §2.9）；`verify-isolated-rt-sharpness` 3/8 未过（`2132420420` / `3765967112` 为「多隔离」集合差异，`2911105183` 为锐度阈值未达、该张亦报多隔离）；**本轮未独立建立「改动前同样失败」的基线**，按「待 Task 11 后续 / 人工复核」记录，不归因为既有素材缺陷（未改隔离选择 / RT 尺寸 / 效果链逻辑；仅在隔离合成 quad 材质上打 `dynamicColorDisabled` 标记）；`verify-turn-trigger-card` 因本机 DSH asar 缺 `dsh-client-ui-primitives/lib/markdown/CodeBlock.module.css` 无法运行（环境缺失，与插件无关）。**2026-12-07 更新**：`verify-hidpi-object-rt` 的挂载期断言已改为不变量口径并转绿（`2911105183` 15/15、exit 0）；上述 2026-10-30 的红是旧等式 oracle 的历史记录。
 
 **可复跑性口径**：媒体 e2e 与其它 headless e2e（如 `verify-colorblend`）必须**串行**执行、彼此留 1–2s 间隔 —— 连续紧跑 `e2e:media` 后立刻跑 `verify-colorblend` 可能因 Edge/调试端口尚未完全释放而环境性失败（单跑通过，属环境问题而非判据回归）。回归判据 `[R2]`「`__listObjects() > 0`」与 `[R3]`「截图字节 > 0」是**结构性弱断言**（防静默空跑），画面正确性需人工复看 `e2e/.out/media/regression-<id>.png`；`[R1]` 不含 CDP `Log.entryAdded` 的 error（含 favicon/资源 404、导航期 `net::ERR_ABORTED` 等噪音，纳入易随环境假红，现只诊断打印），页面级 error 由 `__logs` 与 CDP exception 覆盖。
 
