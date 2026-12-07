@@ -72,6 +72,7 @@ export declare class EffectRunner {
     private materials;
     private scenes;
     private textures;
+    private inflightTextures;
     private failed;
     private plan;
     private namedRt;

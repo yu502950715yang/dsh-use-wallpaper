@@ -524,6 +524,28 @@ describe('EffectRunner 纹理所有权（重挂链泄漏修复：只释放本实
   });
 });
 
+// Task 12：resize 重挂走 `setPlan`（同一壁纸，不换链）时纹理槽不该清空重载；
+// 同一槽的在途加载复用同一 Promise（Promise 不可取消，dispose 只清表）。
+describe('EffectRunner.setPlan 纹理槽复用（resize 重挂不清槽 + 在途去重）', () => {
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  it('setPlan 重挂不清纹理槽；两次重挂只加载一次', async () => {
+    let resolveLoad!: (t: THREE.Texture) => void;
+    const load = vi.fn(() => new Promise<THREE.Texture>((r) => { resolveLoad = r; }));
+    const { renderer } = createBindRenderer();
+    const runner = new EffectRunner(renderer as never, 16, 16, { load });
+    const p = pass({ textureSlots: ['materials/a.tex'] });
+    const plan = buildEffectPlan([[p]], { baseWidth: 16, baseHeight: 16 });
+    runner.setPlan(plan, [[p]], 'w1', { width: 16, height: 16 });
+    runner.setPlan(plan, [[p]], 'w1', { width: 32, height: 32 });
+    expect(load).toHaveBeenCalledTimes(1);
+    resolveLoad(new THREE.Texture());
+    await tick();
+    expect((runner as unknown as { textures: Map<string, unknown> }).textures.size).toBe(1);
+    runner.dispose();
+  });
+});
+
 describe('EffectRunner 空槽绑定（update 真绑到 uniform：空槽常量纹理不被覆盖成 null）', () => {
   it('clouds 型 pass（textures 长 2、声明到 g_Texture2）：g_Texture2 = 空槽黑纹理，g_Texture1 仍无兜底', async () => {
     const { renderer, mats } = createBindRenderer();

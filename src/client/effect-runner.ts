@@ -406,6 +406,8 @@ export class EffectRunner {
   private materials = new Map<string, THREE.ShaderMaterial>();   // key: `${passIndex}`
   private scenes = new Map<string, THREE.Scene>();               // 每 pass 独立场景（含全屏 quad）
   private textures = new Map<string, THREE.Texture | null>();    // 纹理槽缓存（key: `${id}:${path}`）
+  // 在途纹理加载（key 同上）：同一槽的并发/连续解析复用同一 Promise，避免重复请求
+  private inflightTextures = new Map<string, Promise<THREE.Texture | null>>();
   // 编译失败的 pass（key = 链内下标）：探针渲染一旦确认失败就缓存，后续帧直接返回 null 跳过，不再
   //「每帧重建材质 + 1×1 探针渲染 + 重复告警」。失败本来就是跳过该 pass（update 里 `continue`），
   //  故缓存**不改变执行语义**；setChains（换壁纸 / 重挂链 / resize 重挂）时清空，链变了要重新尝试编译。
@@ -469,7 +471,7 @@ export class EffectRunner {
     this.ensureTargets(size.width, size.height);
     this.ensureNamedTargets(plan);
     this.disposeMaterials();
-    this.clearTextures();
+    // resize 重挂不清纹理槽：同一壁纸的槽不变，清了会重复加载（换壁纸仍由 setChains 清）。
     for (const pass of chains.flat()) {
       const slots = effectSlotCount(pass);
       for (let j = 0; j < slots; j++) {
@@ -780,9 +782,18 @@ export class EffectRunner {
     return path.startsWith('_rt_') && !this.namedRt.has(`${chainIndex}:${path}`); // 池 key = `${链序号}:${名字}`
   }
 
-  private async resolveTextureSlot(path: string | null): Promise<THREE.Texture | null> {
+  private resolveTextureSlot(path: string | null): Promise<THREE.Texture | null> {
     // 解析优先级与缓存语义见 loadEffectTextureSlot；`this.load` 携带调用方的纹理 v 约定。
-    return loadEffectTextureSlot(path, this.id, this.textures, this.load);
+    if (!path) return Promise.resolve(null);
+    const key = `${this.id}:${path}`;
+    const cached = this.textures.get(key);
+    if (cached !== undefined) return Promise.resolve(cached);
+    const existing = this.inflightTextures.get(key);
+    if (existing) return existing; // 在途复用：resize 重挂不重复请求同一槽
+    const p = loadEffectTextureSlot(path, this.id, this.textures, this.load)
+      .finally(() => this.inflightTextures.delete(key));
+    this.inflightTextures.set(key, p);
+    return p;
   }
 
   // 串行化 + 输入参数化：input 可为场景 RT 或对象 RT 的纹理（任意 Texture）。返回最终输出纹理；
@@ -953,6 +964,8 @@ export class EffectRunner {
     this.clearNamedTargets();
     this.plan = null; // 计划与具名 RT 一并作废，避免 plannedPasses() 误判为有计划分支
     this.clearTextures();
+    // Promise 无法取消：在途表只清空，晚到的 resolve 由 disposed 守卫（Task 13）阻止后续使用。
+    this.inflightTextures.clear();
     this.audioSpectrum = null;
     this.globalUniforms = {};
     this.effectScreenMatrix = null;

@@ -33040,6 +33040,8 @@ var EffectRunner = class {
   // 每 pass 独立场景（含全屏 quad）
   textures = /* @__PURE__ */ new Map();
   // 纹理槽缓存（key: `${id}:${path}`）
+  // 在途纹理加载（key 同上）：同一槽的并发/连续解析复用同一 Promise，避免重复请求
+  inflightTextures = /* @__PURE__ */ new Map();
   // 编译失败的 pass（key = 链内下标）：探针渲染一旦确认失败就缓存，后续帧直接返回 null 跳过，不再
   //「每帧重建材质 + 1×1 探针渲染 + 重复告警」。失败本来就是跳过该 pass（update 里 `continue`），
   //  故缓存**不改变执行语义**；setChains（换壁纸 / 重挂链 / resize 重挂）时清空，链变了要重新尝试编译。
@@ -33091,7 +33093,6 @@ var EffectRunner = class {
     this.ensureTargets(size.width, size.height);
     this.ensureNamedTargets(plan);
     this.disposeMaterials();
-    this.clearTextures();
     for (const pass of chains.flat()) {
       const slots = effectSlotCount(pass);
       for (let j = 0; j < slots; j++) {
@@ -33345,8 +33346,16 @@ var EffectRunner = class {
   isForeignRuntimeRt(path, chainIndex) {
     return path.startsWith("_rt_") && !this.namedRt.has(`${chainIndex}:${path}`);
   }
-  async resolveTextureSlot(path) {
-    return loadEffectTextureSlot(path, this.id, this.textures, this.load);
+  resolveTextureSlot(path) {
+    if (!path) return Promise.resolve(null);
+    const key = `${this.id}:${path}`;
+    const cached = this.textures.get(key);
+    if (cached !== void 0) return Promise.resolve(cached);
+    const existing = this.inflightTextures.get(key);
+    if (existing) return existing;
+    const p = loadEffectTextureSlot(path, this.id, this.textures, this.load).finally(() => this.inflightTextures.delete(key));
+    this.inflightTextures.set(key, p);
+    return p;
   }
   // 串行化 + 输入参数化：input 可为场景 RT 或对象 RT 的纹理（任意 Texture）。返回最终输出纹理；
   // 链为空或上一帧 update 未完成（纹理槽异步加载中）→ null；帧循环用 lastOutput() 贴屏（无帧间闪烁）。
@@ -33482,6 +33491,7 @@ var EffectRunner = class {
     this.clearNamedTargets();
     this.plan = null;
     this.clearTextures();
+    this.inflightTextures.clear();
     this.audioSpectrum = null;
     this.globalUniforms = {};
     this.effectScreenMatrix = null;
