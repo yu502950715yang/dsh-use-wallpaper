@@ -379,6 +379,9 @@ export interface ThreeSceneLoadResult {
         sim: ParticleSim;
     }>;
 }
+export declare const MAX_SCENE_PARTICLES = 32768;
+/** 按装配顺序累计 maxcount，返回每层能否装入预算；未声明 maxcount 的层不占预算、不跳过。 */
+export declare function fitParticleCapacity(specs: string[], cap?: number): boolean[];
 export declare function loadSceneToThree(sceneJson: string, assets: SceneAssets, canvas: HTMLCanvasElement, viewport?: {
     width: number;
     height: number;

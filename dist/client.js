@@ -31246,6 +31246,17 @@ var ThreeScenePlayer = class {
     this.renderer.dispose();
   }
 };
+var MAX_SCENE_PARTICLES = 32768;
+function fitParticleCapacity(specs, cap = MAX_SCENE_PARTICLES) {
+  let used = 0;
+  return specs.map((spec) => {
+    const n = specMaxcount(spec);
+    if (n <= 0) return true;
+    if (used + n > cap) return false;
+    used += n;
+    return true;
+  });
+}
 function loadSceneToThree(sceneJson, assets, canvas, viewport) {
   const desc = parseSceneJson(sceneJson);
   const sceneW = desc.orthogonal.width;
@@ -31282,6 +31293,20 @@ function loadSceneToThree(sceneJson, assets, canvas, viewport) {
   const sims = [];
   const textDrivers = [];
   const effectiveVisible = assets.effectiveVisible;
+  const particleBudget = /* @__PURE__ */ new Map();
+  {
+    const candidates = [];
+    for (const obj of desc.objects) {
+      if (obj.kind !== "particle" || !obj.particle) continue;
+      if (effectiveVisible ? effectiveVisible.get(obj.id) === false : isStaticallyHidden(obj.visible, {})) continue;
+      const p = assets.particles?.get(obj.id);
+      if (!p || !assets.createParticleSim || specSparseEventSource(p.specJson)) continue;
+      candidates.push({ id: obj.id, specJson: p.specJson });
+    }
+    const fit = fitParticleCapacity(candidates.map((c) => c.specJson));
+    candidates.forEach((c, i) => particleBudget.set(c.id, fit[i]));
+  }
+  let overBudgetLayers = 0;
   for (const [renderOrder, obj] of desc.objects.entries()) {
     const hidden = effectiveVisible ? effectiveVisible.get(obj.id) === false : isStaticallyHidden(obj.visible, {});
     if (hidden) continue;
@@ -31410,6 +31435,10 @@ function loadSceneToThree(sceneJson, assets, canvas, viewport) {
       const p = assets.particles?.get(obj.id);
       if (!p || !assets.createParticleSim) continue;
       if (specSparseEventSource(p.specJson)) continue;
+      if (particleBudget.get(obj.id) === false) {
+        overBudgetLayers += 1;
+        continue;
+      }
       const t = world(obj);
       const particleContract = parallaxContracts.get(obj.id);
       const sim = assets.createParticleSim(p.specJson, t.origin, sceneW, sceneH, p.overrideJson ?? "");
@@ -31462,6 +31491,9 @@ function loadSceneToThree(sceneJson, assets, canvas, viewport) {
       particleLayers.push({ id, sim });
       sims.push(sim);
     }
+  }
+  if (overBudgetLayers > 0) {
+    console.warn(`[wallpaper-engine] \u7C92\u5B50\u603B\u91CF\u8D85\u9884\u7B97\uFF0C\u8DF3\u8FC7 ${overBudgetLayers} \u5C42`);
   }
   player.setAnimationLoop((dt) => {
     assets.onFrame?.(dt);

@@ -1454,6 +1454,21 @@ export interface ThreeSceneLoadResult {
   // 对齐 wasm `particle_render::frame_count_from_dims`：sprite sheet 横向帧数 = 纹理宽/高
   // （每帧方形）。u32 整除 → floor。
 
+// 场景级粒子实例预算：防多粒子层叠加把实例缓冲放大到撑爆显存。
+export const MAX_SCENE_PARTICLES = 32768;
+
+/** 按装配顺序累计 maxcount，返回每层能否装入预算；未声明 maxcount 的层不占预算、不跳过。 */
+export function fitParticleCapacity(specs: string[], cap = MAX_SCENE_PARTICLES): boolean[] {
+  let used = 0;
+  return specs.map((spec) => {
+    const n = specMaxcount(spec);
+    if (n <= 0) return true;
+    if (used + n > cap) return false;
+    used += n;
+    return true;
+  });
+}
+
 export function loadSceneToThree(
   sceneJson: string,
   assets: SceneAssets,
@@ -1520,6 +1535,21 @@ export function loadSceneToThree(
   // 静态隐藏对象（visible:false / 用户属性关 / condition / 父链继承）WE 不渲染：优先用装配期
   // effective 表；旧调用方无该表时回退空 userProps 的旧判定（纹理已被装载过滤，建 quad 会成白色层）。
   const effectiveVisible = assets.effectiveVisible;
+  // 场景级粒子预算：先按装配顺序收集候选层（同一套可见性/spec/工厂门禁），超额层不建 sim。
+  const particleBudget = new Map<number, boolean>();
+  {
+    const candidates: Array<{ id: number; specJson: string }> = [];
+    for (const obj of desc.objects) {
+      if (obj.kind !== 'particle' || !obj.particle) continue;
+      if (effectiveVisible ? effectiveVisible.get(obj.id) === false : isStaticallyHidden(obj.visible, {})) continue;
+      const p = assets.particles?.get(obj.id);
+      if (!p || !assets.createParticleSim || specSparseEventSource(p.specJson)) continue;
+      candidates.push({ id: obj.id, specJson: p.specJson });
+    }
+    const fit = fitParticleCapacity(candidates.map((c) => c.specJson));
+    candidates.forEach((c, i) => particleBudget.set(c.id, fit[i]));
+  }
+  let overBudgetLayers = 0;
   for (const [renderOrder, obj] of desc.objects.entries()) {
     const hidden = effectiveVisible
       ? effectiveVisible.get(obj.id) === false
@@ -1663,6 +1693,11 @@ export function loadSceneToThree(
       if (!p || !assets.createParticleSim) continue;
       // 桌面不渲染的「稀疏事件源」粒子（见 specSparseEventSource 注释）→ 整层跳过，不建模拟器。
       if (specSparseEventSource(p.specJson)) continue;
+      // 超额层跳过（预算按 objects 顺序先到先得）；不建 sim 即不占实例缓冲。
+      if (particleBudget.get(obj.id) === false) {
+        overBudgetLayers += 1;
+        continue;
+      }
       const t = world(obj);
       const particleContract = parallaxContracts.get(obj.id);
       // createParticleSim(json, origin, sceneW, sceneH, overrideJson)（经工厂抽象：生产 wasm /
@@ -1726,6 +1761,11 @@ export function loadSceneToThree(
       particleLayers.push({ id, sim });
       sims.push(sim);
     }
+  }
+
+  // 只告警一次（逐层 warn 会刷屏）；数量 = 被跳过层数。
+  if (overBudgetLayers > 0) {
+    console.warn(`[wallpaper-engine] 粒子总量超预算，跳过 ${overBudgetLayers} 层`);
   }
 
   // 播放循环：每帧先 sim.update(dt)（dt 由 setAnimationLoop 帧差分、clamp 0.1），再 player.update(dt)

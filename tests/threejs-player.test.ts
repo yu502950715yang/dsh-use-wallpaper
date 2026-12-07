@@ -6,7 +6,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { ThreeScenePlayer, loadSceneToThree, resolvePixelRatio, frameCountFromDims, textureFrameCount, textureFrameGrid, specMaxcount, particleCapacity, specEmitterOrigin, simEmitterOffset, specRenderer, specPerspective, particlePerspectiveCamera, specSparseEventSource, BLACKMYTH_OBJ_SCALE, DEFAULT_PARTICLE_CAPACITY, MAX_PARTICLE_CAPACITY, PARTICLE_FLOATS_PER_INSTANCE, type ParticleSim } from '../src/client/threejs-player.js';
+import { ThreeScenePlayer, loadSceneToThree, resolvePixelRatio, frameCountFromDims, textureFrameCount, textureFrameGrid, specMaxcount, particleCapacity, fitParticleCapacity, specEmitterOrigin, simEmitterOffset, specRenderer, specPerspective, particlePerspectiveCamera, specSparseEventSource, BLACKMYTH_OBJ_SCALE, DEFAULT_PARTICLE_CAPACITY, MAX_PARTICLE_CAPACITY, PARTICLE_FLOATS_PER_INSTANCE, type ParticleSim } from '../src/client/threejs-player.js';
 import { ObjectEffectStage, ENABLE_CHAIN_FRAME_SNAPSHOT_CONSUMER } from '../src/client/object-effects.js';
 import type { CompiledEffectPass } from '../src/client/shader/effect-chain.js';
 import { textLayerOffset, type TextLayout } from '../src/client/text-object.js';
@@ -2070,6 +2070,42 @@ describe('ThreeScenePlayer loadSceneToThree', () => {
     expect(particleCapacity(0, 3000)).toBe(3000);
     expect(particleCapacity(99999, 0)).toBe(MAX_PARTICLE_CAPACITY);
     expect(particleCapacity(2, 5)).toBe(5); // 容量不得小于建层当帧已有粒子数
+  });
+
+  it('场景粒子容量按 specMaxcount 累计，超额对象不建 sim', () => {
+    const specs = Array.from({ length: 5 }, () => JSON.stringify({ emitter: [{ rate: 10 }], maxcount: 10000 }));
+    expect(fitParticleCapacity(specs)).toEqual([true, true, true, false, false]);
+  });
+
+  // 缺 maxcount（wasm 同样不发射）→ 不占预算也不跳过：既有装配/兜底路径不变，不误伤 mock 与旧素材。
+  it('fitParticleCapacity：未声明 maxcount 的层不计入预算、不跳过', () => {
+    expect(fitParticleCapacity(['{}', 'not json', '{"maxcount":0}'])).toEqual([true, true, true]);
+    expect(fitParticleCapacity([JSON.stringify({ maxcount: 100 }), '{}'], 100)).toEqual([true, true]);
+  });
+
+  it('loadSceneToThree：超额粒子层不建 sim，且只 warn 一次（含跳过层数）', () => {
+    // 4 层 × maxcount 10000 > 32768 → 前 3 层装配，第 4 层跳过。
+    const scene = JSON.stringify({
+      general: { orthogonalprojection: { height: 1080, width: 1920 } },
+      objects: [1, 2, 3, 4].map((id) => ({
+        id, particle: `particles/${id}.json`, origin: '960 540 0', scale: '1 1 1', visible: true,
+      })),
+    });
+    const specs = Array.from({ length: 4 }, () => JSON.stringify({ emitter: [{ rate: 10 }], maxcount: 10000 }));
+    const createParticleSim = vi.fn(() => makeMockSim());
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const result = loadSceneToThree(scene, {
+      renderer: createMockRenderer() as unknown as THREE.WebGLRenderer,
+      particles: new Map([1, 2, 3, 4].map((id, i) => [id, { specJson: specs[i], blend: 'alpha' as const }])),
+      createParticleSim,
+    }, document.createElement('canvas'));
+    expect(result.sims).toHaveLength(3);
+    expect(result.particleLayers).toHaveLength(3);
+    expect(createParticleSim).toHaveBeenCalledTimes(3);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('粒子总量超预算');
+    expect(String(warn.mock.calls[0][0])).toContain('1 层');
+    warn.mockRestore();
   });
 
   it('frameCountFromDims / textureFrameCount 对齐 wasm frame_count_from_dims', () => {
