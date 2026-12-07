@@ -59,11 +59,11 @@ function makeStreamRes() {
   return res;
 }
 
-function register(bootAnimationLocalPath: string, weAssetsDir = '') {
+function register(bootAnimationLocalPath: string, weAssetsDir = '', wallpaperDir = dir) {
   routes = new Map();
   registerWallpaperRoutes(makeCtx(), {
     staticDir: join(dir, 'static'),
-    state: { wallpaperDir: dir, weAssetsDir, bootAnimationLocalPath },
+    state: { wallpaperDir, weAssetsDir, bootAnimationLocalPath },
   });
 }
 
@@ -245,5 +245,17 @@ describe('S2：危险 MIME 收紧 + nosniff', () => {
       makeReq('/wallpapers/web/w3/index.html', { host: 'localhost:58769' }), res,
     );
     expect(res.headers['x-content-type-options']).toBe('nosniff');
+  });
+});
+
+describe('S3：未配置 wallpaperDir 时不读相对路径', () => {
+  it('未配置 wallpaperDir 时 /web 不按 CWD 读文件', async () => {
+    register('', '', '');
+    const res = makeRes();
+    // 仓库根确实存在该相对文件；修复前会被 join('', 'src/...') 读到并 200
+    await routes.get('/wallpapers/web')!(
+      makeReq('/wallpapers/web/src/host/routes.ts', { host: 'localhost:58769' }), res,
+    );
+    expect(res.statusCode).toBe(404);
   });
 });

@@ -378,6 +378,7 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
     };
     // 每次请求解析实时目录：state（热更新）优先，兼容旧静态 wallpaperDir 参数
     const dir = () => opts.state?.wallpaperDir ?? opts.wallpaperDir ?? '';
+    const hasDir = (): boolean => dir().trim() !== '';
     const assetsDir = () => opts.state?.weAssetsDir ?? opts.weAssetsDir;
 
   // scene 资源解析：pkg 名与入口名来自 project.json.file（WE 模板可能是 gifscene.pkg）；preset 取依赖目录。
@@ -450,6 +451,7 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
         const id = segs[2];
         const action = segs[3];
         if (!isSafeToken(id)) return json(res, 400, { error: 'bad id' });
+        if (!hasDir()) return json(res, 404, { error: 'wallpaper dir not configured' });
         if (action === 'preview') {
           const base = join(dir(), id);
           for (const ext of ['.gif', '.jpg', '.jpeg', '.png']) {
@@ -530,6 +532,7 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
         if (segs.length < 4) return json(res, 400, { error: 'bad path' });
         const id = segs[2];
         const action = segs[3];
+        if (!hasDir()) return json(res, 404, { error: 'wallpaper dir not configured' });
         if (action === 'video-probe' || action === 'embedded-video') {
           if (!isSafeToken(id)) return json(res, 400, { error: 'bad id' });
           const pkgPath = sceneSourceOf(id).pkgPath;
@@ -703,6 +706,7 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
         if (rest.some((s) => !s || s === '..' || s.includes('..') || s.includes('\\') || s.includes(':'))) {
           return json(res, 400, { error: 'bad path' });
         }
+        if (!hasDir()) return json(res, 404, { error: 'wallpaper dir not configured' });
         const base = join(dir(), id);
         const rel = rest.length === 0 ? 'index.html' : rest.join('/');
         const p = join(base, rel);
@@ -753,7 +757,7 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
         }
         // ① 壁纸 scene.pkg。缺 id / pkg 无该条目 → 落回引擎目录（不因 pkg 未命中而报错）。
         const id = search.get('id') ?? '';
-        if (id && isSafeToken(id)) {
+        if (id && hasDir() && isSafeToken(id)) {
           const pkgPath = sceneSourceOf(id).pkgPath;
           if (existsSync(pkgPath)) {
             try {
@@ -833,6 +837,7 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
         const { search } = parseUrl(_req);
         const id = search.get('id') ?? '';
         if (!isSafeToken(id)) return json(res, 400, { error: 'bad id' });
+        if (!hasDir()) return json(res, 404, { error: 'wallpaper dir not configured' });
         // preset 壁纸（dependency）的属性与 scene 资源都来自依赖目录；音频标记同源。
         const src = sceneSourceOf(id);
         const resDir = src.resDir;
