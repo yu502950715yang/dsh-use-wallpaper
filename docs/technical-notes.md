@@ -154,12 +154,12 @@ scene 壁纸 ──► three.js 播放器（**唯一路径**，v0.3.0 起）
   - 另修：`tests/shader/glsl-to-naga.test.ts` 曾让**全量 vitest 永久挂起**，随死路径删除后全量 ~15s 跑完。
   - CI 用 `scripts/check-known-failures.mjs` **只对新增失败判红**（空基线下全绿 exit 0；注入失败 → exit 1，已变异验证）。
 - **2026-12-07 必须修加固（边界与残余）**：设计与计划见 [设计](superpowers/specs/2026-12-07-must-fix-hardening-design.md) / [计划](superpowers/plans/2026-12-07-must-fix-hardening.md)，取舍见[决策笔记](../.agents/notes/implemented/bug-fix/2026-12-07-must-fix-hardening.md)。
-  - **host**：未配置 `wallpaperDir` 时目录路由 404、`/list` 空列表、`/particle-texture` 只跳过 pkg 查询；元数据 1 MiB、web/preview 128 MiB（413），扫描器跳过超限 `project.json`；`PkgReader` 单包 ≤512 MiB、缓存 ≤32 包/256 MiB（超缓存预算的单包不入缓存、每次重读）。
+  - **host**：未配置 `wallpaperDir` 时目录路由 404、`/list` 空列表、`/particle-texture` 只跳过 pkg 查询；磁盘元数据 1 MiB、web/preview 128 MiB（413），扫描器跳过超限 `project.json`；`PkgReader` 单包 ≤512 MiB、缓存 ≤32 包/256 MiB（超缓存预算的单包不入缓存、每次重读）；pkg 内 `scene.json` 只在 `/properties` 聚合时判 1 MiB（渲染路径不判、只受单包上限）。
   - **GUI host**：`guiHosts` 上限 64、只增不淘汰；空集合仍放行（桌面壳无 `Sec-Fetch-Site`）。残余：真实 GUI Host 首次登记前可被别名占满。
-  - **素材解析**：非 LZ4 `.tex` 按 format+宽高推导 expected（`bytesLen < expected` 拒绝）；shader include ≤64、输出与入口源 ≤4 MiB；`.mdl` 索引分配前校验 + 候选扫描 256；具名 RT scale∈[1,16]、边长 ≤4096。
+  - **素材解析**：非 LZ4 `.tex` 按 format+宽高推导 expected（`bytesLen < expected` 拒绝）；shader 入口源 ≤4 MiB、include ≤64 且每步展开后输出 ≤4 MiB；`.mdl` 索引分配前校验 + 候选扫描 256；具名 RT scale∈[1,16]、边长 ≤4096。
   - **粒子**：wasm clamp rate≤4096 / lifetime≤3600s / size≤16384 / spec alpha∈[0,1] / override alpha∈[0,16] / speed≤256 / count≤16384；dt 非有限或 >0.25s 丢弃；每帧 spawn≤maxcount；JS 场景预算 32768（每层预算容量 = min(maxcount,16384)，缺省 1024）。
   - **运行时**：取消 generation 校验（不重试 fg2、stale 装配 dispose）、resize `setPlan` 不清纹理槽 + 在途去重、`EffectRunner` dispose 幂等且在 await / pass 前中止。
-  - **残余**（完整清单见 `SECURITY.md` §5.6）：stat→read TOCTOU；pkg 内 `scene.json` 取出后才判 1 MiB；tex `flags` bit5 畸形 raw 绕过 parseTex（有界）；`.mdl` 256 扫描窗口可能误拒；粒子 `advance_initial` 小 rate 步长被丢；**未做流式与 per-page token**。
+  - **残余**（完整清单见 `SECURITY.md` §5.6）：stat→read TOCTOU；pkg 内 `scene.json` 仅在 `/properties` 聚合时判 1 MiB（渲染路径不判、只受单包 512 MiB 约束）；tex `flags` bit5 畸形 raw 绕过 parseTex（有界）；`.mdl` 256 扫描窗口可能误拒；粒子 `advance_initial` 小 rate 步长被丢；**未做流式与 per-page token**。
 
 - **验证手段**：
   - 单测：`tests/**/*.test.ts`（默认 node），`tests/dom/**` 走 jsdom。

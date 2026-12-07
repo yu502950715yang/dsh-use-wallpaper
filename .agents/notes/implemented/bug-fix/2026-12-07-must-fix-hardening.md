@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-- **读文件用大小上限，不做流式改造**：元数据 1 MiB、web/preview 128 MiB（超限 413），元数据读取统一 `readFileLimited`，scanner 跳过超限 `project.json`。理由是本机最大 web 资产 63.7 MB，128 MiB 不误伤；流式要改 host 路由、client 取用与缓存契约，超出本轮「只修必须修」的范围。
+- **读文件用大小上限，不做流式改造**：磁盘元数据 1 MiB、web/preview 128 MiB（超限 413），磁盘元数据读取统一 `readFileLimited`，scanner 跳过超限 `project.json`；pkg 内 `scene.json` 只在 `/properties` 聚合时于取出后判 1 MiB（渲染路径不判，只受单包上限）。理由是本机最大 web 资产 63.7 MB，128 MiB 不误伤；流式要改 host 路由、client 取用与缓存契约，超出本轮「只修必须修」的范围。
 - **GUI host 集合只增不淘汰，上限 64；空集合保留放行**：FIFO 淘汰会让伪造别名 Host 把真 GUI Host 挤出，重新打开 `/web` 403 绕过路径；空集合放行是桌面壳兼容（桌面代理请求无 `Sec-Fetch-Site`，承载 origin 就是宿主 HTTP origin）。残余（首次登记前被别名占满）记入 `SECURITY.md` §5.6。
 - **PkgReader 单包 512 MiB、缓存 32 条/256 MiB；超过缓存预算的单包不入缓存**：避免一次 `readFileSync` 打崩宿主，也避免超大包冲掉所有正常条目。代价是 256–512 MiB 的包每次重读、并发请求可能各持一份。
 - **非 LZ4 `.tex` 也按 `format + 宽高` 推导 expected**：`bytesLen < expected` 拒绝、mip 宽高受 `maxDimension`、翻转前守卫短数据；编码图像/视频是压缩流，仍按预算计、不按 raw 校验（`flags` bit5 的畸形 raw 可绕过，但受预算约束且下游解码失败即降级）。
@@ -34,8 +34,8 @@ Status: implemented
 
 **收益：** 12 条问题都有自动化判据（host 路由/读取、tex/shader/mdl/RT/粒子、取消/resize/dispose），正常素材可见行为不变；上限与残余都落在 `SECURITY.md` §4/§5.6、`AGENT.md` §7.48、`docs/technical-notes.md` §7。
 
-**代价 / 残余：** stat→read TOCTOU；`PkgReader` 超大包重读、pkg 内 `scene.json` 取出后才判 1 MiB；GUI host 首次登记窗口；tex bit5 畸形 raw（有界）；mdl 扫描窗口误拒风险；粒子小 rate 的 `advance_initial` 步长被丢、`size_exponent`/velocity/color 乘数仍可能 inf；未做流式与 per-page token。逐条见 `SECURITY.md` §5.6。
+**代价 / 残余：** stat→read TOCTOU；`PkgReader` 超大包重读、pkg 内 `scene.json` 仅在 `/properties` 聚合时判 1 MiB（渲染路径不判）；GUI host 首次登记窗口；tex bit5 畸形 raw（有界）；mdl 扫描窗口误拒风险；粒子小 rate 的 `advance_initial` 步长被丢、`size_exponent`/velocity/color 乘数仍可能 inf；未做流式与 per-page token。逐条见 `SECURITY.md` §5.6。
 
 ## Affected repositories
 
-- `dsh-use-wallpaper` 分支 `fix/must-fix-hardening` commits `f8f2db1`
+- `dsh-use-wallpaper` 分支 `fix/must-fix-hardening` commits `f2bb965` `3e4d6ac` `0e7806f` `9639513` `9a538ae` `8dadd2c` `2ee24e7` `42d2dc3` `07b6f02` `fa8a696` `bf4102a` `eaff4ba` `838c564` `f8f2db1` `7ac6e6a`（f2bb965..7ac6e6a 区间的关键提交）

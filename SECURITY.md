@@ -53,7 +53,7 @@ host 侧注册的所有 `/wallpapers/*` 路由都是**只读本地文件 / 元�
 
 - **不提供任意文件读取**：没有任何路由接受「绝对路径 + 任意扩展名」并直接回文件。开机动画两条路由 1.0 起**只读 profile config 里配置的那一个路径**（`bootAnimationLocalPath`），query 的 `path` 只能复述该值——2026-11-10 加固：此前 `?path=` 允许任意绝对路径，而同源 web 壁纸 iframe 可以调用它把任意本地视频读成字节。
 - **未配置壁纸目录时 fail-closed（2026-12-07）**：`wallpaperDir` 为空或全空白时，`/wallpapers/media`、`/wallpapers/scene`、`/wallpapers/web`、`/wallpapers/properties` 一律 404（不按进程 CWD 解析相对路径）；`/wallpapers/list` 返回空列表；`/wallpapers/particle-texture` 只跳过 `scene.pkg` 查询，仍可回退到已配置的 WE 引擎目录。
-- **读取上限（2026-12-07）**：元数据（`project.json`、pkg 内入口 `scene.json`）1 MiB；`/web` 静态资产与 `/media/.../preview` 128 MiB，超限 413；扫描器跳过超限 `project.json`（该壁纸不出现在列表 / 属性为空，不升级成 500）。`PkgReader` 单包 ≤512 MiB（构造前 `stat` 预检）、缓存 ≤32 个包且 ≤256 MiB，超过缓存预算的单包不入缓存（每次请求重读，不淘汰既有条目）。
+- **读取上限（2026-12-07）**：磁盘元数据（`project.json` 等）1 MiB；`/web` 静态资产与 `/media/.../preview` 128 MiB，超限 413；扫描器跳过超限 `project.json`（该壁纸不出现在列表 / 属性为空，不升级成 500）。`PkgReader` 单包 ≤512 MiB（构造前 `stat` 预检）、缓存 ≤32 个包且 ≤256 MiB，超过缓存预算的单包不入缓存（每次请求重读，不淘汰既有条目）。**pkg 内入口 `scene.json` 只在 `/properties` 聚合时按 1 MiB 判**（`readEntry` 取出条目后比较长度）；**渲染取场景走 `/scene/<id>/asset`，没有 1 MiB 闸门，只受单包 512 MiB 约束**。
 - **危险后缀一律二进制下载**：`.html` / `.svg` / `.js` / `.xml` 等可由浏览器执行/解析的后缀，在 scene / media 资产下载时强制 `application/octet-stream` + `Content-Disposition: attachment`；所有 `/wallpapers/*` 响应带 `X-Content-Type-Options: nosniff`（防「用户素材 → GUI origin 执行」的同源 XSS）。
 - 写操作只有抓帧 `POST /wallpapers/frame/<id>`，且只写插件自己的数据目录。
 
@@ -68,7 +68,7 @@ scene 壁纸自带的脚本（SceneScript / 文本脚本）在 [QuickJS](https:/
 - **纹理解压预算（2026-11-10）**：`.tex` 的 mip「解压字节数 / 宽高」由第三方素材声明。此前按声明值直接分配内存 ⇒ 恶意素材可用 `64 image × 256 mip` 各声明 1GB + 空载荷让渲染进程 OOM。现在分配大小按 `format + 宽高` 推导、声明不一致/空载荷/解压长度不符一律拒绝，并受 4 个可配置预算约束（`texMaxMipBytes` / `texMaxTextureBytes` / `texMaxMipCount` / `texMaxDimension`，见 README 配置项）；超预算的纹理按缺失处理、走降级链，不影响页面其余部分。
 - **非 LZ4 / 编码载荷（2026-12-07）**：非 LZ4 的原始像素/块载荷也按 `format + 宽高` 推导 expected，`bytesLen < expected` 拒绝、mip 宽高受 `maxDimension`，翻转前再校验短数据；编码图像/视频载荷是压缩流，不按 raw 校验。`flags` bit5 的畸形 raw 仍可绕过 `parseTex` 的 expected 检查，但受纹理预算约束、下游解码失败即降级（残余见 §5.6）。
 - **粒子素材（Rust/wasm）加固（2026-11-10）**：粒子 JSON 同属第三方素材——解析失败转 JS 异常（不 panic、跳过该粒子层）、`maxcount` 硬上限 16384（防构造期无界分配）、角度归一化 O(1)（防死循环卡死页面）、非有限数值与 `dt` 一律过滤。见 `AGENT.md` §5.62。
-- **shader 预处理上限（2026-12-07）**：include 展开 ≤64 次、预处理输出 ≤4 MiB、入口源 ≤4 MiB（按 UTF-16 length）；超限抛错，调用方跳过该 pass，不影响其它效果链。
+- **shader 预处理上限（2026-12-07）**：入口源 ≤4 MiB（按 UTF-16 length）；include 展开 ≤64 次，且每次 include 替换后输出 ≤4 MiB；超限抛错，调用方跳过该 pass，不影响其它效果链。
 - **`.mdl` 与具名 RT 上限（2026-12-07）**：`.mdl` 索引字节在分配前按 `plausibleIndexBytes` 校验，网格候选扫描 ≤256 个 offset（9..264）；`fbos` scale 钳到 [1,16]，具名 RT 单边 ≤4096。
 - **粒子上限（2026-12-07）**：wasm 侧 clamp `rate ≤4096`、`lifetime ≤3600s`、`size ≤16384`、spec `alpha ∈[0,1]`、override `alpha` 乘数 `∈[0,16]`（保留 overbright）、override `speed ≤256`、`count ≤16384`；`dt` 非有限 / ≤0 / >0.25s 丢弃；每帧 spawn ≤ `maxcount`。JS 侧场景级预算 32768，按每层预算容量（`min(maxcount,16384)`，未声明按 1024）累计，超出跳过该层。
 
@@ -132,9 +132,9 @@ Windows SMTC 的曲目/歌手/专辑/封面会交给当前 scene 壁纸的脚本
 
 这些是本轮**已知但接受**的残余，不是未发现的漏洞：素材解析类只需加载不可信壁纸即可触发，路由 / GUI 类需要本机同用户权限或已能访问回环 GUI，与 §3 的威胁模型一致。
 
-- **大小上限不是流式**：`readFileLimited` 与 `/web`、`/media/preview` 都是「先 `stat` 再整读」，文件在两步之间被替换/增大仍有 TOCTOU 窗口；**超过 PkgReader 缓存预算（>256 MiB、≤512 MiB）的单包不入缓存、每次请求重读**，并发请求可能同时持有多个整包副本；pkg 内 `scene.json` 是取出条目后才判 1 MiB（单包 512 MiB 上限兜底）。
+- **大小上限不是流式**：`readFileLimited` 与 `/web`、`/media/preview` 都是「先 `stat` 再整读」，文件在两步之间被替换/增大仍有 TOCTOU 窗口；**超过 PkgReader 缓存预算（>256 MiB、≤512 MiB）的单包不入缓存、每次请求重读**，并发请求可能同时持有多个整包副本；pkg 内 `scene.json` 仅在 `/properties` 聚合时于取出后判 1 MiB，渲染路径不判 1 MiB、只受单包 512 MiB 兜底。
 - **GUI host 集合**：空集合时 `/web` 放行是桌面壳兼容路径（桌面代理请求无 `Sec-Fetch-Site`）；真实 GUI Host 首次登记前，若已被 64 个带 `Sec-Fetch-Site` 的别名 Host 填满，它不再进集合，`/web` 对 GUI-origin 逃逸请求不再 403。**未做 per-page token 级别的 `/web` 鉴权**。
-- **`.tex`**：`flags` bit5（视频）的畸形 raw 载荷可绕过 `parseTex` 的 expected 校验；载荷仍受 `texMaxMipBytes` / `texMaxTextureBytes` 预算约束，解码失败走纹理缺失降级。
+- **`.tex`**：`flags` bit5（视频）的畸形 raw 载荷可绕过 `parseTex` 的 expected 校验；编码/视频分支只累计 `texMaxTextureBytes`（按 `bytesLen`，不经单 mip 的 `texMaxMipBytes`），解码失败走纹理缺失降级。
 - **`.mdl`**：候选扫描窗口 256 个 offset（9..264）是为有界快速失败设的；材质串异常长或网格块靠后的**真实模型**可能被误拒，需真实素材回归确认。
 - **粒子**：`advance_initial` 按 `1/60/rate` 步进，`rate < 1/15` 时步长 >0.25s 会被 `dt` 上限整步丢弃（本机素材 0 回归）；`size_exponent` / `velocity` / `color` 乘数仍可能产生 inf（既有实现，未在本轮收口）。
 - **运行时生命周期**：取消 / resize / dispose 的守卫只覆盖本插件已知的装配路径；不承诺第三方脚本或宿主重挂载路径下的资源释放。
