@@ -1,9 +1,10 @@
 import { mediaPreviewUrl } from '../shared/routes.js';
-import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { WallpaperInfo, WallpaperKind } from '../shared/types.js';
 import { probeMp4HasAudio } from './mp4-audio-probe.js';
 import { resolveWallpaperSceneSource } from './scene-source.js';
+import { readFileLimited, MAX_METADATA_BYTES } from './file-limits.js';
 
 // project.json 的 file 只应是壁纸目录内的文件名（与 /wallpapers/media 路由同口径），越界不探测。
 function isSafeFileName(file: string): boolean {
@@ -32,11 +33,12 @@ export async function scanWallpapers(dir: string): Promise<WallpaperInfo[]> {
   }
   for (const id of ids) {
     const pjPath = join(dir, id, 'project.json');
-    if (!existsSync(pjPath)) continue;
+    const raw = readFileLimited(pjPath, MAX_METADATA_BYTES);
+    if (!raw) continue;
     let pj: Record<string, unknown>;
     try {
       // 顶层非对象 JSON（null/数组/标量）视为损坏，跳过该目录（I5）
-      const parsed: unknown = JSON.parse(readFileSync(pjPath, 'utf8'));
+      const parsed: unknown = JSON.parse(raw.toString('utf8'));
       if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) continue;
       pj = parsed as Record<string, unknown>;
     } catch {

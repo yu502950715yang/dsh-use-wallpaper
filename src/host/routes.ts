@@ -9,6 +9,7 @@ import { PkgReader } from './pkg-reader.js';
 import { probeSteamPaths, readSteamInstallPathFromRegistry, readLibraryFoldersVdf, DEFAULT_STEAM_ROOTS } from './steam-paths.js';
 import { framesDirOf } from './data-dir.js';
 import { createSceneFrameStore, DEFAULT_MAX_FRAME_BYTES } from './scene-frame-store.js';
+import { readFileLimited, MAX_METADATA_BYTES, MAX_PREVIEW_BYTES, MAX_WEB_ASSET_BYTES } from './file-limits.js';
 import { extractEmbeddedMp4, probeEmbeddedMp4 } from './scene-media-probe.js';
 import { collectUserProperties } from './user-props.js';
 import type { WallpaperInfo } from '../shared/types.js';
@@ -26,6 +27,9 @@ export interface WallpaperRoutesOptions {
   dataDir?: string;
   /** 场景素材流式阈值（测试可调小；缺省 STREAM_ASSET_BYTES） */
   streamAssetBytes?: number;
+  /** 测试注入；缺省 MAX_WEB_ASSET_BYTES / MAX_PREVIEW_BYTES（file-limits.ts）。 */
+  maxWebAssetBytes?: number;
+  maxPreviewBytes?: number;
   /** 媒体集成开关（设置热更新；缺省视为 true）。 */
   mediaIntegrationEnabled?: () => boolean;
   /** 测试注入；缺省在路由闭包里懒创建。 */
@@ -452,9 +456,11 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
         if (!hasDir()) return json(res, 404, { error: 'wallpaper dir not configured' });
         if (action === 'preview') {
           const base = join(dir(), id);
+          const max = opts.maxPreviewBytes ?? MAX_PREVIEW_BYTES;
           for (const ext of ['.gif', '.jpg', '.jpeg', '.png']) {
             const p = join(base, 'preview' + ext);
             if (existsSync(p)) {
+              if (statSync(p).size > max) return json(res, 413, { error: 'asset too large' });
               const body = readFileSync(p);
               res.writeHead(200, { 'Content-Type': MIME[ext], 'Content-Length': body.length });
               return res.end(body);
@@ -712,7 +718,13 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
         if (p !== base && !p.startsWith(base + '\\') && !p.startsWith(base + '/')) {
           return json(res, 400, { error: 'bad path' });
         }
-        if (!existsSync(p) || !statSync(p).isFile()) return json(res, 404, { error: 'no such file' });
+        if (!existsSync(p)) return json(res, 404, { error: 'no such file' });
+        const st = statSync(p);
+        if (!st.isFile()) return json(res, 404, { error: 'no such file' });
+        // 非 HTML 也走同一整块读路径：先按大小闸门拦下，再决定是否注入
+        if (st.size > (opts.maxWebAssetBytes ?? MAX_WEB_ASSET_BYTES)) {
+          return json(res, 413, { error: 'asset too large' });
+        }
         try {
           const body = readFileSync(p);
           const ext = '.' + rel.split('.').pop()?.toLowerCase();
@@ -842,14 +854,16 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
         let projectJson: unknown = null;
         let sceneJson: unknown = null;
         try {
-          projectJson = JSON.parse(readFileSync(join(resDir, 'project.json'), 'utf8'));
+          const raw = readFileLimited(join(resDir, 'project.json'), MAX_METADATA_BYTES);
+          if (raw) projectJson = JSON.parse(raw.toString('utf8'));
         } catch {
-          // project.json 缺失/不可读/坏 JSON → 属性为空
+          // project.json 缺失/不可读/坏 JSON/超限 → 属性为空
         }
         if (existsSync(src.pkgPath)) {
           try {
             const entry = getPkgReader(src.pkgPath).readEntry(src.entry);
-            if (entry) sceneJson = JSON.parse(entry.toString('utf8'));
+            // 包内入口 json 也按元数据上限收口，超限按不可读处理
+            if (entry && entry.length <= MAX_METADATA_BYTES) sceneJson = JSON.parse(entry.toString('utf8'));
           } catch {
             // pkg 不可读 / 无 scene.json / 坏 JSON → 属性为空
           }

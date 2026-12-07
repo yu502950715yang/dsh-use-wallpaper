@@ -16,6 +16,9 @@ export interface WallpaperRoutesOptions {
     dataDir?: string;
     /** 场景素材流式阈值（测试可调小；缺省 STREAM_ASSET_BYTES） */
     streamAssetBytes?: number;
+    /** 测试注入；缺省 MAX_WEB_ASSET_BYTES / MAX_PREVIEW_BYTES（file-limits.ts）。 */
+    maxWebAssetBytes?: number;
+    maxPreviewBytes?: number;
     /** 媒体集成开关（设置热更新；缺省视为 true）。 */
     mediaIntegrationEnabled?: () => boolean;
     /** 测试注入；缺省在路由闭包里懒创建。 */

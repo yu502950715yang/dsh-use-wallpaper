@@ -66,6 +66,8 @@ export function createSceneFrameStore(framesDir: string, opts: SceneFrameStoreOp
       const file = fileOf(id);
       if (!file || !existsSync(file)) return null;
       try {
+        // 读侧同口径限额：写侧上限内的帧才可能是本服务写的
+        if (statSync(file).size > maxBytes) return null;
         return readFileSync(file);
       } catch {
         return null;

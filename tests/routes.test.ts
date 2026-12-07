@@ -5,6 +5,7 @@ import { Writable } from 'node:stream';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { registerWallpaperRoutes, getPkgReader } from '../src/host/routes.js';
+import { DEFAULT_MAX_FRAME_BYTES } from '../src/host/scene-frame-store.js';
 import type { MediaSessionService } from '../src/host/media-session.js';
 import { emptyMediaSnapshot } from '../src/shared/media.js';
 import { makePkg } from './fixtures/make-pkg.js';
@@ -1404,5 +1405,84 @@ describe('媒体集成只读路由（Task 3）', () => {
     expect(onHandlers).toHaveLength(1);
     onHandlers[0]!();
     expect(disposed).toBe(2);
+  });
+});
+
+// ── Task 3：不可信文件读取上限（上限注入仅供测试；默认值见 src/host/file-limits.ts）──
+const META_LIMIT = 1 << 20;
+
+describe('不可信文件读取上限', () => {
+  it('web 资产超过注入上限 → 413', async () => {
+    mkdirSync(join(dir, 'w-lim'), { recursive: true });
+    writeFileSync(join(dir, 'w-lim', 'index.html'), 'x'.repeat(32));
+    registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir, maxWebAssetBytes: 16 });
+    const res = makeRes();
+    await routes.get('prefix /wallpapers/web')!(
+      { url: '/wallpapers/web/w-lim/index.html', headers: { host: 'localhost:1' } }, res,
+    );
+    expect(res.statusCode).toBe(413);
+    expect(JSON.parse(res.body.toString('utf8'))).toEqual({ error: 'asset too large' });
+  });
+
+  it('preview 超过注入上限 → 413', async () => {
+    mkdirSync(join(dir, 'p-lim'), { recursive: true });
+    writeFileSync(join(dir, 'p-lim', 'preview.gif'), 'GIF89a'.repeat(8));
+    registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir, maxPreviewBytes: 16 });
+    const res = makeRes();
+    await routes.get('prefix /wallpapers/media')!({ url: '/wallpapers/media/p-lim/preview' }, res);
+    expect(res.statusCode).toBe(413);
+  });
+
+  it('properties：project.json 超过元数据上限 → 按无属性 200', async () => {
+    const d = join(dir, 'meta-big');
+    mkdirSync(d, { recursive: true });
+    const pj = JSON.stringify({ general: { properties: { clouds: { type: 'bool', value: true } } } });
+    writeFileSync(join(d, 'project.json'), ' '.repeat(META_LIMIT + 1) + pj);
+    writeFileSync(join(d, 'scene.pkg'), makePkg([
+      { name: 'scene.json', data: Buffer.from(JSON.stringify({ objects: [{ visible: { user: 'clouds' } }] })) },
+    ]));
+    registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir });
+    const res = makeRes();
+    await routes.get('exact /wallpapers/properties')!({ url: '/wallpapers/properties?id=meta-big' }, res);
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body.toString('utf8'))).toEqual({ audioProcessing: false, properties: [] });
+  });
+
+  it('properties：pkg 内 scene.json 条目超过元数据上限 → 跳过', async () => {
+    const d = join(dir, 'scene-big');
+    mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, 'project.json'), JSON.stringify({
+      general: { properties: { clouds: { type: 'bool', value: true } } },
+    }));
+    const scene = JSON.stringify({ objects: [{ visible: { user: 'clouds' } }] });
+    writeFileSync(join(d, 'scene.pkg'), makePkg([
+      { name: 'scene.json', data: Buffer.from(' '.repeat(META_LIMIT + 1) + scene) },
+    ]));
+    registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir });
+    const res = makeRes();
+    await routes.get('exact /wallpapers/properties')!({ url: '/wallpapers/properties?id=scene-big' }, res);
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body.toString('utf8'))).toEqual({ audioProcessing: false, properties: [] });
+  });
+
+  it('list：超大 project.json 的目录被跳过（不整块读取）', async () => {
+    mkdirSync(join(dir, 'list-big'), { recursive: true });
+    writeFileSync(join(dir, 'list-big', 'project.json'), ' '.repeat(META_LIMIT + 1) + '{"type":"web"}');
+    registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir });
+    const res = makeRes();
+    await routes.get('exact /wallpapers/list')!({ url: '/wallpapers/list' }, res);
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body.toString('utf8'))).toEqual([]);
+  });
+
+  it('frame：磁盘上超过抓帧上限的 PNG 不读出 → 404', async () => {
+    const dataDir = join(dir, 'data');
+    mkdirSync(join(dataDir, 'frames'), { recursive: true });
+    writeFileSync(join(dataDir, 'frames', 'big.png'), Buffer.alloc(DEFAULT_MAX_FRAME_BYTES + 1));
+    registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir, dataDir });
+    const res = makeRes();
+    await routes.get('prefix /wallpapers/frame')!({ url: '/wallpapers/frame/big' }, res);
+    expect(res.statusCode).toBe(404);
+    expect(JSON.parse(res.body.toString('utf8'))).toEqual({ error: 'no frame' });
   });
 });
