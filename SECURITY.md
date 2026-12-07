@@ -52,6 +52,8 @@ host 侧注册的所有 `/wallpapers/*` 路由都是**只读本地文件 / 元�
 | `/wallpapers/list`、`/wallpapers/probe`、`/wallpapers/properties`、`/wallpapers/now-playing*` | 元数据（壁纸列表、自动探测到的 Steam 路径、属性 schema、系统媒体快照） | 只读；不写文件、不执行壁纸内容 |
 
 - **不提供任意文件读取**：没有任何路由接受「绝对路径 + 任意扩展名」并直接回文件。开机动画两条路由 1.0 起**只读 profile config 里配置的那一个路径**（`bootAnimationLocalPath`），query 的 `path` 只能复述该值——2026-11-10 加固：此前 `?path=` 允许任意绝对路径，而同源 web 壁纸 iframe 可以调用它把任意本地视频读成字节。
+- **未配置壁纸目录时 fail-closed（2026-12-07）**：`wallpaperDir` 为空或全空白时，`/wallpapers/media`、`/wallpapers/scene`、`/wallpapers/web`、`/wallpapers/properties` 一律 404（不按进程 CWD 解析相对路径）；`/wallpapers/list` 返回空列表；`/wallpapers/particle-texture` 只跳过 `scene.pkg` 查询，仍可回退到已配置的 WE 引擎目录。
+- **读取上限（2026-12-07）**：元数据（`project.json`、pkg 内入口 `scene.json`）1 MiB；`/web` 静态资产与 `/media/.../preview` 128 MiB，超限 413；扫描器跳过超限 `project.json`（该壁纸不出现在列表 / 属性为空，不升级成 500）。`PkgReader` 单包 ≤512 MiB（构造前 `stat` 预检）、缓存 ≤32 个包且 ≤256 MiB，超过缓存预算的单包不入缓存（每次请求重读，不淘汰既有条目）。
 - **危险后缀一律二进制下载**：`.html` / `.svg` / `.js` / `.xml` 等可由浏览器执行/解析的后缀，在 scene / media 资产下载时强制 `application/octet-stream` + `Content-Disposition: attachment`；所有 `/wallpapers/*` 响应带 `X-Content-Type-Options: nosniff`（防「用户素材 → GUI origin 执行」的同源 XSS）。
 - 写操作只有抓帧 `POST /wallpapers/frame/<id>`，且只写插件自己的数据目录。
 
@@ -64,7 +66,11 @@ scene 壁纸自带的脚本（SceneScript / 文本脚本）在 [QuickJS](https:/
 - 脚本**不能**访问宿主 DOM、网络、文件系统或 Node API；能请求的资源只有当前场景包内的纹理（`particle-texture`/`scene-asset` 路由，pkg 未命中时回退 WE 引擎 assets 目录）。
 - 解析器只把壁纸素材当数据：`.tex` / `.pkg` / `.mdl` / `scene.json` 的畸形输入不允许越界读或执行（有单测覆盖）。
 - **纹理解压预算（2026-11-10）**：`.tex` 的 mip「解压字节数 / 宽高」由第三方素材声明。此前按声明值直接分配内存 ⇒ 恶意素材可用 `64 image × 256 mip` 各声明 1GB + 空载荷让渲染进程 OOM。现在分配大小按 `format + 宽高` 推导、声明不一致/空载荷/解压长度不符一律拒绝，并受 4 个可配置预算约束（`texMaxMipBytes` / `texMaxTextureBytes` / `texMaxMipCount` / `texMaxDimension`，见 README 配置项）；超预算的纹理按缺失处理、走降级链，不影响页面其余部分。
+- **非 LZ4 / 编码载荷（2026-12-07）**：非 LZ4 的原始像素/块载荷也按 `format + 宽高` 推导 expected，`bytesLen < expected` 拒绝、mip 宽高受 `maxDimension`，翻转前再校验短数据；编码图像/视频载荷是压缩流，不按 raw 校验。`flags` bit5 的畸形 raw 仍可绕过 `parseTex` 的 expected 检查，但受纹理预算约束、下游解码失败即降级（残余见 §5.6）。
 - **粒子素材（Rust/wasm）加固（2026-11-10）**：粒子 JSON 同属第三方素材——解析失败转 JS 异常（不 panic、跳过该粒子层）、`maxcount` 硬上限 16384（防构造期无界分配）、角度归一化 O(1)（防死循环卡死页面）、非有限数值与 `dt` 一律过滤。见 `AGENT.md` §5.62。
+- **shader 预处理上限（2026-12-07）**：include 展开 ≤64 次、预处理输出 ≤4 MiB、入口源 ≤4 MiB（按 UTF-16 length）；超限抛错，调用方跳过该 pass，不影响其它效果链。
+- **`.mdl` 与具名 RT 上限（2026-12-07）**：`.mdl` 索引字节在分配前按 `plausibleIndexBytes` 校验，网格候选扫描 ≤256 个 offset（9..264）；`fbos` scale 钳到 [1,16]，具名 RT 单边 ≤4096。
+- **粒子上限（2026-12-07）**：wasm 侧 clamp `rate ≤4096`、`lifetime ≤3600s`、`size ≤16384`、spec `alpha ∈[0,1]`、override `alpha` 乘数 `∈[0,16]`（保留 overbright）、override `speed ≤256`、`count ≤16384`；`dt` 非有限 / ≤0 / >0.25s 丢弃；每帧 spawn ≤ `maxcount`。JS 侧场景级预算 32768，按每层预算容量（`min(maxcount,16384)`，未声明按 1024）累计，超出跳过该层。
 
 ### 4.3 web 壁纸 iframe
 
@@ -72,7 +78,7 @@ web 壁纸是第三方网页，加载在 **与宿主 GUI 不同源**的 iframe �
 
 - 承载 origin 优先级（`background-layer.ts`）：① 桌面壳公布的宿主 HTTP origin（`__DSH_TRANSPORT__.streamBaseUrl`）；② 回环页换**另一个回环主机名**（`127.0.0.1` ↔ `localhost`）并探活；③ 其余（局域网 IP / 隧道）退回 **opaque origin**（`sandbox="allow-scripts"`，无 `allow-same-origin`）。
 - iframe 与宿主页跨源，因此**拿不到宿主 GUI 的 DOM、localStorage、设置与插件 API 对象**；宿主与 iframe 的交互只有 `postMessage` 的指针坐标与声音开关/音量（只发给可见帧）。
-- **承载 Host 绑定（2026-11-10，2026-11-12 修正桌面壳）**：`/wallpapers/web/*` 若收到「已知 GUI 页面的 Host」一律 403，否则壁纸 iframe 可以 `location.href` 导航回 GUI origin 的同一路径，拿回「GUI origin + 壁纸自己的 HTML」的组合，借 sandbox 的 `allow-same-origin` 访问 `parent.document`。「已知 GUI Host」只从**浏览器直接发起**的非 `/web` 请求登记（`Sec-Fetch-Site` 是浏览器直连标志）；桌面壳把 `dsh-app://app` 的插件请求经 Electron fetch 代理到宿主，这类请求不带 `Sec-Fetch-Site`、不登记——桌面 iframe 的承载 origin 正是宿主 HTTP origin，登记它会让桌面版全部 web 壁纸 403。承载 Host 是另一回环主机名（dsh web）或宿主 transport origin（桌面壳），与 GUI 页 origin 天然不同源。
+- **承载 Host 绑定（2026-11-10，2026-11-12 修正桌面壳，2026-12-07 加固）**：`/wallpapers/web/*` 若收到「已知 GUI 页面的 Host」一律 403，否则壁纸 iframe 可以 `location.href` 导航回 GUI origin 的同一路径，拿回「GUI origin + 壁纸自己的 HTML」的组合，借 sandbox 的 `allow-same-origin` 访问 `parent.document`。「已知 GUI Host」只从**浏览器直接发起**的非 `/web` 请求登记（`Sec-Fetch-Site` 是浏览器直连标志）；桌面壳把 `dsh-app://app` 的插件请求经 Electron fetch 代理到宿主，这类请求不带 `Sec-Fetch-Site`、不登记——桌面 iframe 的承载 origin 正是宿主 HTTP origin，登记它会让桌面版全部 web 壁纸 403。承载 Host 是另一回环主机名（dsh web）或宿主 transport origin（桌面壳），与 GUI 页 origin 天然不同源。**2026-12-07**：集合上限 64、**只增不淘汰**（超出忽略）；淘汰会让伪造别名 Host 把真正的 GUI Host 挤出集合、重新打开 403 绕过路径。空集合仍放行（桌面壳兼容），残余见 §5.6。
 - 插件向 web 壁纸 HTML 注入的 shim（鼠标跟随、声音控制）是本插件的受控代码，只合成 mouse 事件、设置页内 `<audio>/<video>` 的 `muted/volume`；CSP 禁内联脚本的页面注入会被拦，插件保持网页原样。
 
 ### 4.4 不联网、无遥测、落盘边界
@@ -121,6 +127,17 @@ Windows SMTC 的曲目/歌手/专辑/封面会交给当前 scene 壁纸的脚本
 - 抓帧 PNG 只抓**壁纸画布**，不含聊天内容与界面；但它是画面快照，介意时可不设壁纸或定期清理数据目录。
 - web 壁纸没有失败回退（跨源 iframe 探测不到子帧错误），局域网/隧道访问时依赖 WebGL 贴图的 web 壁纸会因 opaque origin 限制空白 —— 属功能边界，不是安全问题。
 - 壁纸 shader 来自第三方素材，编译失败只会跳过该效果并告警，不会在宿主里执行任意代码。
+
+### 5.6 2026-12-07 加固后的残余风险
+
+这些是本轮**已知但接受**的残余，不是未发现的漏洞：素材解析类只需加载不可信壁纸即可触发，路由 / GUI 类需要本机同用户权限或已能访问回环 GUI，与 §3 的威胁模型一致。
+
+- **大小上限不是流式**：`readFileLimited` 与 `/web`、`/media/preview` 都是「先 `stat` 再整读」，文件在两步之间被替换/增大仍有 TOCTOU 窗口；**超过 PkgReader 缓存预算（>256 MiB、≤512 MiB）的单包不入缓存、每次请求重读**，并发请求可能同时持有多个整包副本；pkg 内 `scene.json` 是取出条目后才判 1 MiB（单包 512 MiB 上限兜底）。
+- **GUI host 集合**：空集合时 `/web` 放行是桌面壳兼容路径（桌面代理请求无 `Sec-Fetch-Site`）；真实 GUI Host 首次登记前，若已被 64 个带 `Sec-Fetch-Site` 的别名 Host 填满，它不再进集合，`/web` 对 GUI-origin 逃逸请求不再 403。**未做 per-page token 级别的 `/web` 鉴权**。
+- **`.tex`**：`flags` bit5（视频）的畸形 raw 载荷可绕过 `parseTex` 的 expected 校验；载荷仍受 `texMaxMipBytes` / `texMaxTextureBytes` 预算约束，解码失败走纹理缺失降级。
+- **`.mdl`**：候选扫描窗口 256 个 offset（9..264）是为有界快速失败设的；材质串异常长或网格块靠后的**真实模型**可能被误拒，需真实素材回归确认。
+- **粒子**：`advance_initial` 按 `1/60/rate` 步进，`rate < 1/15` 时步长 >0.25s 会被 `dt` 上限整步丢弃（本机素材 0 回归）；`size_exponent` / `velocity` / `color` 乘数仍可能产生 inf（既有实现，未在本轮收口）。
+- **运行时生命周期**：取消 / resize / dispose 的守卫只覆盖本插件已知的装配路径；不承诺第三方脚本或宿主重挂载路径下的资源释放。
 
 ## 6. 清理与自检
 
