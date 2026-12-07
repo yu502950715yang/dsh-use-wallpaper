@@ -424,6 +424,8 @@ export class EffectRunner {
   // inFlight 标记 update 未完成时跳过本帧（last 保持上次输出，下一帧重试）；
   // 换壁纸后 textures 已清空 → 首帧加载完成前输出 input（场景 RT），不黑屏。
   private updateInFlight = false;
+  // dispose 后置位（不可逆）：在途 update 与晚到纹理 resolve 的守卫（Task 13）。
+  private disposed = false;
   // 音频频谱源：freqData 缓冲引用（scene-renderer 每帧刷新后注入）。
   // null = 无分析器 → 音频 uniform 保持 binder 初始化的全零（静音，行为不变）。
   private audioSpectrum: Uint8Array | null = null;
@@ -791,6 +793,13 @@ export class EffectRunner {
     const existing = this.inflightTextures.get(key);
     if (existing) return existing; // 在途复用：resize 重挂不重复请求同一槽
     const p = loadEffectTextureSlot(path, this.id, this.textures, this.load)
+      .then((tex) => {
+        // dispose 后晚到：不留在已清空的缓存（否则无人释放）；非共享纹理直接释放。
+        if (!this.disposed) return tex;
+        this.textures.delete(key);
+        if (tex && !tex.userData?.__shared) tex.dispose();
+        return null;
+      })
       .finally(() => this.inflightTextures.delete(key));
     this.inflightTextures.set(key, p);
     return p;
@@ -805,7 +814,7 @@ export class EffectRunner {
     input: THREE.WebGLRenderTarget | THREE.Texture,
     frameTexture: THREE.Texture | null = null,
   ): Promise<THREE.Texture | null> {
-    if (this.updateInFlight) return null;
+    if (this.disposed || this.updateInFlight) return null;
     this.updateInFlight = true;
     try {
       const flat: CompiledEffectPass[] = this.chains.flat();
@@ -845,6 +854,8 @@ export class EffectRunner {
             }
           }
           slotTex.set(key, path ? await this.resolveTextureSlot(path) : resolveSlotFallback(p, j));
+          // 释放后晚到的纹理：不得继续建材质/渲染（纹理由 resolveTextureSlot 释放）。
+          if (this.disposed) return null;
         }
       }
 
@@ -857,6 +868,7 @@ export class EffectRunner {
       let currentChain = -1;
 
       for (const pp of planned) {
+        if (this.disposed) return null; // 每 pass 前守卫：已释放即中止
         const p = this.chains[pp.chainIndex][pp.passIndex];
         const key = `${pp.chainIndex}:${pp.passIndex}`;
         if (pp.chainIndex !== currentChain) {
@@ -958,13 +970,15 @@ export class EffectRunner {
   }
 
   dispose(): void {
+    if (this.disposed) return; // 幂等：重复 dispose 不得重复释放 / 抛错
+    this.disposed = true;
     this.disposeMaterials();
     this.rtA.dispose();
     this.rtB.dispose();
     this.clearNamedTargets();
     this.plan = null; // 计划与具名 RT 一并作废，避免 plannedPasses() 误判为有计划分支
     this.clearTextures();
-    // Promise 无法取消：在途表只清空，晚到的 resolve 由 disposed 守卫（Task 13）阻止后续使用。
+    // Promise 无法取消：在途表只清空；晚到的 resolve 由 disposed 守卫释放并丢弃。
     this.inflightTextures.clear();
     this.audioSpectrum = null;
     this.globalUniforms = {};

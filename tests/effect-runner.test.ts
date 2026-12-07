@@ -570,6 +570,64 @@ describe('EffectRunner.setPlan 纹理槽复用（resize 重挂不清槽 + 在途
   });
 });
 
+// Task 13：dispose 时可能有 update 正卡在纹理槽 await 上 —— 晚到的 resolve 不得再建材质/渲染，
+// 也不得把纹理留在已清空的缓存里（否则该 GPU 纹理无人释放）。
+describe('EffectRunner 释放后停止在途 update（Task 13）', () => {
+  it('dispose 后在途 update 不再建材质/渲染', async () => {
+    let resolveLoad!: (t: THREE.Texture) => void;
+    const load = vi.fn(() => new Promise<THREE.Texture>((r) => { resolveLoad = r; }));
+    const { renderer } = createBindRenderer();
+    const runner = new EffectRunner(renderer as never, 16, 16, { load });
+    const p = pass({ textureSlots: ['materials/a.tex'] });
+    const plan = buildEffectPlan([[p]], { baseWidth: 16, baseHeight: 16 });
+    runner.setPlan(plan, [[p]], 'w1');
+    const update = runner.update(0, new THREE.Texture());
+    runner.dispose();
+    resolveLoad(new THREE.Texture());
+    await expect(update).resolves.toBeNull();
+    expect(renderer.render).not.toHaveBeenCalled();
+  });
+
+  it('dispose 后晚到的纹理 resolve → 释放该纹理且不留在缓存（无主纹理收口）', async () => {
+    let resolveLoad!: (t: THREE.Texture) => void;
+    const load = vi.fn(() => new Promise<THREE.Texture>((r) => { resolveLoad = r; }));
+    const { renderer } = createBindRenderer();
+    const runner = new EffectRunner(renderer as never, 16, 16, { load });
+    const p = pass({ textureSlots: ['materials/a.tex'] });
+    const plan = buildEffectPlan([[p]], { baseWidth: 16, baseHeight: 16 });
+    runner.setPlan(plan, [[p]], 'w1');
+    const update = runner.update(0, new THREE.Texture());
+    runner.dispose();
+    const late = new THREE.Texture();
+    late.dispose = vi.fn();
+    resolveLoad(late);
+    await expect(update).resolves.toBeNull();
+    expect(late.dispose).toHaveBeenCalledTimes(1);
+    expect((runner as unknown as { textures: Map<string, unknown> }).textures.size).toBe(0);
+  });
+
+  it('dispose 幂等：重复调用早退、不重复释放、不抛错', () => {
+    const { renderer } = createBindRenderer();
+    const runner = new EffectRunner(renderer as never, 16, 16);
+    runner.setChains([[pass()]], 'w1', { width: 16, height: 16 });
+    runner.dispose();
+    const rtA = (runner as unknown as { rtA: THREE.WebGLRenderTarget }).rtA;
+    const spy = vi.spyOn(rtA, 'dispose');
+    expect(() => runner.dispose()).not.toThrow();
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it('dispose 后再 update → 立即 null，不抛错、不渲染', async () => {
+    const { renderer } = createBindRenderer();
+    const runner = new EffectRunner(renderer as never, 16, 16);
+    runner.setChains([[pass()]], 'w1', { width: 16, height: 16 });
+    runner.dispose();
+    await expect(runner.update(0, new THREE.Texture())).resolves.toBeNull();
+    expect(renderer.render).not.toHaveBeenCalled();
+  });
+});
+
 describe('EffectRunner 空槽绑定（update 真绑到 uniform：空槽常量纹理不被覆盖成 null）', () => {
   it('clouds 型 pass（textures 长 2、声明到 g_Texture2）：g_Texture2 = 空槽黑纹理，g_Texture1 仍无兜底', async () => {
     const { renderer, mats } = createBindRenderer();

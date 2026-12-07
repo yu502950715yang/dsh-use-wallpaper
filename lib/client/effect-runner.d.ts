@@ -80,6 +80,7 @@ export declare class EffectRunner {
     private width;
     private height;
     private updateInFlight;
+    private disposed;
     private audioSpectrum;
     private readonly load;
     private globalUniforms;

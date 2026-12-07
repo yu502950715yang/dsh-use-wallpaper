@@ -33058,6 +33058,8 @@ var EffectRunner = class {
   // inFlight 标记 update 未完成时跳过本帧（last 保持上次输出，下一帧重试）；
   // 换壁纸后 textures 已清空 → 首帧加载完成前输出 input（场景 RT），不黑屏。
   updateInFlight = false;
+  // dispose 后置位（不可逆）：在途 update 与晚到纹理 resolve 的守卫（Task 13）。
+  disposed = false;
   // 音频频谱源：freqData 缓冲引用（scene-renderer 每帧刷新后注入）。
   // null = 无分析器 → 音频 uniform 保持 binder 初始化的全零（静音，行为不变）。
   audioSpectrum = null;
@@ -33353,7 +33355,12 @@ var EffectRunner = class {
     if (cached !== void 0) return Promise.resolve(cached);
     const existing = this.inflightTextures.get(key);
     if (existing) return existing;
-    const p = loadEffectTextureSlot(path, this.id, this.textures, this.load).finally(() => this.inflightTextures.delete(key));
+    const p = loadEffectTextureSlot(path, this.id, this.textures, this.load).then((tex) => {
+      if (!this.disposed) return tex;
+      this.textures.delete(key);
+      if (tex && !tex.userData?.__shared) tex.dispose();
+      return null;
+    }).finally(() => this.inflightTextures.delete(key));
     this.inflightTextures.set(key, p);
     return p;
   }
@@ -33362,7 +33369,7 @@ var EffectRunner = class {
   // 有 plan 时按计划执行：写端三态（具名 RT / ping-pong）+ bind 按 g_Texture<index> 覆盖槽；
   // `previous` = 进入 target 序列前的输入（lwe CImage::configurePassTarget），逐链独立。
   async update(time, input, frameTexture = null) {
-    if (this.updateInFlight) return null;
+    if (this.disposed || this.updateInFlight) return null;
     this.updateInFlight = true;
     try {
       const flat = this.chains.flat();
@@ -33392,6 +33399,7 @@ var EffectRunner = class {
             }
           }
           slotTex.set(key, path ? await this.resolveTextureSlot(path) : resolveSlotFallback(p, j));
+          if (this.disposed) return null;
         }
       }
       let readTex = resolveInputTexture(input);
@@ -33401,6 +33409,7 @@ var EffectRunner = class {
       let effectInput = null;
       let currentChain = -1;
       for (const pp of planned) {
+        if (this.disposed) return null;
         const p = this.chains[pp.chainIndex][pp.passIndex];
         const key = `${pp.chainIndex}:${pp.passIndex}`;
         if (pp.chainIndex !== currentChain) {
@@ -33485,6 +33494,8 @@ var EffectRunner = class {
     return this.last;
   }
   dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
     this.disposeMaterials();
     this.rtA.dispose();
     this.rtB.dispose();
