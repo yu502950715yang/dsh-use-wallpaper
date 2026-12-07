@@ -87,4 +87,6 @@ export type MdlParseResult = {
     error: string;
     strideInfo?: MdlStrideInfo;
 };
+/** 索引规模可信度：三角列表且索引数不超过顶点字节；不可信就拒收，不按它分配。 */
+export declare function plausibleIndexBytes(indexBytes: number, vertexBytes: number): boolean;
 export declare function parseMdl(buf: Uint8Array): MdlParseResult;

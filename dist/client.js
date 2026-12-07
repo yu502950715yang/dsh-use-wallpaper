@@ -32114,6 +32114,7 @@ var SECTION_HEADER_BYTES = 13;
 var MAX_BONES = 4096;
 var MAX_ANIMATIONS = 4096;
 var MAX_TRACKS = 4096;
+var MAX_MESH_SCAN_ATTEMPTS = 256;
 var VERTEX_LAYOUTS = {
   48: { posZ: false, uv: 40, skin: false },
   // 实测静态变体：pos.xy@0 + 8 个 float + uv@40
@@ -32220,6 +32221,10 @@ function selectStride(vertexBytes, maxIndex) {
   }
   return { ok: true, stride: best[0].stride, info: info(best[0].stride, "tight-coverage") };
 }
+function plausibleIndexBytes(indexBytes, vertexBytes) {
+  if (!Number.isSafeInteger(indexBytes) || !Number.isSafeInteger(vertexBytes)) return false;
+  return indexBytes > 0 && indexBytes % 6 === 0 && indexBytes / 2 <= vertexBytes;
+}
 function decodeMesh(buf, dv, limit, verticesOffset, family, materialPath) {
   const vertexBytes = dv.getUint32(verticesOffset - 4, true);
   if (vertexBytes === 0) return MISS;
@@ -32229,6 +32234,7 @@ function decodeMesh(buf, dv, limit, verticesOffset, family, materialPath) {
   const indicesOffset = indexLenOffset + 4;
   if (indexBytes === 0 || indexBytes % 6 !== 0) return MISS;
   if (indicesOffset + indexBytes > limit || indicesOffset + indexBytes > buf.length) return MISS;
+  if (!plausibleIndexBytes(indexBytes, vertexBytes)) return MISS;
   const indexCount = indexBytes / 2;
   const indices = new Uint16Array(indexCount);
   let maxIndex = 0;
@@ -32328,7 +32334,9 @@ function parseMesh(buf, dv, meshLimit) {
       if (mesh) return { mesh };
     }
   }
+  let attempts = 0;
   for (let offset = 9; offset + 12 < meshLimit; offset++) {
+    if (++attempts > MAX_MESH_SCAN_ATTEMPTS) break;
     const vertexBytes = dv.getUint32(offset - 4, true);
     if (vertexBytes === 0 || !STRIDE_CANDIDATES.some((s) => vertexBytes % s === 0)) continue;
     for (const family of ["static", "packed"]) {

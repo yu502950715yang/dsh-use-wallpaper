@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MDL_VERTEX_STRIDE, parseMdl } from '../src/client/mdl-parser.js';
+import { MDL_VERTEX_STRIDE, parseMdl, plausibleIndexBytes } from '../src/client/mdl-parser.js';
 
 // ── 夹具：按真实素材实测布局构造最小合法 MDL ──────────────────────────────────
 // 段布局（AGENT.md §7.40，3828798871 / 3812518176 两份真实样本 + we-layerd 参考实现）：
@@ -474,5 +474,69 @@ describe('mdl-parser · 蒙皮槽与骨下标同口径', () => {
     expect(r.puppet.bones).toEqual([]);
     expect(r.puppet.mesh.blendIndices).toBeNull();
     expect(r.puppet.segments!.mdls).toBe('absent');
+  });
+});
+
+// ── 索引规模校验（分配前）与兜底扫描候选上限 ───────────────────────────────
+describe('mdl-parser · 索引规模校验', () => {
+  it('索引字节数明显大于顶点字节 → 拒绝，不按它分配', () => {
+    expect(plausibleIndexBytes(6, 24)).toBe(true);
+    expect(plausibleIndexBytes(1_000_000, 24)).toBe(false);
+  });
+
+  it('判据边界：索引数不超过顶点字节；非 6 倍数 / 非安全整数 / 非正值一律不可信', () => {
+    expect(plausibleIndexBytes(48, 24)).toBe(true); // 24 个索引 == 顶点字节数
+    expect(plausibleIndexBytes(50, 24)).toBe(false); // 非 6 倍数
+    expect(plausibleIndexBytes(0, 24)).toBe(false);
+    expect(plausibleIndexBytes(-6, 24)).toBe(false);
+    expect(plausibleIndexBytes(6, 0)).toBe(false);
+    expect(plausibleIndexBytes(Number.NaN, 24)).toBe(false);
+    expect(plausibleIndexBytes(6, Number.POSITIVE_INFINITY)).toBe(false);
+    expect(plausibleIndexBytes(6.5, 24)).toBe(false);
+  });
+});
+
+describe('mdl-parser · 索引分配前拒收畸形块', () => {
+  it('畸形块（720 个索引 vs 10 顶点）⇒ parseMdl 拒收，不按索引字节数分配', () => {
+    const values = Array.from({ length: 720 }, (_, i) => i % 10);
+    const r = parseMdl(buildStaticFixture({ indexValues: values }));
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toBe('mesh-parse-failed'); // 不可信块按 miss 跳过，不是硬错误
+  });
+});
+
+// ── 兜底扫描候选上限（防畸形文件把逐字节扫描拖成无界尝试） ─────────────────
+/** 真网格前塞 decoys 个「过便宜预筛但必 miss」的偏移：0x18 读成 0x18181818（能被 24 整除）但段尾越界。 */
+function buildScanDecoyFixture(decoys: number): Uint8Array {
+  const verticesOffset = 10 + decoys; // @9 是空材质串的 NUL，之后才是填充
+  const vertexBytes = STATIC_STRIDE * STATIC_VERTEX_COUNT;
+  const indexValues = [0, 1, 2, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const buf = new Uint8Array(verticesOffset + vertexBytes + 4 + indexValues.length * 2);
+  const dv = new DataView(buf.buffer);
+  const ascii = (s: string, at: number) => { for (let i = 0; i < s.length; i++) buf[at + i] = s.charCodeAt(i); };
+  ascii('MDLV0021', 0);
+  buf.fill(0x18, 10, verticesOffset);
+  dv.setUint32(verticesOffset - 4, vertexBytes, true);
+  for (let i = 0; i < STATIC_VERTEX_COUNT; i++) {
+    const o = verticesOffset + i * STATIC_STRIDE;
+    dv.setFloat32(o, i, true); dv.setFloat32(o + 4, i * 2, true);
+    for (let k = 0; k < STATIC_CONSTANTS.length; k++) dv.setFloat32(o + 8 + k * 4, STATIC_CONSTANTS[k], true);
+    dv.setFloat32(o + 40, i / 4, true); dv.setFloat32(o + 44, 0.25, true);
+  }
+  const indexLenOffset = verticesOffset + vertexBytes;
+  dv.setUint32(indexLenOffset, indexValues.length * 2, true);
+  for (let i = 0; i < indexValues.length; i++) dv.setUint16(indexLenOffset + 4 + i * 2, indexValues[i], true);
+  return buf;
+}
+
+describe('mdl-parser · 兜底扫描候选上限', () => {
+  it('上限内仍扫到真网格；假候选超过 256 个 ⇒ 停止扫描并拒收', () => {
+    const near = parseMdl(buildScanDecoyFixture(100));
+    expect(near.ok).toBe(true);
+    if (!near.ok) return;
+    expect(near.puppet.mesh.strideInfo!.stride).toBe(48);
+    // 400 个假候选把真网格推到第 256 个之后：不设上限时会解析成功
+    expect(parseMdl(buildScanDecoyFixture(400)).ok).toBe(false);
   });
 });

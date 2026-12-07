@@ -15,6 +15,8 @@ const SECTION_HEADER_BYTES = 13;
 const MAX_BONES = 4096;
 const MAX_ANIMATIONS = 4096;
 const MAX_TRACKS = 4096;
+/** 兜底逐字节扫描最多试 256 个起点：畸形文件里否则是无界尝试。 */
+const MAX_MESH_SCAN_ATTEMPTS = 256;
 
 /** 顶点记录布局表（键 = stride）：只列确认过字段偏移的 stride；选中但不在表里 = 拒收，不猜偏移。 */
 const VERTEX_LAYOUTS: Record<number, { posZ: boolean; uv: number; skin: boolean }> = {
@@ -273,6 +275,12 @@ function selectStride(vertexBytes: number, maxIndex: number): StrideSelection {
   return { ok: true, stride: best[0].stride, info: info(best[0].stride, 'tight-coverage') };
 }
 
+/** 索引规模可信度：三角列表且索引数不超过顶点字节；不可信就拒收，不按它分配。 */
+export function plausibleIndexBytes(indexBytes: number, vertexBytes: number): boolean {
+  if (!Number.isSafeInteger(indexBytes) || !Number.isSafeInteger(vertexBytes)) return false;
+  return indexBytes > 0 && indexBytes % 6 === 0 && indexBytes / 2 <= vertexBytes;
+}
+
 /** 校验一个顶点块候选并解码为 MdlMesh；不像顶点块即 miss（调用方继续试下一个位置）。 */
 function decodeMesh(
   buf: Uint8Array,
@@ -291,6 +299,7 @@ function decodeMesh(
   // 索引必是三角列表：偶数 + 3 的倍数
   if (indexBytes === 0 || indexBytes % 6 !== 0) return MISS;
   if (indicesOffset + indexBytes > limit || indicesOffset + indexBytes > buf.length) return MISS;
+  if (!plausibleIndexBytes(indexBytes, vertexBytes)) return MISS;
   const indexCount = indexBytes / 2;
   const indices = new Uint16Array(indexCount);
   let maxIndex = 0;
@@ -399,7 +408,9 @@ function parseMesh(buf: Uint8Array, dv: DataView, meshLimit: number): { mesh: Md
       if (mesh) return { mesh };
     }
   }
+  let attempts = 0;
   for (let offset = 9; offset + 12 < meshLimit; offset++) {
+    if (++attempts > MAX_MESH_SCAN_ATTEMPTS) break;
     // 便宜预筛：顶点字节数（@offset-4）至少要能被某个候选 stride 整除，否则 decodeMesh 必然拒绝
     const vertexBytes = dv.getUint32(offset - 4, true);
     if (vertexBytes === 0 || !STRIDE_CANDIDATES.some((s) => vertexBytes % s === 0)) continue;
