@@ -370,8 +370,8 @@ git commit -m "fix(host): PkgReader 单包上限与缓存字节预算"
 - Test: `tests/tex-loader-security.test.ts`
 
 **Interfaces:**
-- `flipRows` / `flipCompressedRows` 返回 `Uint8Array | null`；短数据返回 null。
 - `parseTex` 对非 LZ4 也做 `expectedDecompressedBytes` 校验；超预算/不一致返回 null。
+- `textureFromTex` 在调用 `flipRows` / `flipCompressedRows` **之前**检查数据长度，不足返回 null；两个翻转函数签名不变。
 
 - [ ] **Step 1: 写失败测试**
 
@@ -386,16 +386,19 @@ it('非 LZ4 载荷小于推导尺寸 → 拒绝（不按 header 分配 1GB）', 
   expect(parseTex(buf)).toBeNull();
 });
 
-it('flipRows 对短数据返回 null（不再抛 RangeError）', () => {
-  expect(flipRows(new Uint8Array(4), 16, 16, 4)).toBeNull();
+it('textureFromTex 对短像素数据返回 null（不再抛 RangeError）', async () => {
+  const info = {
+    width: 16, height: 16, textureWidth: 16, textureHeight: 16,
+    format: TEX_FORMAT.RGBA8888, flags: 0, imageFormat: -1,
+    mipmaps: [{ width: 16, height: 16, data: new Uint8Array(4) }],
+  } as never;
+  expect(await textureFromTex(info)).toBeNull();
 });
 ```
 
-同时在 `textureFromTex` 的调用点用 `if (!rows) return null;` 保证坏纹理只降级该层。
-
 - [ ] **Step 2: 跑测试确认失败**
 
-Run: `npx vitest run tests/tex-loader-security.test.ts -t "非 LZ4\|flipRows"`
+Run: `npx vitest run tests/tex-loader-security.test.ts -t "非 LZ4\|短像素数据"`
 Expected: 前者 `parseTex` 返回对象（FAIL），后者抛 RangeError（FAIL）。
 
 - [ ] **Step 3: 实现**
@@ -415,28 +418,24 @@ Expected: 前者 `parseTex` 返回对象（FAIL），后者抛 RangeError（FAIL
 
 头部 `width/height`（`info.width/height`）也加 `maxDimension` 校验（与 `mw/mh` 同口径），防止 crop 用巨大 map 尺寸。
 
-`flipRows`：
+`textureFromTex` 在 `cropToMap` 之后、翻转之前加守卫（**不改** `flipRows` / `flipCompressedRows` 的签名）：
 
 ```ts
-export function flipRows(data: Uint8Array, width: number, height: number, bytesPerPixel: number): Uint8Array<ArrayBuffer> | null {
-  const rowBytes = width * bytesPerPixel;
-  if (!Number.isSafeInteger(rowBytes) || rowBytes <= 0) return null;
-  if (data.length < rowBytes * height) return null;
-  // ...原翻转逻辑
-}
+const rgbaExpected = cropped.width * cropped.height * 4;
+if (cropped.data.length < rgbaExpected) return null;   // 非压缩分支（RGBA/RG88/R8 展开后）
+// 压缩分支：
+const blockSize = info.format === TEX_FORMAT.DXT1 ? 8 : 16;
+const blocksExpected = Math.ceil(cropped.width / 4) * Math.ceil(cropped.height / 4) * blockSize;
+if (cropped.data.length < blocksExpected) return null;
 ```
 
-`flipCompressedRows` 同样先校验 `data.length >= ceil(width/4)*ceil(height/4)*blockSize`，不足返回 null。`textureFromTex` 两处调用改成：
-
-```ts
-const rows = topDown ? src : flipRows(src, cropped.width, cropped.height, 4);
-if (!rows) return null;
-```
+（RG88/R8 在 `convertUnormToRgba` 之后长度才是 `width*height*4`，守卫按分支放在对应位置；短数据在 `cropToMap` 返回后立即拒绝即可。）
 
 - [ ] **Step 4: 跑测试确认通过**
 
 Run: `npx vitest run tests/tex-loader-security.test.ts tests/tex-loader.test.ts`
-Expected: PASS。
+Expected: PASS（含现有 `flipCompressedRows` 单测）。
+
 
 - [ ] **Step 5: 提交**
 
