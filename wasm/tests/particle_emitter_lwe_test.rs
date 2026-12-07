@@ -113,8 +113,8 @@ fn box_spawned_position_within_box_around_emission_point() {
     // 落在盒体半尺寸内，证明散射局部**不被对象 scale 放大**（全局约束）且盒体正确。
     let dir = [2.0, 3.0, 4.0];
     let dist_max = 40.0;
-    let mut sim = mk_sim(mk_emitter(500.0, dir, 0.0, dist_max, false), 500);
-    sim.update(1.0); // rate=500, dt=1 → 恰好发射 min(500, 500)=500 个（寿命 100..1000 不死亡）。
+    let mut sim = mk_sim(mk_emitter(2000.0, dir, 0.0, dist_max, false), 500);
+    sim.update(0.25); // rate=2000, dt=0.25（dt 上限）→ 恰好发射 min(500, 500)=500 个（寿命 100..1000 不死亡）。
     assert_eq!(sim.particles.len(), 500, "应精确发射 500 个（maxcount=500）");
 
     for p in &sim.particles {
@@ -242,33 +242,33 @@ fn is_sphere_branches_box_vs_shell() {
 
 #[test]
 fn emission_timer_accumulates_and_emits_per_rate() {
-    // rate=2, dt=1, 5 帧 → 每帧 toEmit=2、timer 无残差 → 精确 10 个（寿命 100..1000，未死亡）。
-    let mut sim = mk_sim(mk_emitter(2.0, [0.0, 0.0, 0.0], 0.0, 1.0, true), 200);
+    // rate=8, dt=0.25, 5 帧 → 每帧 toEmit=2、timer 无残差 → 精确 10 个（寿命 100..1000，未死亡）。
+    let mut sim = mk_sim(mk_emitter(8.0, [0.0, 0.0, 0.0], 0.0, 1.0, true), 200);
     for _ in 0..5 {
-        sim.update(1.0);
+        sim.update(0.25);
     }
-    assert_eq!(sim.particles.len(), 10, "rate=2, dt=1, 5 帧应精确发射 10 个");
+    assert_eq!(sim.particles.len(), 10, "rate=8, dt=0.25, 5 帧应精确发射 10 个");
     // emission_timer 应为 0（无残差）。
     assert!((sim.emission_timer - 0.0).abs() < 1e-6, "emission_timer 无残差，got {}", sim.emission_timer);
 }
 
 #[test]
 fn emission_timer_keeps_fractional_residual() {
-    // rate=2.5, dt=1：帧1 timer=2.5→toEmit=2、残差0.5；帧2 timer=0.5+2.5=3.0→toEmit=3、残差0。
-    let mut sim = mk_sim(mk_emitter(2.5, [0.0, 0.0, 0.0], 0.0, 1.0, true), 200);
-    sim.update(1.0);
-    assert_eq!(sim.particles.len(), 2, "帧1: rate=2.5 → 发射 2 个（残差 0.5）");
+    // rate=10, dt=0.25：帧1 timer=2.5→toEmit=2、残差0.5；帧2 timer=0.5+2.5=3.0→toEmit=3、残差0。
+    let mut sim = mk_sim(mk_emitter(10.0, [0.0, 0.0, 0.0], 0.0, 1.0, true), 200);
+    sim.update(0.25);
+    assert_eq!(sim.particles.len(), 2, "帧1: rate=10, dt=0.25 → 发射 2 个（残差 0.5）");
     assert!((sim.emission_timer - 0.5).abs() < 1e-4, "帧1 后残差应 0.5，got {}", sim.emission_timer);
-    sim.update(1.0);
+    sim.update(0.25);
     assert_eq!(sim.particles.len(), 5, "帧2: 残差 0.5+2.5=3.0 → 再 3 个，共 5");
 }
 
 #[test]
 fn emission_capped_by_maxcount() {
-    // rate=5, dt=1, maxcount=3：帧1 发射 min(5,3)=3，emission_timer 清零；后续帧不增（池满）。
-    let mut sim = mk_sim(mk_emitter(5.0, [0.0, 0.0, 0.0], 0.0, 1.0, true), 3);
+    // rate=20, dt=0.25, maxcount=3：帧1 发射 min(5,3)=3，emission_timer 清零；后续帧不增（池满）。
+    let mut sim = mk_sim(mk_emitter(20.0, [0.0, 0.0, 0.0], 0.0, 1.0, true), 3);
     for _ in 0..3 {
-        sim.update(1.0);
+        sim.update(0.25);
     }
     assert_eq!(sim.particles.len(), 3, "maxcount=3 应封顶 3 个粒子，不因 rate 再增加");
     // 池满时 lwe 仍清零计时器整数部分（不无限累加）。

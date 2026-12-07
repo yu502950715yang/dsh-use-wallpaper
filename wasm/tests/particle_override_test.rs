@@ -110,7 +110,9 @@ fn default_override_is_identity() {
 #[test]
 fn override_count_multiplies_emitter_rate() {
     let mut sim = sim_with(determinate_init(), ParticleOverride { count: 0.5, ..Default::default() }, 100.0, 600);
-    sim.update(1.0); // rate×count×dt = 100×0.5×1 = 50 个
+    for _ in 0..4 {
+        sim.update(0.25); // 4 × 0.25s（dt 上限）⇒ rate×count×dt 合计 = 100×0.5×1 = 50 个
+    }
     assert_eq!(sim.particles.len(), 50, "count=0.5 应把 rate 100 压到 50/s");
 }
 
@@ -126,13 +128,15 @@ fn override_rate_multiplies_emitter_rate() {
     assert!((ov.rate - 2.5).abs() < 1e-6, "rate 字段应被解析，got {}", ov.rate);
     assert!((ParticleOverride::default().rate - 1.0).abs() < 1e-6, "缺省 rate = 1（恒等）");
 
-    // 发射量 = emitter.rate × override.rate × dt = 100 × 2.5 × 1 = 250
-    // （寿命取 100s：rate 同时缩放寿命，用短寿命会让粒子在本帧内就被回收、数不到 250）
+    // 发射量 = emitter.rate × override.rate × dt = 100 × 2.5 × 1 = 250（4 × 0.25s）
+    // （寿命取 100s：rate 同时缩放寿命，用短寿命会让粒子在帧内就被回收、数不到 250）
     let mut init = determinate_init();
     init.lifetime_min = 100.0;
     init.lifetime_max = 100.0;
     let mut sim = sim_with(init, ParticleOverride { rate: 2.5, ..Default::default() }, 100.0, 600);
-    sim.update(1.0);
+    for _ in 0..4 {
+        sim.update(0.25);
+    }
     assert_eq!(sim.particles.len(), 250, "override.rate=2.5 应把 rate 100 提到 250/s");
 }
 

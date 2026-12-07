@@ -56,6 +56,9 @@ fn rand() -> f32 {
 /// CPU 模拟粒子仅黑神话 rosepetals（512×128 ⊳ 4），故此处硬编码 4。
 pub const DEFAULT_FRAME_COUNT: u32 = 4;
 
+/// 单帧最大推进时间（秒）：更长/非有限的 dt 视为异常（页面挂起、时钟跳变），整帧忽略。
+pub const MAX_DT: f32 = 0.25;
+
 /// 黑神话「Sakura」粒子对象在 scene.pkg（`research/2851992662-scene.json`）的 scale：
 /// `"scale" : "-2.05166 2.11670 1.00000"`。lwe 把 emitter 局部 origin="350 750 0" 经**对象
 /// model 矩阵**（含该 scale）变换到场景空间，发射点因此落在屏幕**顶部偏左**（Windows 参考）。
@@ -810,9 +813,8 @@ impl SceneParticleSim {
 
     /// 每帧推进：累计发射 → 积分运动/寿命 → 回收死亡粒子。
     pub fn update(&mut self, dt: f32) {
-        // 非有限/非正 dt 直接忽略：NaN/Inf 会污染 emission_timer、time 与粒子状态（且 update 由
-        // 外部时钟驱动，不可信）。1.0 P0-3 加固的一部分。
-        if !dt.is_finite() || dt <= 0.0 {
+        // 非有限/非正/超 0.25s 的 dt 直接忽略：NaN/Inf 会污染状态，超大单帧会让位移爆炸。
+        if !dt.is_finite() || dt <= 0.0 || dt > MAX_DT {
             return;
         }
         // 发射（照 linux createBoxEmitter / createSphereEmitter 的**精确累积**语义）：
@@ -838,8 +840,10 @@ impl SceneParticleSim {
         //       （任务契约「有则实现，无则忽略并注明」）。
         let sdt = dt * self.override_spec.rate;
         self.emission_timer += sdt * self.emitter.rate * self.override_spec.count;
-        let to_emit = self.emission_timer as u32;
-        self.emission_timer -= to_emit as f32;
+        // 饱和转换前先按池容量截断，避免天文数字丢失小数部分（大计时器本就没有意义）。
+        let pending = self.emission_timer;
+        let to_emit = pending.min(self.maxcount as f32) as u32;
+        self.emission_timer = pending.fract();
         let alive = self.particles.len() as u32;
         let n = to_emit.min(self.maxcount.saturating_sub(alive));
         for _ in 0..n {
@@ -1584,6 +1588,23 @@ mod tests {
         assert!((sim.time - 15.0).abs() < 0.01, "应截断到 900 步 = 15s，got {}", sim.time);
     }
 
+    /// dt 防护：非有限/非正/超 0.25s 的帧时间整帧忽略（页面挂起、时钟跳变）。
+    #[test]
+    fn update_ignores_non_finite_or_huge_dt() {
+        let mut sim = mk_prewarm_sim(5.0, 10.0, 4.0, 4);
+        sim.prewarm();
+        let time = sim.time;
+        let lives: Vec<f32> = sim.particles.iter().map(|p| p.life).collect();
+        for dt in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -1.0, 0.0, 0.2501, 1e9] {
+            sim.update(dt);
+            assert_eq!(sim.time, time, "dt={dt} 应被忽略（不得推进时钟）");
+            let now: Vec<f32> = sim.particles.iter().map(|p| p.life).collect();
+            assert_eq!(now, lives, "dt={dt} 应被忽略（不得推进寿命）");
+        }
+        sim.update(0.25);
+        assert!(sim.time > time, "边界 0.25s 应正常推进，got {}", sim.time);
+    }
+
     /// controlpointattract（官方 `ControlPointAttractOperator::Update`）：
     /// `diff = center - pos`，`|diff| < threshold` 时
     /// `vel += normalize(diff) * scale*dt*(1 - |diff|/threshold)`（**线性衰减**：边缘 0、中心满力）。
@@ -1607,21 +1628,21 @@ mod tests {
             p.vel = [0.0; 3];
             p.life = 100.0; // 两次 update 后仍在（缺省 life=1 会在第二次 update 前死掉）
         }
-        sim.update(0.5);
-        // 内：diff = -10 → normalize = (-1,0,0)，impulse = -200 * 0.5 * (1 - 10/100) = -90
-        //     → v += (-1) * (-90) = +90（沿 +x 向外推）
+        sim.update(0.25);
+        // 内：diff = -10 → normalize = (-1,0,0)，impulse = -200 * 0.25 * (1 - 10/100) = -45
+        //     → v += (-1) * (-45) = +45（沿 +x 向外推）
         assert!(
-            (sim.particles[0].vel[0] - 90.0).abs() < 1e-3,
+            (sim.particles[0].vel[0] - 45.0).abs() < 1e-3,
             "threshold 内应被径向推开且按 (1 - d/threshold) 衰减，got {:?}",
             sim.particles[0].vel
         );
         assert_eq!(sim.particles[1].vel[0], 0.0, "threshold 外不受力");
-        // 越靠边缘力越小：x=50 处 impulse = -200*0.5*(1-0.5) = -50
+        // 越靠边缘力越小：x=50 处 impulse = -200*0.25*(1-0.5) = -25
         sim.particles[0].pos = [50.0, 0.0, 0.0];
         sim.particles[0].vel = [0.0; 3];
-        sim.update(0.5);
+        sim.update(0.25);
         assert!(
-            (sim.particles[0].vel[0] - 50.0).abs() < 1e-3,
+            (sim.particles[0].vel[0] - 25.0).abs() < 1e-3,
             "力应随距离线性衰减，got {:?}",
             sim.particles[0].vel
         );

@@ -27,7 +27,7 @@ const VIEW_W: f32 = 3840.0;
 const VIEW_H: f32 = 1906.0;
 
 /// 中性 init：vel=[0,0,0]（使 update 后 pos 保持发射点，位置断言不依赖 init 随机值）、
-/// life 5..10（一次 dt=1 update 后仍存活）、size/color/alpha 中性。
+/// life 5..10（一次 dt=0.25 update 后仍存活）、size/color/alpha 中性。
 fn neutral_init() -> ParticleInitSpec {
     ParticleInitSpec {
         lifetime_min: 5.0,
@@ -51,7 +51,7 @@ fn neutral_init() -> ParticleInitSpec {
 
 fn neutered_emitter(origin: [f32; 3]) -> ParticleEmitterSpec {
     ParticleEmitterSpec {
-        rate: 1.0,
+        rate: 4.0,
         origin,
         directions: [0.0; 3], // 局部球壳偏移=0 → 发射点=对象中心+emitter.origin×scale（确定）
         dist_min: [0.0; 3],
@@ -84,9 +84,9 @@ fn blackmyth_emits_on_screen_top_left() {
         SCENE_H,
         neutral_init(),
     );
-    // rate=1.0, dt=1.0 → emission_timer=1.0 → 恰好发射 1 个粒子（life 5..10-1 仍存活）。
-    sim.update(1.0);
-    assert_eq!(sim.particles.len(), 1, "rate=1, dt=1 应恰好发射 1 个粒子");
+    // rate=4.0, dt=0.25（dt 上限 0.25s）→ emission_timer=1.0 → 恰好发射 1 个粒子（life 5..10-0.25 仍存活）。
+    sim.update(0.25);
+    assert_eq!(sim.particles.len(), 1, "rate=4, dt=0.25 应恰好发射 1 个粒子");
     let p = &sim.particles[0];
 
     assert!(p.pos[0] < 0.0, "黑神话应偏左（x<0），got {}", p.pos[0]);
@@ -116,7 +116,7 @@ fn zero_emitter_origin_is_object_center_consistent_with_background() {
         SCENE_H,
         neutral_init(),
     );
-    sim.update(1.0);
+    sim.update(0.25);
     assert!(sim.particles.len() >= 1, "应发射粒子");
     let p = &sim.particles[0];
 

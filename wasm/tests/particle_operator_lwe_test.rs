@@ -137,7 +137,7 @@ fn particle(
 #[test]
 fn movement_integrates_position_then_applies_gravity() {
     // lwe 顺序：先 `position += velocity*dt`（用**旧** vel），再 `velocity += gravity*dt`。
-    // vel.y=0 且 gravity.y=-10 → 一次性验证「先位置后速度」：pos.y 仍 0（用旧 vel.y=0），vel.y 变 -5。
+    // vel.y=0 且 gravity.y=-10 → 一次性验证「先位置后速度」：pos.y 仍 0（用旧 vel.y=0），vel.y 变 -2.5。
     let mut sim = mk_sim(vec![ParticleOperator::Movement {
         gravity: [0.0, -10.0, 0.0],
         drag: 0.0,
@@ -153,13 +153,13 @@ fn movement_integrates_position_then_applies_gravity() {
         100.0,
         [1.0; 3],
     ));
-    sim.update(0.5);
+    sim.update(0.25);
     let p = &sim.particles[0];
-    assert!((p.pos[0] - 1.0).abs() < 1e-6, "pos.x = 0 + vel.x*dt = 2*0.5 = 1, got {}", p.pos[0]);
-    // 关键顺序断言：pos.y 用旧 vel.y=0 → 保持 0（若先加速再位移则 pos.y = -2.5）。
+    assert!((p.pos[0] - 0.5).abs() < 1e-6, "pos.x = 0 + vel.x*dt = 2*0.25 = 0.5, got {}", p.pos[0]);
+    // 关键顺序断言：pos.y 用旧 vel.y=0 → 保持 0（若先加速再位移则 pos.y = -0.625）。
     assert!((p.pos[1] - 0.0).abs() < 1e-6, "lwe 先位置后速度：pos.y 用旧 vel.y=0 → 0, got {}", p.pos[1]);
     assert!((p.vel[0] - 2.0).abs() < 1e-6, "vel.x 无重力/阻力，应不变, got {}", p.vel[0]);
-    assert!((p.vel[1] - (-5.0)).abs() < 1e-6, "vel.y += gravity.y*dt = -10*0.5 = -5, got {}", p.vel[1]);
+    assert!((p.vel[1] - (-2.5)).abs() < 1e-6, "vel.y += gravity.y*dt = -10*0.25 = -2.5, got {}", p.vel[1]);
 }
 
 #[test]
@@ -283,9 +283,9 @@ fn operators_apply_every_frame() {
         100.0,
         [1.0; 3],
     ));
-    sim.update(0.5);
-    sim.update(0.5);
-    assert!((sim.particles[0].rot[2] - 2.0).abs() < 1e-6, "2 帧累计 rot[z]=ω*2dt=2.0, got {}", sim.particles[0].rot[2]);
+    sim.update(0.25);
+    sim.update(0.25);
+    assert!((sim.particles[0].rot[2] - 1.0).abs() < 1e-6, "2 帧累计 rot[z]=ω*2dt=1.0, got {}", sim.particles[0].rot[2]);
 }
 
 // ---------------------------------------------------------------------------
@@ -612,7 +612,9 @@ fn compaction_keeps_oldest_at_index_zero_after_many_frames() {
     sim.update(0.05); // 0.4→0.35, 0.8→0.75, 1.0→0.95（全存活）
     assert_eq!(sim.particles.len(), 3);
     assert!((sim.particles[0].pos[0] - 0.0).abs() < 1e-6, "index 0 仍最老, got {}", sim.particles[0].pos[0]);
-    sim.update(0.5); // 0.35→-0.15(死), 0.75→0.25, 0.95→0.45 → 移除 index0
+    // dt 上限 0.25s ⇒ 两帧合计 0.5s：0.35→0.10→-0.15(死), 0.75→0.50→0.25, 0.95→0.70→0.45 → 移除 index0
+    sim.update(0.25);
+    sim.update(0.25);
     assert_eq!(sim.particles.len(), 2);
     assert!((sim.particles[0].pos[0] - 1.0).abs() < 1e-6, "死亡移除后 index 0 为次老, got {}", sim.particles[0].pos[0]);
 }

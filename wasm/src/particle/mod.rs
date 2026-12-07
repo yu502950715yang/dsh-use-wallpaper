@@ -221,12 +221,12 @@ pub fn parse_particle_override(json: &str) -> Option<ParticleOverride> {
         })
     };
     Some(ParticleOverride {
-        alpha: num("alpha"),
-        size: num("size"),
-        lifetime: num("lifetime"),
-        speed: num("speed"),
-        count: num("count"),
-        rate: num("rate"),
+        alpha: clampf(num("alpha"), 0.0, 1.0),
+        size: clampf(num("size"), 0.0, MAX_SIZE),
+        lifetime: clampf(num("lifetime"), 0.0, MAX_LIFETIME),
+        speed: clampf(num("speed"), 0.0, MAX_OVERRIDE_SPEED),
+        count: clampf(num("count"), 0.0, MAX_PARTICLES as f32),
+        rate: clampf(num("rate"), 0.0, MAX_RATE),
         color,
         controlpoints: std::array::from_fn(|i| {
             v.get(format!("controlpoint{i}").as_str()).map(|c| vec3(c))
@@ -402,6 +402,18 @@ fn obj_name(o: &Value) -> &str {
 /// 本机最大素材 maxcount=10000；16384 留余量，且该量级在 CPU 模拟下已是重负载。
 pub const MAX_PARTICLES: u32 = 16384;
 
+/// 不可信素材的数值上限（rate/寿命/尺寸/override 速度）与 alpha 的 [0,1] 范围。
+pub const MAX_RATE: f32 = 4096.0;
+pub const MAX_LIFETIME: f32 = 3600.0;
+pub const MAX_SIZE: f32 = 16384.0;
+/// override.speed 是速度乘数；256 只挡天文数字（1e9 会让单帧位移溢出）。
+pub const MAX_OVERRIDE_SPEED: f32 = 256.0;
+
+/// 夹到 `[lo, hi]`；非有限值回退 `lo`（调用方均为「素材声明值」，不可信）。
+fn clampf(v: f32, lo: f32, hi: f32) -> f32 {
+    if v.is_finite() { v.clamp(lo, hi) } else { lo }
+}
+
 /// 解析失败返回 `Err`（wasm 层转成 JS 异常，JS 侧 catch 后跳过该粒子层）。
 pub fn try_parse_particle_spec(json: &str) -> Result<ParticleSpec, String> {
     let raw: Value = serde_json::from_str(json).map_err(|e| format!("粒子 json 解析失败: {e}"))?;
@@ -498,7 +510,7 @@ fn parse_from_value(raw: Value) -> ParticleSpec {
 
     ParticleSpec {
         emitter: EmitterSpec {
-            rate: scalar(&em["rate"], 10.0),
+            rate: clampf(scalar(&em["rate"], 10.0), 0.0, MAX_RATE),
             directions: vec3_or(&em["directions"], LWE_DEFAULT_DIRECTIONS),
             // 散射半径 **vec3 逐轴**（lwe `createBoxEmitter` 各轴用 distanceMin/Max[axis]；
             // `createSphereEmitter` 只用 `.x`）。数字形式展开为三轴同值。
@@ -510,10 +522,10 @@ fn parse_from_value(raw: Value) -> ParticleSpec {
             is_sphere: em["name"].as_str() == Some("sphererandom"),
         },
         init: InitSpec {
-            lifetime_min: life.map(|i| scalar(&i["min"], 1.0)).unwrap_or(1.0),
-            lifetime_max: life.map(|i| scalar(&i["max"], 1.0)).unwrap_or(1.0),
-            size_min: size.map(|i| scalar(&i["min"], 16.0)).unwrap_or(16.0),
-            size_max: size.map(|i| scalar(&i["max"], 16.0)).unwrap_or(16.0),
+            lifetime_min: clampf(life.map(|i| scalar(&i["min"], 1.0)).unwrap_or(1.0), 0.0, MAX_LIFETIME),
+            lifetime_max: clampf(life.map(|i| scalar(&i["max"], 1.0)).unwrap_or(1.0), 0.0, MAX_LIFETIME),
+            size_min: clampf(size.map(|i| scalar(&i["min"], 16.0)).unwrap_or(16.0), 0.0, MAX_SIZE),
+            size_max: clampf(size.map(|i| scalar(&i["max"], 16.0)).unwrap_or(16.0), 0.0, MAX_SIZE),
             // sizerandom 的 exponent（WE/lwe 缺省 1.0；黑神话显式 2）。
             size_exponent: size.map(|i| scalar(&i["exponent"], 1.0)).unwrap_or(1.0),
             velocity_min: vel.map(|i| vec3(&i["min"])).unwrap_or([0.0; 3]),
@@ -521,8 +533,8 @@ fn parse_from_value(raw: Value) -> ParticleSpec {
             // WE colorrandom 是 0-255 量级（fog1 等 "255 255 255"）→ 归一化 /255 到 0-1
             color_min: color.map(|i| { let c = vec3(&i["min"]); [c[0]/255.0, c[1]/255.0, c[2]/255.0] }),
             color_max: color.map(|i| { let c = vec3(&i["max"]); [c[0]/255.0, c[1]/255.0, c[2]/255.0] }),
-            alpha_min: alpha.map(|i| scalar(&i["min"], 1.0)).unwrap_or(1.0),
-            alpha_max: alpha.map(|i| scalar(&i["max"], 1.0)).unwrap_or(1.0),
+            alpha_min: clampf(alpha.map(|i| scalar(&i["min"], 1.0)).unwrap_or(1.0), 0.0, 1.0),
+            alpha_max: clampf(alpha.map(|i| scalar(&i["max"], 1.0)).unwrap_or(1.0), 0.0, 1.0),
             rotation_min: rot.map(|i| vec3(&i["min"])),
             rotation_max: rot.map(|i| vec3(&i["max"])),
             angular_vel_min: ang.map(|i| vec3(&i["min"])),
@@ -760,5 +772,34 @@ mod tests {
         assert_eq!(vec3_or(&serde_json::json!(0.5), [1.0, 1.0, 0.0]), [0.5, 0.5, 0.5]);
         // 缺失/非法仍走缺省
         assert_eq!(vec3_or(&serde_json::Value::Null, [1.0, 1.0, 0.0]), [1.0, 1.0, 0.0]);
+    }
+
+    /// 不可信素材的数值必须夹到文档范围：超界值会让模拟时间跨度/粒子尺寸失去意义。
+    #[test]
+    fn clamps_untrusted_numeric_fields() {
+        let o = parse_particle_override(r#"{"rate":1e9,"lifetime":1e38,"size":1e38,"alpha":2}"#).unwrap();
+        assert_eq!(o.rate, 4096.0);
+        assert_eq!(o.lifetime, 3600.0);
+        assert_eq!(o.size, 16384.0);
+        assert_eq!(o.alpha, 1.0);
+
+        let s = try_parse_particle_spec(r#"{"emitter":[{"rate":1e9}],"initializer":[{"name":"lifetimerandom","min":1e38,"max":1e38}]}"#).unwrap();
+        assert!(s.emitter.rate <= 4096.0);
+        assert!(s.init.lifetime_max <= 3600.0);
+    }
+
+    /// override 的 count/speed 与 spec 的 size/alpha 同一口径夹紧（count = maxcount 上限）。
+    #[test]
+    fn clamps_override_count_and_speed() {
+        let o = parse_particle_override(r#"{"count":1e9,"speed":1e9}"#).unwrap();
+        assert_eq!(o.count, 16384.0, "count 上限 = maxcount 口径（MAX_PARTICLES）");
+        assert_eq!(o.speed, 256.0, "speed 上限 256×");
+
+        let s = try_parse_particle_spec(r#"{"emitter":[{"rate":1}],"initializer":[
+            {"name":"sizerandom","min":1e38,"max":1e38},
+            {"name":"alpharandom","min":2,"max":9}]}"#).unwrap();
+        assert_eq!(s.init.size_max, 16384.0);
+        assert_eq!(s.init.alpha_min, 1.0);
+        assert_eq!(s.init.alpha_max, 1.0);
     }
 }
