@@ -18,7 +18,7 @@ function fakeLayer() {
     showImage: (u: string, kenBurns: boolean) => { imageArgs.push([u, kenBurns]); calls.push('image:' + u); },
     showVideo: async (u: string) => { calls.push('video:' + u); return 'ok' as const; },
     showSceneCanvas: () => calls.push('scene'),
-    showNone: () => calls.push('none'),
+    showNone: vi.fn(() => calls.push('none')),
     setOverlayOpacity: () => {},
     setBlur: () => {},
     // 文字颜色跟随壁纸亮度：单独记录 setChatFg，不污染主 calls（不影响 switch 展示断言）。
@@ -124,6 +124,57 @@ describe('createWallpaperController', () => {
     await c.load();      // 缓存旧列表（不含 '4'）
     await c.select('4'); // 选择新添加的壁纸
     expect(layer.calls.at(-1)).toBe('image:/p4'); // 修复后命中 preview 回退
+  });
+});
+
+// Task 11：首次 render 失败时若已取消/已切走，不得再建 fg2 重试第二次 render；
+// 重试成功但已切走时释放渲染器并丢弃结果（不上屏）。
+describe('createWallpaperController 取消壁纸时不再重试装配（Task 11）', () => {
+  const sceneWall = { id: '1', type: 'scene', hasScene: true, hasPreviewGif: false, previewUrl: '', title: 's' } as any;
+
+  function setup(render: ReturnType<typeof vi.fn>) {
+    const layer = fakeLayer();
+    const dispose = vi.fn();
+    const sceneRenderer = { render, dispose, getLastHealth: () => null } as any;
+    const c = createWallpaperController(layer, {
+      fetchList: async () => [sceneWall],
+      sceneRenderer,
+      measurePreviewLuma: async () => 120,
+    });
+    return { layer, c, dispose };
+  }
+
+  it('装配中取消壁纸：不重试第二次 render', async () => {
+    let resolveFirst!: (ok: boolean) => void;
+    const first = new Promise<boolean>((r) => { resolveFirst = r; });
+    const render = vi.fn().mockReturnValueOnce(first).mockResolvedValueOnce(false);
+    const { layer, c } = setup(render);
+    const p = c.select('1');
+    await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1)); // 第一次 render 已挂起
+    await c.select('');       // 同步 teardown + 递增 generation
+    resolveFirst(false);
+    await p;
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(layer.showNone).toHaveBeenCalled();
+  });
+
+  it('重试成功但已切走：dispose 并丢弃结果（不上屏）', async () => {
+    let resolveFirst!: (ok: boolean) => void;
+    let resolveSecond!: (ok: boolean) => void;
+    const first = new Promise<boolean>((r) => { resolveFirst = r; });
+    const second = new Promise<boolean>((r) => { resolveSecond = r; });
+    const render = vi.fn().mockReturnValueOnce(first).mockReturnValueOnce(second);
+    const { layer, c, dispose } = setup(render);
+    const p = c.select('1');
+    await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1));
+    resolveFirst(false);
+    await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(2)); // 重试已发起
+    await c.select('');       // 重试期间切走
+    dispose.mockClear();      // 忽略取消本身那次 dispose
+    resolveSecond(true);
+    await p;
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(layer.calls).not.toContain('scene');
   });
 });
 

@@ -7349,10 +7349,14 @@ function createWallpaperController(layer, opts) {
           try {
             let ok = await opts.sceneRenderer.render(plan.wallpaperId, fg, void 0, plan.sceneEntry);
             if (!ok) {
+              if (gen !== selectGeneration) return;
               const fg2 = document.createElement("canvas");
               ok = await opts.sceneRenderer.render(plan.wallpaperId, fg2, void 0, plan.sceneEntry);
               if (ok) {
-                if (gen !== selectGeneration) return;
+                if (gen !== selectGeneration) {
+                  opts.sceneRenderer.dispose?.();
+                  return;
+                }
                 layer.showSceneCanvas(fg2);
                 notifyLive(info);
                 break;
@@ -39383,7 +39387,22 @@ function createThreeSceneRenderer(opts) {
           currentStage?.onViewportResize(current.player.screenScalePx());
         };
         window.addEventListener("resize", onWindowResize);
-        if (abortIfStale(gen)) return false;
+        if (abortIfStale(gen)) {
+          if (current === result) {
+            current = null;
+            try {
+              result.player.dispose();
+            } catch {
+            }
+            for (const sim of result.sims ?? []) {
+              try {
+                sim.free?.();
+              } catch {
+              }
+            }
+          }
+          return false;
+        }
         console.log(
           `[three] scene loaded id=${id} background=${result.backgroundIds.length} particleLayers=${result.particleLayers.length} puppetLayers=${result.puppetLayers.length}`
         );

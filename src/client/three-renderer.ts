@@ -1531,7 +1531,15 @@ export function createThreeSceneRenderer(opts?: {
         };
         window.addEventListener('resize', onWindowResize);
         // 返回 true 之前的最后一道兜底：不得把「已丢失」的装配报告成成功（否则护栏被掀翻）。
-        if (abortIfStale(gen)) return false;
+        if (abortIfStale(gen)) {
+          // current 已被新装配覆盖时不碰它（新装配/其 teardown 负责）；仍指向本次结果才由我们释放。
+          if (current === result) {
+            current = null;
+            try { result.player.dispose(); } catch { /* 已释放 */ }
+            for (const sim of result.sims ?? []) { try { sim.free?.(); } catch { /* ignore */ } }
+          }
+          return false;
+        }
         // 观测：确认走的是 three 路径（浏览器回归探测用）。
         console.log(
           `[three] scene loaded id=${id} background=${result.backgroundIds.length} particleLayers=${result.particleLayers.length} puppetLayers=${result.puppetLayers.length}`,
