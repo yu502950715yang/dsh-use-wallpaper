@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parsePkg, PkgReader } from '../src/host/pkg-reader.js';
+import { createPkgReaderCache } from '../src/host/routes.js';
 import { makePkg } from './fixtures/make-pkg.js';
 
 const pkg = makePkg([
@@ -72,6 +73,35 @@ describe('PkgReader', () => {
     expect(r.entryAbsRange('scene.json')).toEqual({ start: dataStart, end: dataStart + 14 });
     expect(r.entryAbsRange('materials/a.tex')).toEqual({ start: dataStart + 14, end: dataStart + 18 });
     expect(r.entryAbsRange('nope')).toBeNull();
+  });
+
+  it('exposes byteLength and enforces per-package maxBytes', () => {
+    const r = new PkgReader(pkg);
+    expect(r.byteLength).toBe(pkg.length);
+    expect(() => new PkgReader(pkg, { maxBytes: 8 })).toThrow(/too large/);
+    // 恰好等于上限允许通过
+    expect(new PkgReader(pkg, { maxBytes: pkg.length }).byteLength).toBe(pkg.length);
+  });
+
+  it('缓存按条目数与字节预算淘汰', () => {
+    const d = mkdtempSync(join(tmpdir(), 'wp-cache-'));
+    const a = join(d, 'a.pkg');
+    const b = join(d, 'b.pkg');
+    try {
+      writeFileSync(a, makePkg([{ name: 'scene.json', data: Buffer.from('{"objects":[]}') }]));
+      writeFileSync(b, makePkg([{ name: 'scene.json', data: Buffer.from('{"objects":[]}') }]));
+      const cache = createPkgReaderCache({ maxEntries: 1 });
+      cache.get(a);
+      cache.get(b);
+      expect(cache.stats()).toEqual({ entries: 1, bytes: expect.any(Number) });
+      expect(cache.stats().bytes).toBeLessThanOrEqual(256 * 1024 * 1024);
+      // 字节预算为 0 时不保留任何条目
+      const zero = createPkgReaderCache({ maxBytes: 0 });
+      zero.get(a);
+      expect(zero.stats()).toEqual({ entries: 0, bytes: 0 });
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
   });
 
   it('keeps the file path for createReadStream when constructed from a path', () => {

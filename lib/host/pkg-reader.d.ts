@@ -9,8 +9,11 @@ export declare class PkgReader {
     private entries;
     private dataStart;
     private readonly pkgPathValue;
-    constructor(pkgPathOrBuf: string | Uint8Array);
+    constructor(pkgPathOrBuf: string | Uint8Array, opts?: {
+        maxBytes?: number;
+    });
     get pkgPath(): string;
+    get byteLength(): number;
     listEntries(): PkgEntry[];
     private findEntry;
     entryInfo(name: string): {

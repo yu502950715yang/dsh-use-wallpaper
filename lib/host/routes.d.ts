@@ -25,6 +25,16 @@ export interface WallpaperRoutesOptions {
     mediaSession?: MediaSessionService;
 }
 export declare const STREAM_ASSET_BYTES: number;
+export declare function createPkgReaderCache(opts?: {
+    maxEntries?: number;
+    maxBytes?: number;
+}): {
+    get(pkgPath: string): PkgReader;
+    stats: () => {
+        entries: number;
+        bytes: number;
+    };
+};
 export declare function getPkgReader(pkgPath: string): PkgReader;
 export declare function isSafeAssetName(name: string): boolean;
 /** 解析「引擎目录 + VFS 相对路径」，并证明结果没有跳出 `<weAssetsDir>/assets`（resolve + 前缀比较，

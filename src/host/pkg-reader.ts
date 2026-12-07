@@ -1,8 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { Buffer } from 'node:buffer';
 import type { PkgEntry } from '../shared/types.js';
 
 const HEADER_SIZE = 16;
+const DEFAULT_MAX_PKG_BYTES = 512 * 1024 * 1024; // 单包上限，防超大包耗尽内存
 
 export function parsePkg(buf: Uint8Array): { entries: PkgEntry[]; dataStart: number } {
   if (buf.length < HEADER_SIZE) throw new Error('PKG too small');
@@ -51,8 +52,15 @@ export class PkgReader {
   private dataStart: number;
   private readonly pkgPathValue: string;
 
-  constructor(pkgPathOrBuf: string | Uint8Array) {
+  constructor(pkgPathOrBuf: string | Uint8Array, opts: { maxBytes?: number } = {}) {
+    const max = opts.maxBytes ?? DEFAULT_MAX_PKG_BYTES;
+    // 路径先查 size，避免超限文件整块读入内存
+    if (typeof pkgPathOrBuf === 'string') {
+      const size = statSync(pkgPathOrBuf).size;
+      if (size > max) throw new Error(`pkg too large: ${size} > ${max}`);
+    }
     const buf = typeof pkgPathOrBuf === 'string' ? readFileSync(pkgPathOrBuf) : Buffer.from(pkgPathOrBuf);
+    if (buf.length > max) throw new Error(`pkg too large: ${buf.length} > ${max}`);
     const parsed = parsePkg(buf);
     this.buf = buf;
     this.entries = parsed.entries;
@@ -63,6 +71,10 @@ export class PkgReader {
 
   get pkgPath(): string {
     return this.pkgPathValue;
+  }
+
+  get byteLength(): number {
+    return this.buf.length;
   }
 
   listEntries(): PkgEntry[] {

@@ -39,27 +39,49 @@ export interface WallpaperRoutesOptions {
 // 场景素材流式阈值：≥8MB 或音视频改用 createReadStream，避免 132MB 音频整块驻留
 export const STREAM_ASSET_BYTES = 8 * 1024 * 1024;
 
-// I4：PkgReader 实例缓存 —— scene asset 每请求整包 readFileSync 成本高，
-// 按 (path, mtime) 缓存，mtime 变化才重建；Map 超出上限时淘汰最旧一项。
-const READER_CACHE = new Map<string, { mtimeMs: number; reader: PkgReader }>();
-const READER_CACHE_MAX = 32;
+// PkgReader 缓存：按 (path, mtime) 命中，超 entries/bytes 预算时淘汰最旧项。
+export function createPkgReaderCache(opts: { maxEntries?: number; maxBytes?: number } = {}) {
+  const maxEntries = opts.maxEntries ?? 32;
+  const maxBytes = opts.maxBytes ?? 256 * 1024 * 1024;
+  const cache = new Map<string, { mtimeMs: number; reader: PkgReader }>();
+  let bytes = 0;
+  const evict = () => {
+    while (cache.size > maxEntries || bytes > maxBytes) {
+      const oldest = cache.keys().next().value;
+      if (oldest === undefined) break;
+      const hit = cache.get(oldest)!;
+      cache.delete(oldest);
+      bytes -= hit.reader.byteLength;
+    }
+  };
+  return {
+    get(pkgPath: string): PkgReader {
+      let mtimeMs = 0;
+      try {
+        mtimeMs = statSync(pkgPath).mtimeMs;
+      } catch {
+        // 不可读：mtime 归零，保证不误命中旧缓存（构造会抛出并走 500 分支）
+      }
+      const hit = cache.get(pkgPath);
+      if (hit && hit.mtimeMs === mtimeMs) return hit.reader;
+      const reader = new PkgReader(pkgPath);
+      if (hit) {
+        cache.delete(pkgPath);
+        bytes -= hit.reader.byteLength;
+      }
+      cache.set(pkgPath, { mtimeMs, reader });
+      bytes += reader.byteLength;
+      evict();
+      return reader;
+    },
+    stats: () => ({ entries: cache.size, bytes }),
+  };
+}
+
+const DEFAULT_PKG_CACHE = createPkgReaderCache();
 
 export function getPkgReader(pkgPath: string): PkgReader {
-  let mtimeMs = 0;
-  try {
-    mtimeMs = statSync(pkgPath).mtimeMs;
-  } catch {
-    // 文件不可读：mtime 归零，保证不会误命中旧缓存（下方构造会抛出并走 500 分支）
-  }
-  const hit = READER_CACHE.get(pkgPath);
-  if (hit && hit.mtimeMs === mtimeMs) return hit.reader;
-  const reader = new PkgReader(pkgPath);
-  READER_CACHE.set(pkgPath, { mtimeMs, reader });
-  if (READER_CACHE.size > READER_CACHE_MAX) {
-    const oldest = READER_CACHE.keys().next().value;
-    if (oldest !== undefined) READER_CACHE.delete(oldest);
-  }
-  return reader;
+  return DEFAULT_PKG_CACHE.get(pkgPath);
 }
 
 const MIME: Record<string, string> = {
