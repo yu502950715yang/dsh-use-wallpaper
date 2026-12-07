@@ -544,6 +544,30 @@ describe('EffectRunner.setPlan 纹理槽复用（resize 重挂不清槽 + 在途
     expect((runner as unknown as { textures: Map<string, unknown> }).textures.size).toBe(1);
     runner.dispose();
   });
+
+  // 关键时序：第一次加载已完成后重挂 —— 若 setPlan 仍 clearTextures，会 dispose 旧纹理并重载（本用例必红）。
+  it('setPlan 重挂保留已加载纹理（不 dispose、不重载）', async () => {
+    const made: THREE.Texture[] = [];
+    const load = vi.fn(async () => {
+      const t = new THREE.Texture();
+      t.dispose = vi.fn();
+      made.push(t);
+      return t;
+    });
+    const { renderer } = createBindRenderer();
+    const runner = new EffectRunner(renderer as never, 16, 16, { load });
+    const p = pass({ textureSlots: ['materials/a.tex'] });
+    const plan = buildEffectPlan([[p]], { baseWidth: 16, baseHeight: 16 });
+    runner.setPlan(plan, [[p]], 'w1', { width: 16, height: 16 });
+    await tick(); // 让第一次加载 resolve 并进入 textures 缓存
+    expect(made.length).toBe(1);
+    expect(made[0].dispose).not.toHaveBeenCalled();
+    runner.setPlan(plan, [[p]], 'w1', { width: 32, height: 32 });
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(made[0].dispose).not.toHaveBeenCalled();
+    expect((runner as unknown as { textures: Map<string, unknown> }).textures.size).toBe(1);
+    runner.dispose();
+  });
 });
 
 describe('EffectRunner 空槽绑定（update 真绑到 uniform：空槽常量纹理不被覆盖成 null）', () => {
