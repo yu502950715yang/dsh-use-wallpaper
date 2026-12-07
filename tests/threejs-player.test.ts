@@ -2077,10 +2077,27 @@ describe('ThreeScenePlayer loadSceneToThree', () => {
     expect(fitParticleCapacity(specs)).toEqual([true, true, true, false, false]);
   });
 
-  // 缺 maxcount（wasm 同样不发射）→ 不占预算也不跳过：既有装配/兜底路径不变，不误伤 mock 与旧素材。
-  it('fitParticleCapacity：未声明 maxcount 的层不计入预算、不跳过', () => {
+  // 缺 maxcount 的层 wasm 仍按 rate×mean_life 估算发射 → 按渲染兜底 DEFAULT_PARTICLE_CAPACITY 计预算，不得 0 计费绕过。
+  it('fitParticleCapacity：未声明 maxcount 的层按 DEFAULT_PARTICLE_CAPACITY 计预算', () => {
     expect(fitParticleCapacity(['{}', 'not json', '{"maxcount":0}'])).toEqual([true, true, true]);
-    expect(fitParticleCapacity([JSON.stringify({ maxcount: 100 }), '{}'], 100)).toEqual([true, true]);
+    // 兜底容量同样参与累计：单层 cap < 1024 即超额。
+    expect(fitParticleCapacity(['{}'], DEFAULT_PARTICLE_CAPACITY - 1)).toEqual([false]);
+    // 只有 rate 的单层精确占 1024，再加 1 就装不下。
+    const rateOnly = JSON.stringify({ emitter: [{ rate: 10 }] });
+    expect(fitParticleCapacity([rateOnly], DEFAULT_PARTICLE_CAPACITY)).toEqual([true]);
+    expect(fitParticleCapacity([rateOnly, JSON.stringify({ maxcount: 1 })], DEFAULT_PARTICLE_CAPACITY))
+      .toEqual([true, false]);
+    // 显式 cap：100 + 1024 刚好 1124。
+    expect(fitParticleCapacity([JSON.stringify({ maxcount: 100 }), '{}'], 1124)).toEqual([true, true]);
+    expect(fitParticleCapacity([JSON.stringify({ maxcount: 100 }), '{}'], 1123)).toEqual([true, false]);
+  });
+
+  // 声明值超过 wasm 硬上限时按有效容量 16384 计费（不得按 40000 原始值误杀粒子-only scene）。
+  it('fitParticleCapacity：maxcount 超过 wasm 硬上限按 16384 计费，两层仍装进 32768', () => {
+    const huge = JSON.stringify({ maxcount: 40000 });
+    expect(fitParticleCapacity([huge, huge])).toEqual([true, true]);
+    // 两满层用尽 32768，第三层（哪怕 maxcount=1）超额。
+    expect(fitParticleCapacity([huge, huge, JSON.stringify({ maxcount: 1 })])).toEqual([true, true, false]);
   });
 
   it('loadSceneToThree：超额粒子层不建 sim，且只 warn 一次（含跳过层数）', () => {

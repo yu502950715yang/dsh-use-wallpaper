@@ -35,6 +35,7 @@ import {
   PARTICLE_FLOATS_PER_INSTANCE, particleCapacity, simEmitterOffset, textureTexelRatio, particlePerspMatrix,
   specMaxcount, specRenderer, specPerspective, specSparseEventSource, specEmitterOrigin, particlePerspectiveCamera,
   frameCountFromDims, textureFrameCount, textureSpriteInfo, textureFrameGrid,
+  DEFAULT_PARTICLE_CAPACITY, MAX_PARTICLE_HARD_CAP,
 } from './particle-assets.js';
 import { attachIsolated } from './layer-factory.js';
 import { addParticle, updateParticles } from './particle-layer-factory.js';
@@ -1457,12 +1458,12 @@ export interface ThreeSceneLoadResult {
 // 场景级粒子实例预算：防多粒子层叠加把实例缓冲放大到撑爆显存。
 export const MAX_SCENE_PARTICLES = 32768;
 
-/** 按装配顺序累计 maxcount，返回每层能否装入预算；未声明 maxcount 的层不占预算、不跳过。 */
+/** 按装配顺序累计有效容量（声明值按 wasm 硬上限封顶，未声明按渲染兜底），返回每层能否装入预算。 */
 export function fitParticleCapacity(specs: string[], cap = MAX_SCENE_PARTICLES): boolean[] {
   let used = 0;
   return specs.map((spec) => {
-    const n = specMaxcount(spec);
-    if (n <= 0) return true;
+    const declared = specMaxcount(spec);
+    const n = declared > 0 ? Math.min(declared, MAX_PARTICLE_HARD_CAP) : DEFAULT_PARTICLE_CAPACITY;
     if (used + n > cap) return false;
     used += n;
     return true;

@@ -31250,8 +31250,8 @@ var MAX_SCENE_PARTICLES = 32768;
 function fitParticleCapacity(specs, cap = MAX_SCENE_PARTICLES) {
   let used = 0;
   return specs.map((spec) => {
-    const n = specMaxcount(spec);
-    if (n <= 0) return true;
+    const declared = specMaxcount(spec);
+    const n = declared > 0 ? Math.min(declared, MAX_PARTICLE_HARD_CAP) : DEFAULT_PARTICLE_CAPACITY;
     if (used + n > cap) return false;
     used += n;
     return true;
