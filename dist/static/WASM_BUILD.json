@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-07T04:09:49.685Z",
+  "generatedAt": "2026-12-07T04:09:57.384Z",
   "buildCommand": "cd wasm && wasm-pack build --no-opt --target web --release --features cpu-sim",
   "toolchain": {
     "rustc": "1.96.0",
@@ -8,8 +8,8 @@
     "wasmPack": "0.15.0"
   },
   "source": {
-    "wasmSrcCommit": "fa8a696af0b4b3b255223c12fdbb5904d6779a20",
-    "wasmSrcDirty": true
+    "wasmSrcCommit": "d823d7b702ff4dae0cec0a925a968ad049eac879",
+    "wasmSrcDirty": false
   },
   "quickjs": {
     "version": "0.32.0",
