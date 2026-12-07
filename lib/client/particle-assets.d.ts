@@ -5,6 +5,8 @@ export declare const MAX_PARTICLE_CAPACITY = 2048;
 export declare const MAX_PARTICLE_HARD_CAP = 16384;
 export declare const PARTICLE_FLOATS_PER_INSTANCE = 16;
 export declare function specMaxcount(specJson: string): number;
+/** 严格十进制数字（等价 Rust `scalar`）：number 需有限；string 首 token 须整体为十进制，否则 null。 */
+export declare function specNumber(v: unknown): number | null;
 export interface ParticleRendererSpec {
     kind: 'sprite' | 'spritetrail';
     length: number;

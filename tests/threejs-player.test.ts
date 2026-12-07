@@ -2072,6 +2072,46 @@ describe('ThreeScenePlayer loadSceneToThree', () => {
     expect(particleCapacity(2, 5)).toBe(5); // 容量不得小于建层当帧已有粒子数
   });
 
+  it('specMaxcount：字符串按严格十进制解析（拒绝前缀/hex/下划线，非有限回退 0）', () => {
+    expect(specMaxcount('{"maxcount":"50"}')).toBe(50); // 合法数字字符串
+    expect(specMaxcount('{"maxcount":"1e3"}')).toBe(1000); // 合法指数
+    expect(specMaxcount('{"maxcount":" 20 "}')).toBe(20); // 首尾空白
+    expect(specMaxcount('{"maxcount":"1_000"}')).toBe(0); // 下划线：Rust 解析失败
+    expect(specMaxcount('{"maxcount":"20px"}')).toBe(0); // 尾随字符
+    expect(specMaxcount('{"maxcount":"1e"}')).toBe(0); // 无指数
+    expect(specMaxcount('{"maxcount":"0x10"}')).toBe(0); // hex
+    expect(specMaxcount('{"maxcount":true}')).toBe(0); // 非数字
+  });
+
+  it('fitParticleCapacity：非法 maxcount 字符串不得按前缀折算（改走估算）', () => {
+    for (const bad of ['1_000', '20px', '1e']) {
+      const spec = JSON.stringify({
+        maxcount: bad,
+        emitter: [{ rate: 4096 }],
+        initializer: [{ name: 'lifetimerandom', min: 4, max: 4 }],
+      });
+      // 估算 16384/层；旧 parseFloat 会按 1/20/1 计费 → 三层全过预算。
+      expect(fitParticleCapacity([spec, spec, spec])).toEqual([true, true, false]);
+    }
+  });
+
+  it('fitParticleCapacity：非法寿命字符串回退缺省 1（rate=4096 → 每层 4096）', () => {
+    const spec = JSON.stringify({
+      emitter: [{ rate: 4096 }],
+      initializer: [{ name: 'lifetimerandom', min: '0x0', max: '0x0' }],
+    });
+    // cap=10000：旧 Number("0x0")=0 → 估算 1/层 → 三层全过；正确回退寿命 1 → 4096/层。
+    expect(fitParticleCapacity([spec, spec, spec], 10000)).toEqual([true, true, false]);
+  });
+
+  it('fitParticleCapacity：合法数字字符串（含指数/空白）仍按声明值计费', () => {
+    const e3 = JSON.stringify({ maxcount: '1e3' });
+    expect(fitParticleCapacity([e3], 1000)).toEqual([true]);
+    expect(fitParticleCapacity([e3], 999)).toEqual([false]);
+    expect(fitParticleCapacity([JSON.stringify({ maxcount: ' 20 ' })], 20)).toEqual([true]);
+    expect(fitParticleCapacity([JSON.stringify({ maxcount: ' 20 ' })], 19)).toEqual([false]);
+  });
+
   it('场景粒子容量按 specMaxcount 累计，超额对象不建 sim', () => {
     const specs = Array.from({ length: 5 }, () => JSON.stringify({ emitter: [{ rate: 10 }], maxcount: 10000 }));
     expect(fitParticleCapacity(specs)).toEqual([true, true, true, false, false]);

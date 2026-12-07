@@ -33,7 +33,7 @@ import { createWhiteTexture, createLayerMaterial, createUtilLayerMaterial, creat
 import {
   PARTICLE_QUAD_CORNERS, PARTICLE_QUAD_INDEX, PARTICLE_VERTEX_SHADER, PARTICLE_FRAGMENT_SHADER,
   PARTICLE_FLOATS_PER_INSTANCE, particleCapacity, simEmitterOffset, textureTexelRatio, particlePerspMatrix,
-  specMaxcount, specRenderer, specPerspective, specSparseEventSource, specEmitterOrigin, particlePerspectiveCamera,
+  specMaxcount, specNumber, specRenderer, specPerspective, specSparseEventSource, specEmitterOrigin, particlePerspectiveCamera,
   frameCountFromDims, textureFrameCount, textureSpriteInfo, textureFrameGrid,
   MAX_PARTICLE_HARD_CAP,
 } from './particle-assets.js';
@@ -1462,11 +1462,9 @@ export const MAX_SCENE_PARTICLES = 32768;
 const MAX_PARTICLE_RATE = 4096;
 const MAX_PARTICLE_LIFETIME = 3600;
 
-/** wasm `scalar` 同口径：数字或字符串首 token，非有限/非法回退 dflt。 */
+/** wasm `scalar` 同口径：数字/字符串严格十进制，非法回退 dflt。 */
 function specScalar(v: unknown, dflt: number): number {
-  const token = typeof v === 'string' ? v.trim().split(/\s+/)[0] : undefined;
-  const n = typeof v === 'number' ? v : token ? Number(token) : NaN;
-  return Number.isFinite(n) ? n : dflt;
+  return specNumber(v) ?? dflt;
 }
 
 /** 复刻 wasm 对未声明 maxcount 的容量估算：rate×平均寿命，clamp 到 1..MAX_PARTICLE_HARD_CAP。 */

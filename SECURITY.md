@@ -70,7 +70,7 @@ scene 壁纸自带的脚本（SceneScript / 文本脚本）在 [QuickJS](https:/
 - **粒子素材（Rust/wasm）加固（2026-11-10）**：粒子 JSON 同属第三方素材——解析失败转 JS 异常（不 panic、跳过该粒子层）、`maxcount` 硬上限 16384（防构造期无界分配）、角度归一化 O(1)（防死循环卡死页面）、非有限数值与 `dt` 一律过滤。见 `AGENT.md` §5.62。
 - **shader 预处理上限（2026-12-07）**：入口源 ≤4 MiB（按 UTF-16 length）；include 展开 ≤64 次，且每次 include 替换后输出 ≤4 MiB；超限抛错，调用方跳过整条 effect 链（该 effect），不影响其它效果链。
 - **`.mdl` 与具名 RT 上限（2026-12-07）**：`.mdl` 索引字节在分配前按 `plausibleIndexBytes` 校验，网格候选扫描 ≤256 个 offset（9..264）；`fbos` scale 钳到 [1,16]，具名 RT 单边 ≤4096。
-- **粒子上限（2026-12-07）**：wasm 侧 clamp `rate ≤4096`、`lifetime ≤3600s`、`size ≤16384`、spec `alpha ∈[0,1]`、override `alpha` 乘数 `∈[0,16]`（保留 overbright）、override `speed ≤256`、`count ≤16384`；`dt` 非有限 / ≤0 / >0.25s 丢弃；每帧 spawn ≤ `maxcount`。JS 侧场景级预算 32768，按每层预算容量（声明值 `min(maxcount,16384)`；未声明复刻 wasm 估算 `ceil(rate×平均寿命)`，夹到 1..16384）累计，超出跳过该层。
+- **粒子上限（2026-12-07）**：wasm 侧 clamp `rate ≤4096`、`lifetime ≤3600s`、`size ≤16384`、spec `alpha ∈[0,1]`、override `alpha` 乘数 `∈[0,16]`（保留 overbright）、override `speed ≤256`、`count ≤16384`；`dt` 非有限 / ≤0 / >0.25s 丢弃；每帧 spawn ≤ `maxcount`。JS 侧场景级预算 32768，按每层预算容量（声明值 `min(maxcount,16384)`；未声明复刻 wasm 估算 `ceil(rate×平均寿命)`，夹到 1..16384；数字字符串按严格十进制解析，拒绝前缀/hex/下划线）累计，超出跳过该层。
 
 ### 4.3 web 壁纸 iframe
 

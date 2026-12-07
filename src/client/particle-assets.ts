@@ -17,15 +17,24 @@ export const MAX_PARTICLE_HARD_CAP = 16384;
 export const PARTICLE_FLOATS_PER_INSTANCE = 16;
 
 // 从粒子 spec JSON 读 `maxcount`（= wasm `SceneParticleSim.maxcount`；WE 的 JSON 里也可能是
-// 字符串 "50"）。缺省/非法/非正 → 0（调用方落到 DEFAULT_PARTICLE_CAPACITY）。
+// 字符串 "50"）。缺省/非法/非正 → 0（调用方落 DEFAULT 容量或按 rate×寿命估算）。
 export function specMaxcount(specJson: string): number {
   try {
-    const v = (JSON.parse(specJson) as { maxcount?: unknown }).maxcount;
-    const n = typeof v === 'string' ? parseFloat(v) : typeof v === 'number' ? v : 0;
-    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+    const n = specNumber((JSON.parse(specJson) as { maxcount?: unknown }).maxcount);
+    return n !== null && n > 0 ? Math.floor(n) : 0;
   } catch {
     return 0;
   }
+}
+
+/** 严格十进制数字（等价 Rust `scalar`）：number 需有限；string 首 token 须整体为十进制，否则 null。 */
+export function specNumber(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v !== 'string') return null;
+  const token = v.trim().split(/\s+/)[0];
+  if (!token || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(token)) return null;
+  const n = Number(token);
+  return Number.isFinite(n) ? n : null;
 }
 
 // 粒子渲染器（spec 顶层 `renderer[0]`）—— 缺省值与 wasm `parse_particle_spec` / WE/lwe/OWE

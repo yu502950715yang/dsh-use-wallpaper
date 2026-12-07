@@ -157,7 +157,7 @@ scene 壁纸 ──► three.js 播放器（**唯一路径**，v0.3.0 起）
   - **host**：未配置 `wallpaperDir` 时目录路由 404、`/list` 空列表、`/particle-texture` 只跳过 pkg 查询；磁盘元数据 1 MiB、web/preview 128 MiB（413），扫描器跳过超限 `project.json`；`PkgReader` 单包 ≤512 MiB、缓存 ≤32 包/256 MiB（超缓存预算的单包不入缓存、每次重读）；pkg 内 `scene.json` 只在 `/properties` 聚合时判 1 MiB（渲染路径不判、只受单包上限）。
   - **GUI host**：`guiHosts` 上限 64、只增不淘汰；空集合仍放行（桌面壳无 `Sec-Fetch-Site`）。残余：真实 GUI Host 首次登记前可被别名占满。
   - **素材解析**：非 LZ4 `.tex` 按 format+宽高推导 expected（`bytesLen < expected` 拒绝）；shader 入口源 ≤4 MiB、include ≤64 且每步展开后输出 ≤4 MiB；`.mdl` 索引分配前校验 + 候选扫描 256；具名 RT scale∈[1,16]、边长 ≤4096。
-  - **粒子**：wasm clamp rate≤4096 / lifetime≤3600s / size≤16384 / spec alpha∈[0,1] / override alpha∈[0,16] / speed≤256 / count≤16384；dt 非有限或 >0.25s 丢弃；每帧 spawn≤maxcount；JS 场景预算 32768（每层预算容量 = 声明值 min(maxcount,16384)；未声明复刻 wasm 估算 ceil(rate×平均寿命)，1..16384）。
+  - **粒子**：wasm clamp rate≤4096 / lifetime≤3600s / size≤16384 / spec alpha∈[0,1] / override alpha∈[0,16] / speed≤256 / count≤16384；dt 非有限或 >0.25s 丢弃；每帧 spawn≤maxcount；JS 场景预算 32768（每层预算容量 = 声明值 min(maxcount,16384)；未声明复刻 wasm 估算 ceil(rate×平均寿命)，1..16384；数字字符串按严格十进制解析，拒绝前缀/hex/下划线）。
   - **运行时**：取消 generation 校验（不重试 fg2、stale 装配 dispose）、resize `setPlan` 不清纹理槽 + 在途去重、`EffectRunner` dispose 幂等且在 await / pass 前中止。
   - **残余**（完整清单见 `SECURITY.md` §5.6）：stat→read TOCTOU；pkg 内 `scene.json` 仅在 `/properties` 聚合时判 1 MiB（渲染路径不判、只受单包 512 MiB 约束）；tex `flags` bit5 畸形 raw 绕过 parseTex（有界）；`.mdl` 256 扫描窗口可能误拒；粒子 `advance_initial` 小 rate 步长被丢；**未做流式与 per-page token**。
 

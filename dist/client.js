@@ -29155,12 +29155,19 @@ var MAX_PARTICLE_HARD_CAP = 16384;
 var PARTICLE_FLOATS_PER_INSTANCE = 16;
 function specMaxcount(specJson) {
   try {
-    const v = JSON.parse(specJson).maxcount;
-    const n = typeof v === "string" ? parseFloat(v) : typeof v === "number" ? v : 0;
-    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+    const n = specNumber(JSON.parse(specJson).maxcount);
+    return n !== null && n > 0 ? Math.floor(n) : 0;
   } catch {
     return 0;
   }
+}
+function specNumber(v) {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v !== "string") return null;
+  const token = v.trim().split(/\s+/)[0];
+  if (!token || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(token)) return null;
+  const n = Number(token);
+  return Number.isFinite(n) ? n : null;
 }
 function specRenderer(specJson) {
   const sprite = { kind: "sprite", length: 0.05, maxLength: 10, minLength: 0 };
@@ -31254,9 +31261,7 @@ var MAX_SCENE_PARTICLES = 32768;
 var MAX_PARTICLE_RATE = 4096;
 var MAX_PARTICLE_LIFETIME = 3600;
 function specScalar(v, dflt) {
-  const token = typeof v === "string" ? v.trim().split(/\s+/)[0] : void 0;
-  const n = typeof v === "number" ? v : token ? Number(token) : NaN;
-  return Number.isFinite(n) ? n : dflt;
+  return specNumber(v) ?? dflt;
 }
 function estimatedParticleCapacity(specJson) {
   let raw = null;
