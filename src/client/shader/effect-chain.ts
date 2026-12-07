@@ -65,10 +65,10 @@ export async function resolveEffectChain(
       passes?: { material?: string; target?: string; bind?: { name: string; index: number }[] }[];
       fbos?: { name: string; scale: number }[];
     };
-    // fbo 降采样表：name → scale（缺省 scale=1 = 全尺寸）。wasm 据此建多尺寸 RT。
+    // fbo 降采样表：name → scale（缺省 scale=1 = 全尺寸，超界钳到 [1,16]）。wasm 据此建多尺寸 RT。
     const fboScale: Record<string, number> = {};
     for (const fb of effect.fbos ?? []) {
-      if (fb?.name) fboScale[fb.name] = fb.scale > 0 ? fb.scale : 1;
+      if (fb?.name) fboScale[fb.name] = Math.max(1, Math.min(16, fb.scale > 0 ? fb.scale : 1));
     }
     const scenePasses = Array.isArray(sceneEffect.passes) ? sceneEffect.passes as SceneEffectPass[] : [];
     if (!Array.isArray(effect.passes) || effect.passes.length === 0) return null;

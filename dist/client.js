@@ -32699,20 +32699,22 @@ function resolveUniformBindings(annotations, constants) {
 
 // src/client/effect-graph.ts
 var NAMED_RT_LIMIT = 16;
+var RT_MAX_EDGE = 4096;
 function namedRtKey(chainIndex, name) {
   return `${chainIndex}:${name}`;
 }
 function namedRtScale(fboScale, name) {
   const s = fboScale?.[name];
-  return typeof s === "number" && Number.isFinite(s) && s > 0 ? s : 1;
+  const n = typeof s === "number" && Number.isFinite(s) && s > 0 ? s : 1;
+  return Math.max(1, Math.min(16, n));
 }
 function namedRtSize(baseWidth, baseHeight, scale) {
-  const s = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  const s = Math.max(1, Math.min(16, Number.isFinite(scale) && scale > 0 ? scale : 1));
   const w = Number.isFinite(baseWidth) && baseWidth > 0 ? baseWidth : 1;
   const h = Number.isFinite(baseHeight) && baseHeight > 0 ? baseHeight : 1;
   return {
-    width: Math.max(1, Math.round(w / s)),
-    height: Math.max(1, Math.round(h / s))
+    width: Math.min(RT_MAX_EDGE, Math.max(1, Math.round(w / s))),
+    height: Math.min(RT_MAX_EDGE, Math.max(1, Math.round(h / s)))
   };
 }
 function buildEffectPlan(chains, opts) {
@@ -35455,7 +35457,7 @@ async function resolveEffectChain(sceneEffect, loadFile, options) {
     const effect = JSON.parse(new TextDecoder().decode(effectRaw));
     const fboScale = {};
     for (const fb of effect.fbos ?? []) {
-      if (fb?.name) fboScale[fb.name] = fb.scale > 0 ? fb.scale : 1;
+      if (fb?.name) fboScale[fb.name] = Math.max(1, Math.min(16, fb.scale > 0 ? fb.scale : 1));
     }
     const scenePasses = Array.isArray(sceneEffect.passes) ? sceneEffect.passes : [];
     if (!Array.isArray(effect.passes) || effect.passes.length === 0) return null;

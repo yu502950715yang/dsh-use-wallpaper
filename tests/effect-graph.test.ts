@@ -55,6 +55,13 @@ describe('namedRtKey / namedRtScale / namedRtSize（具名 RT 口径）', () => 
     expect(namedRtSize(0, 600, 4)).toEqual({ width: 1, height: 150 });
     expect(namedRtSize(-100, 600, 4)).toEqual({ width: 1, height: 150 });
   });
+  it('fbo scale 超界被钳制，RT 不超过 4096', () => {
+    expect(namedRtScale({ x: 1e-9 }, 'x')).toBe(1);
+    expect(namedRtScale({ x: 1e9 }, 'x')).toBe(16);
+    expect(namedRtScale({ x: 16.5 }, 'x')).toBe(16);
+    expect(namedRtSize(1920, 1080, 1e-9)).toEqual({ width: 1920, height: 1080 });
+    expect(namedRtSize(1e9, 1e9, 1)).toEqual({ width: 4096, height: 4096 });
+  });
 });
 
 describe('buildEffectPlan — 具名 RT 清单', () => {

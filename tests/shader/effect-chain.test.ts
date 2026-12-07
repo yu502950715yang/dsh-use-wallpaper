@@ -429,6 +429,19 @@ describe('resolveEffectChain 保留 RT 图信息（target/bind/fbos，阶段1 RT
     });
   });
 
+  it('fbos scale 超界 → 存表时钳到 [1,16]', async () => {
+    const load = async (name: string) => {
+      if (name !== 'effects/blur/effect.json') return blurFiles.get(name) ?? null;
+      return encoder.encode(JSON.stringify({
+        version: 1,
+        fbos: [{ name: '_rt_Tiny', scale: 1e-9 }, { name: '_rt_Huge', scale: 1e9 }],
+        passes: [{ material: 'materials/effects/blur_downsample4.json' }],
+      }));
+    };
+    const chain = await resolveEffectChain({ file: 'effects/blur/effect.json' }, load);
+    expect(chain![0].fboScale).toEqual({ _rt_Tiny: 1, _rt_Huge: 16 });
+  });
+
   it('scene.json pass 可覆写 target（场景指定目标 RT 优先于 effect.json）', async () => {
     const chain = await resolveEffectChain({
       file: 'effects/blur/effect.json',
