@@ -242,6 +242,21 @@ describe('preprocessWeShader 预算上限', () => {
     const src = `// ${'x'.repeat(4 * 1024 * 1024)}\n#include "common.h"\nvoid main(){}`;
     expect(() => preprocessWeShader(src, {})).toThrow(/shader too large/);
   });
+  it('不含任何已知 include 的超 4 MiB 源也拒绝（入口检查，堵绕过）', () => {
+    const src = 'x'.repeat(4 * 1024 * 1024 + 1);
+    expect(() => preprocessWeShader(src, {})).toThrow(/shader too large/);
+  });
+  it('include 次数边界：64 次放行、65 次拒绝', () => {
+    const withIncludes = (n: number) =>
+      Array.from({ length: n }, () => '#include "common.h"').join('\n') + '\nvoid main(){}';
+    expect(() => preprocessWeShader(withIncludes(64), {})).not.toThrow();
+    expect(() => preprocessWeShader(withIncludes(65), {})).toThrow(/include budget/);
+  });
+  it('源长度边界：恰好 4 MiB 放行、多 1 字符拒绝', () => {
+    const exact = 'x'.repeat(4 * 1024 * 1024);
+    expect(() => preprocessWeShader(exact, {})).not.toThrow();
+    expect(() => preprocessWeShader(exact + 'x', {})).toThrow(/shader too large/);
+  });
 });
 
 describe('normalizeFloatIntLiterals 保护段还原', () => {

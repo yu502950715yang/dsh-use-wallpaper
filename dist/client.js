@@ -35390,6 +35390,9 @@ ${indent}#define ${name}${rest}` : whole
   );
 }
 function preprocessWeShader(source, combos) {
+  const MAX_INCLUDE_EXPANSIONS = 64;
+  const MAX_SHADER_BYTES = 4 * 1024 * 1024;
+  if (source.length > MAX_SHADER_BYTES) throw new Error("shader too large: source");
   const rewrittenSource = undefHeaderMacroRedefinitions(source);
   const samplerDecls = [];
   const src = rewrittenSource.replace(/^\s*(uniform\s+sampler\w+\s+\w+\s*;.*)$/gm, (m) => {
@@ -35398,8 +35401,6 @@ function preprocessWeShader(source, combos) {
   });
   let out = fixHlslImplicitVectorTruncation(src);
   const hadExplicitCommon = out.includes('#include "common.h"');
-  const MAX_INCLUDE_EXPANSIONS = 64;
-  const MAX_SHADER_BYTES = 4 * 1024 * 1024;
   let expansions = 0;
   let prev;
   do {

@@ -639,6 +639,11 @@ function undefHeaderMacroRedefinitions(src: string): string {
 }
 
 export function preprocessWeShader(source: string, combos: Record<string, number>): string {
+  // include 展开次数与源/输出体积硬上限：超限抛错，调用方 catch 跳过该 pass（防 shader 炸弹）
+  const MAX_INCLUDE_EXPANSIONS = 64;
+  const MAX_SHADER_BYTES = 4 * 1024 * 1024;
+  // 入口先卡源长度：超大源即使不含已知 include，也不能进后续 O(源长) 变换
+  if (source.length > MAX_SHADER_BYTES) throw new Error('shader too large: source');
   // F5：shader 侧对「我们 header 已有宏」的 #define 改写成 #undef + #define。
   // 缘由：GLSL 预处理把「同一宏名不同宏体的重定义」当 ERROR（HLSL 只 warning，后者胜），
   // dot_matrix_mobile_fix 的 `#define M_PI 3.14…2795` 因此编译失败。
@@ -659,8 +664,6 @@ export function preprocessWeShader(source: string, combos: Record<string, number
   // "common_blending.h"，单趟 Object.entries 循环会残留（composite 键序在
   // common 之后，内层 include 的展开时机已过）——头自带 #ifndef guard 防
   // 重复定义，迭代安全。展开次数与输出体积设硬上限，超限抛错（调用方 catch 跳过该 pass）。
-  const MAX_INCLUDE_EXPANSIONS = 64;
-  const MAX_SHADER_BYTES = 4 * 1024 * 1024;
   let expansions = 0;
   let prev: string;
   do {
