@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { registerWallpaperRoutes, getPkgReader } from '../src/host/routes.js';
 import { DEFAULT_MAX_FRAME_BYTES } from '../src/host/scene-frame-store.js';
+import { MAX_METADATA_BYTES } from '../src/host/file-limits.js';
+import { resolveWallpaperSceneSource } from '../src/host/scene-source.js';
 import type { MediaSessionService } from '../src/host/media-session.js';
 import { emptyMediaSnapshot } from '../src/shared/media.js';
 import { makePkg } from './fixtures/make-pkg.js';
@@ -1409,7 +1411,6 @@ describe('媒体集成只读路由（Task 3）', () => {
 });
 
 // ── Task 3：不可信文件读取上限（上限注入仅供测试；默认值见 src/host/file-limits.ts）──
-const META_LIMIT = 1 << 20;
 
 describe('不可信文件读取上限', () => {
   it('web 资产超过注入上限 → 413', async () => {
@@ -1437,7 +1438,7 @@ describe('不可信文件读取上限', () => {
     const d = join(dir, 'meta-big');
     mkdirSync(d, { recursive: true });
     const pj = JSON.stringify({ general: { properties: { clouds: { type: 'bool', value: true } } } });
-    writeFileSync(join(d, 'project.json'), ' '.repeat(META_LIMIT + 1) + pj);
+    writeFileSync(join(d, 'project.json'), ' '.repeat(MAX_METADATA_BYTES + 1) + pj);
     writeFileSync(join(d, 'scene.pkg'), makePkg([
       { name: 'scene.json', data: Buffer.from(JSON.stringify({ objects: [{ visible: { user: 'clouds' } }] })) },
     ]));
@@ -1456,7 +1457,7 @@ describe('不可信文件读取上限', () => {
     }));
     const scene = JSON.stringify({ objects: [{ visible: { user: 'clouds' } }] });
     writeFileSync(join(d, 'scene.pkg'), makePkg([
-      { name: 'scene.json', data: Buffer.from(' '.repeat(META_LIMIT + 1) + scene) },
+      { name: 'scene.json', data: Buffer.from(' '.repeat(MAX_METADATA_BYTES + 1) + scene) },
     ]));
     registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir });
     const res = makeRes();
@@ -1467,7 +1468,7 @@ describe('不可信文件读取上限', () => {
 
   it('list：超大 project.json 的目录被跳过（不整块读取）', async () => {
     mkdirSync(join(dir, 'list-big'), { recursive: true });
-    writeFileSync(join(dir, 'list-big', 'project.json'), ' '.repeat(META_LIMIT + 1) + '{"type":"web"}');
+    writeFileSync(join(dir, 'list-big', 'project.json'), ' '.repeat(MAX_METADATA_BYTES + 1) + '{"type":"web"}');
     registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir });
     const res = makeRes();
     await routes.get('exact /wallpapers/list')!({ url: '/wallpapers/list' }, res);
@@ -1484,5 +1485,65 @@ describe('不可信文件读取上限', () => {
     await routes.get('prefix /wallpapers/frame')!({ url: '/wallpapers/frame/big' }, res);
     expect(res.statusCode).toBe(404);
     expect(JSON.parse(res.body.toString('utf8'))).toEqual({ error: 'no frame' });
+  });
+
+  it('scene 源解析：依赖目录 project.json 超过元数据上限 → 回退自身/无 pkg', () => {
+    const dep = join(dir, 'dep-big');
+    mkdirSync(dep, { recursive: true });
+    writeFileSync(join(dep, 'project.json'), ' '.repeat(MAX_METADATA_BYTES + 1) + '{"file":"gifscene.json"}');
+    writeFileSync(join(dep, 'gifscene.pkg'), makePkg([{ name: 'gifscene.json', data: Buffer.from('{}') }]));
+    const own = join(dir, 'preset-own');
+    mkdirSync(own, { recursive: true });
+    writeFileSync(join(own, 'project.json'), JSON.stringify({ type: 'preset', dependency: 'dep-big' }));
+
+    const src = resolveWallpaperSceneSource(dir, 'preset-own');
+    expect(src.resDir).toBe(own);
+    expect(src.hasPkg).toBe(false);
+  });
+
+  it('media file：project.json 超过元数据上限 → 404（不整块读取）', async () => {
+    const d = join(dir, 'mf-big');
+    mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, 'project.json'), ' '.repeat(MAX_METADATA_BYTES + 1)
+      + JSON.stringify({ type: 'video', file: 'a.mp4' }));
+    writeFileSync(join(d, 'a.mp4'), MP4);
+    registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir });
+    const res = makeStreamRes();
+    await routes.get('prefix /wallpapers/media')!(
+      makeBodyReq('/wallpapers/media/mf-big/file', { headers: {} }), res);
+    await res.done;
+    expect(res.statusCode).toBe(404);
+    expect(JSON.parse(res.body.toString('utf8'))).toEqual({ error: 'not found' });
+  });
+
+  it('properties：preset 依赖的 project.json 超过元数据上限 → 回退自身（不继承依赖音频标记）', async () => {
+    const dep = join(dir, 'dep-audio');
+    mkdirSync(dep, { recursive: true });
+    writeFileSync(join(dep, 'project.json'), ' '.repeat(MAX_METADATA_BYTES + 1)
+      + JSON.stringify({ file: 'gifscene.json', general: { supportsaudioprocessing: false } }));
+    writeFileSync(join(dep, 'gifscene.pkg'), makePkg([
+      { name: 'gifscene.json', data: Buffer.from('{"objects":[]}') },
+    ]));
+    const preset = join(dir, 'preset-audio');
+    mkdirSync(preset, { recursive: true });
+    writeFileSync(join(preset, 'project.json'), JSON.stringify({
+      type: 'preset', dependency: 'dep-audio', general: { supportsaudioprocessing: true },
+    }));
+
+    registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir });
+    const res = makeRes();
+    await routes.get('exact /wallpapers/properties')!({ url: '/wallpapers/properties?id=preset-audio' }, res);
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body.toString('utf8'))).toEqual({ audioProcessing: true, properties: [] });
+  });
+
+  it('preview：读失败不外抛（目录冒充 preview.gif）→ 404', async () => {
+    const d = join(dir, 'pv-dir');
+    mkdirSync(join(d, 'preview.gif'), { recursive: true });
+    registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir });
+    const res = makeRes();
+    await routes.get('prefix /wallpapers/media')!({ url: '/wallpapers/media/pv-dir/preview' }, res);
+    expect(res.statusCode).toBe(404);
+    expect(JSON.parse(res.body.toString('utf8'))).toEqual({ error: 'no preview' });
   });
 });

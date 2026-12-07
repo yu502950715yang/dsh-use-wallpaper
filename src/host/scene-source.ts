@@ -1,5 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { readFileLimited, MAX_METADATA_BYTES } from './file-limits.js';
 
 // scene 壁纸的包与入口解析。规则出处：we-layerd `WeProjectSource.cpp::ResolveProjectSource`——
 // scene 的 pkg = `project.json.file` 的扩展名换成 `.pkg`（缺省 scene.pkg），入口 json = file 原值
@@ -38,8 +39,10 @@ export function resolveSceneSource(resDir: string, projectJson: unknown): SceneS
 }
 
 function readProjectJson(resDir: string): unknown {
+  const raw = readFileLimited(join(resDir, 'project.json'), MAX_METADATA_BYTES);
+  if (!raw) return null;
   try {
-    return JSON.parse(readFileSync(join(resDir, 'project.json'), 'utf8'));
+    return JSON.parse(raw.toString('utf8'));
   } catch {
     return null;
   }

@@ -397,7 +397,9 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
   ): ReturnType<typeof collectUserProperties> {
     if (resDir === join(dir(), id)) return list;
     try {
-      const own = JSON.parse(readFileSync(join(dir(), id, 'project.json'), 'utf8')) as { preset?: unknown };
+      const raw = readFileLimited(join(dir(), id, 'project.json'), MAX_METADATA_BYTES);
+      if (!raw) return list;
+      const own = JSON.parse(raw.toString('utf8')) as { preset?: unknown };
       const preset = own?.preset;
       if (!preset || typeof preset !== 'object' || Array.isArray(preset)) return list;
       const values = preset as Record<string, unknown>;
@@ -459,18 +461,24 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
           const max = opts.maxPreviewBytes ?? MAX_PREVIEW_BYTES;
           for (const ext of ['.gif', '.jpg', '.jpeg', '.png']) {
             const p = join(base, 'preview' + ext);
-            if (existsSync(p)) {
+            if (!existsSync(p)) continue;
+            let body: Buffer;
+            try {
               if (statSync(p).size > max) return json(res, 413, { error: 'asset too large' });
-              const body = readFileSync(p);
-              res.writeHead(200, { 'Content-Type': MIME[ext], 'Content-Length': body.length });
-              return res.end(body);
+              body = readFileSync(p);
+            } catch {
+              return json(res, 404, { error: 'no preview' });
             }
+            res.writeHead(200, { 'Content-Type': MIME[ext], 'Content-Length': body.length });
+            return res.end(body);
           }
           json(res, 404, { error: 'no preview' });
         } else if (action === 'file') {
           // file 名来自 project.json（扫描结果），这里按 id 读取 project.json 获得
           try {
-            const pj = JSON.parse(readFileSync(join(dir(), id, 'project.json'), 'utf8'));
+            const raw = readFileLimited(join(dir(), id, 'project.json'), MAX_METADATA_BYTES);
+            if (!raw) return json(res, 404, { error: 'not found' });
+            const pj = JSON.parse(raw.toString('utf8'));
             const file = String(pj.file ?? '');
             if (!file || file.includes('..') || file.includes('/') || file.includes('\\')) {
               return json(res, 400, { error: 'bad file' });
