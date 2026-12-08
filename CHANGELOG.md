@@ -6,6 +6,24 @@
 - 单次发布的用户文案（GitHub Release）按 [`.github/RELEASE_NOTES_TEMPLATE.md`](./.github/RELEASE_NOTES_TEMPLATE.md) 写；本文件面向长期回溯，按「破坏性变更 / 新增 / 变更 / 修复 / 移除」归类。
 - 兼容性、已知限制与素材边界的**现状**以 README「使用前请了解」与 [`AGENT.md`](./AGENT.md) §7 为准，本文件不重复维护。
 
+## [1.0.5] - 2026-12-08
+
+### 修复（Fixed）
+
+- **重启 DSH 后插件偶发加载失败**：依赖锁定的 schemastery 3.18.1 缺 `volatile()`，`settings` schema 初始化抛错导致 host 导入失败、插件不加载。依赖升到 `^3.19.0`，`package-lock.json` 与 `pnpm-lock.yaml` 同步（此前两者与 `package.json` 声明不一致，CI 的 frozen-lockfile 也会在安装阶段失败）。
+- **快速连点/取消壁纸后后台仍在装配与渲染**：`select` 取消后仍会重试 fg2，且过期的装配完成时覆盖当前 render、player 无人释放（RAF 永续 + WebGL 资源泄漏）。现在按代际校验、stale 装配直接 dispose，renderer 在 `current === result` 时释放 player 与 sims。
+- **调整窗口大小后效果链重新加载纹理**：resize 走 `setPlan` 会清空已加载纹理槽，重挂后重新 load 且旧纹理无人释放。现在 `setPlan` 保留纹理槽、在途加载按 key 去重（换壁纸仍由 `setChains` 清）。
+- **关闭壁纸后晚到的 update / 纹理仍继续执行**：`EffectRunner` 在 dispose 后仍会跑完在途 `update`，并把晚到的纹理放进缓存。现在 dispose 幂等置位，`update` 开头与每 pass 前中止，晚到的纹理 resolve 后立即释放且不入缓存。
+- **未配置壁纸目录时按进程工作目录解析目录路由**：`wallpaperDir` 为空时 `/media`、`/scene`、`/web`、`/properties` 会落到进程 CWD（fail-open）。现在统一 404、`/list` 返回空列表、`/particle-texture` 只跳过 pkg 查询。
+- **超大文件整读内存**：元数据（`project.json`、pkg 内 `scene.json`）限 1 MiB；`/web` 静态资产与 `/media/.../preview` 限 128 MiB（超限 413）；`PkgReader` 单包 ≤512 MiB、缓存 ≤32 包/256 MiB，超过缓存预算的单包不入缓存。扫描器跳过超限 `project.json`——该壁纸不出现，而不是整个列表 500。
+- **粒子数值无上限，畸形素材可让画面异常或内存膨胀**：wasm 侧 clamp `rate ≤4096`、`lifetime ≤3600s`、`size ≤16384`、spec `alpha ∈[0,1]`、override `alpha` 乘数 `∈[0,16]`（保留 WE 的 overbright，真实素材到 2）、override `speed ≤256`、`count ≤16384`；`dt` 非有限/≤0/`>0.25s` 丢弃，每帧 spawn ≤ `maxcount`；JS 侧场景级预算 32768（每层按 `min(maxcount,16384)` 计，未声明按 1024），超出跳过该层。粒子数字字段改为严格十进制解析（拒绝 hex / 下划线 / 指数 / 前缀），未声明 `maxcount` 按 wasm 的 `rate × 平均寿命` 估算计预算。
+- **畸形 `.tex` / shader / `.mdl` / 具名 RT 可打崩渲染进程或卡死页面**：非 LZ4 `.tex` 同样按 `format + 宽高` 推导 expected、短数据在翻转前拒绝；shader include 展开 ≤64 次、入口源与输出 ≤4 MiB（保护段还原改为函数式替换，源码里的 `$&` 与嵌套占位符不再被当替换模式）；`.mdl` 索引字节在分配前校验、候选扫描 ≤256 个 offset；具名 RT 的 `fbo` scale ∈[1,16]、单边 ≤4096。
+
+### 安全（Security）
+
+- **web 壁纸沙箱的 GUI Host 集合不再 FIFO 淘汰**：此前伪造带 `Sec-Fetch-Site` 的别名 Host 可把真正的 GUI Host 挤出集合，重新打开 `/web` 的 403 绕过路径。现在上限 64、只增不淘汰（空集合仍放行以兼容桌面壳代理请求）。
+- 完整上限、边界与残余清单见 [`SECURITY.md`](./SECURITY.md) §5.6 与 [`AGENT.md`](./AGENT.md) §7.48；取舍见[决策笔记](./.agents/notes/implemented/bug-fix/2026-12-07-must-fix-hardening.md)。
+
 ## [1.0.4] - 2026-11-27
 
 ### 变更（Changed）
