@@ -48,7 +48,7 @@
     "@deepseek-ai/cordis": "^4.0.1"
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "^3.18.4",
+    "@deepseek-ai/schemastery": "^3.19.0",
     "lz4js": "^0.2.0",
     "quickjs-emscripten": "^0.32.0",
     "three": "^0.170.0"
