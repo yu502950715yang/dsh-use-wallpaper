@@ -303,7 +303,9 @@ describe('WallpaperSettingsSection', () => {
     setValue(inputW, 'D:/Custom/431960');
     setValue(inputA, 'D:/Custom/we');
     (container.querySelector('.wss-save-dirs') as HTMLElement).click();
-    expect(writeSettings).toHaveBeenCalledWith({ wallpaperDir: 'D:/Custom/431960', weAssetsDir: 'D:/Custom/we' });
+    expect(writeSettings).toHaveBeenCalledWith({
+      wallpaperDir: 'D:/Custom/431960', weAssetsDir: 'D:/Custom/we', customMediaPath: '',
+    });
   });
 
   // 0.1.7 迁移后写入可能被服务端拒（settings/rejected）；面板不得谎报「已保存」。
@@ -1768,5 +1770,63 @@ describe('可观测性：版本 / 诊断复制 / 环境自检', () => {
     await act(async () => { (container.querySelector('.wss-diagnostics-copy') as HTMLButtonElement).click(); });
     await flush();
     expect(container.querySelector('.wss-message')?.textContent).toContain('复制失败');
+  });
+});
+
+describe('自定义媒体路径', () => {
+  it('保存路径时把三个字段一起写入', async () => {
+    const writeSettings = vi.fn(async () => true);
+    mount({ writeSettings });
+    await flush();
+    const input = container.querySelector('.wss-dir-media') as HTMLInputElement;
+    expect(input).not.toBeNull();
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    await act(async () => {
+      setter.call(input, 'E:/Pictures/Wallpapers');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await flush();
+    const save = container.querySelector('.wss-save-dirs') as HTMLButtonElement;
+    await act(async () => { save.click(); });
+    await flush();
+    expect(writeSettings).toHaveBeenCalledWith({
+      wallpaperDir: '', weAssetsDir: '', customMediaPath: 'E:/Pictures/Wallpapers',
+    });
+  });
+
+  it('校验按钮回显图片/视频数量', async () => {
+    const fetchLocalProbe = vi.fn(async () => ({ ok: true, isDir: true, imageCount: 12, videoCount: 3, total: 15 }));
+    mount({ fetchLocalProbe });
+    await flush();
+    const btn = container.querySelector('.wss-probe-media') as HTMLButtonElement;
+    await act(async () => { btn.click(); });
+    await flush();
+    expect(fetchLocalProbe).toHaveBeenCalledWith('');
+    expect(container.querySelector('.wss-media-probe-result')!.textContent)
+      .toContain('12 个图片、3 个视频');
+  });
+
+  it('校验失败按错误码给中文结论', async () => {
+    const fetchLocalProbe = vi.fn(async () => ({ ok: false, error: 'not-absolute' }));
+    mount({ fetchLocalProbe });
+    await flush();
+    await act(async () => { (container.querySelector('.wss-probe-media') as HTMLButtonElement).click(); });
+    await flush();
+    expect(container.querySelector('.wss-media-probe-result')!.textContent).toContain('请填绝对路径');
+  });
+
+  it('自定义条目显示「本地」标；自定义视频占位写「视频」而不是「无预览」', async () => {
+    mount({
+      fetchWallpapers: async () => [
+        { id: 'local-a', title: '我的图', type: 'image', source: 'custom', fileUrl: '/x', previewUrl: '/x', hasScene: false, hasPreviewGif: false },
+        { id: 'local-b', title: '我的视频', type: 'video', source: 'custom', fileUrl: '/y', previewUrl: '', hasScene: false, hasPreviewGif: false },
+      ] as any,
+    });
+    await flush();
+    expect(container.querySelectorAll('.wss-local-tag')).toHaveLength(2);
+    const videoCard = container.querySelector('[data-id="local-b"]')!;
+    expect(videoCard.querySelector('.wss-no-preview')!.textContent).toBe('视频');
+    const weCardPlaceholder = container.querySelector('[data-id="1"] .wss-no-preview');
+    expect(weCardPlaceholder).toBeNull(); // workshop 卡片仍走 preview 图
   });
 });
