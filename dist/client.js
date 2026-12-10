@@ -3043,6 +3043,8 @@ body[data-ds-dark-theme] .wss-details{background:var(--we-surface);border-color:
 .wss-media-probe-result[data-tone="danger"]{color:#e5484d}
 /* \u300C\u6253\u5F00\u76EE\u5F55\u300D\u6309\u94AE\uFF1A\u5F62\u6001\u5BF9\u9F50\u6536\u85CF/\u9690\u85CF\uFF08\u4E0D\u5E76\u5165\u65E2\u6709\u9009\u62E9\u5668\uFF0C\u907F\u514D\u6539\u52A8\u65E7\u89C4\u5219\u6587\u672C\uFF09 */
 .wss-thumb-actions .wss-reveal{display:flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:7px;background:var(--wp-badge-bg);color:var(--wp-badge-fg);font:inherit;font-size:12px;line-height:1;cursor:pointer;backdrop-filter:blur(6px)}
+.wss-thumb-actions .wss-reveal:hover{filter:brightness(1.25)}
+.wss-thumb-actions .wss-reveal:focus-visible{outline:2px solid var(--wp-accent);outline-offset:2px}
 /* \u6821\u9A8C\u8DEF\u5F84\u6309\u94AE\u590D\u7528\u65E2\u6709\u9762\u677F\u6309\u94AE\u89C2\u611F\uFF08\u65B0\u7C7B\u4E0D\u8FDB\u65E2\u6709\u5206\u7EC4\uFF0C\u907F\u514D\u6539\u52A8\u65E2\u6709\u89C4\u5219\u6587\u672C\uFF09 */
 .wss-probe-media{border:1px solid var(--dsw-alias-border-l2,var(--wp-panel-border));background:transparent;color:var(--dsw-alias-label-primary,var(--wp-text));border-radius:8px;min-height:32px;padding:7px 13px;font:inherit;font-size:12px;font-weight:550;cursor:pointer}
 .wss-probe-media:hover{background:rgba(127,127,127,.12)}
@@ -4851,7 +4853,7 @@ function WallpaperSettingsSection(props) {
       if (outcome === "ok") setMessage("\u5DF2\u5728\u8D44\u6E90\u7BA1\u7406\u5668\u4E2D\u6253\u5F00\u76EE\u5F55");
       else if (outcome === "unsupported") setMessage("\u5F53\u524D\u5E73\u53F0\u4E0D\u652F\u6301\u6253\u5F00\u76EE\u5F55\uFF08\u4EC5 Windows\uFF09");
       else if (outcome === "not-found") setMessage("\u76EE\u5F55\u4E0D\u5B58\u5728\u4E86\uFF1A\u6587\u4EF6\u53EF\u80FD\u5DF2\u88AB\u79FB\u52A8\u6216\u5220\u9664");
-      else setMessage("\u6253\u5F00\u76EE\u5F55\u5931\u8D25\uFF1A\u8BE6\u89C1\u63A7\u5236\u53F0");
+      else setMessage("\u6253\u5F00\u76EE\u5F55\u5931\u8D25");
     });
   }, [revealDir]);
   const adopt = (0, import_react.useCallback)((path, key) => {

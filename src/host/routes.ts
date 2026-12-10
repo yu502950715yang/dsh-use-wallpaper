@@ -490,9 +490,8 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
       },
     });
 
-    // 打开壁纸所在目录：插件里唯一会启动系统进程的路由 ⇒ 只回环 + 路径只由服务端解析。
-    // 目标目录只有两个来源：自定义媒体的映射表（取文件所在目录）与 workshop 壁纸目录；
-    // 请求里的任何 path 参数都不参与（同 §5.55 给 boot 本地视频定的规矩）。
+    // 打开壁纸所在目录：唯一会启动系统进程的路由 ⇒ 只回环 + 目录只由服务端解析（自定义映射表取 dirname，
+    // workshop 取壁纸目录）；请求里的 path 一律不参与（同 §5.55 给 boot 本地视频定的规矩）。
     server.register({
       kind: 'exact', path: WALLPAPER_ROUTES.reveal,
       handler: (req: any, res: any) => {

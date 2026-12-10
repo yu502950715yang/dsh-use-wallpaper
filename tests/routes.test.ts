@@ -1815,4 +1815,30 @@ describe('/wallpapers/reveal', () => {
     expect(res.statusCode).toBe(400);
     expect(calls).toEqual([]);
   });
+
+  it('平台不支持 → 501（client 据此提示「仅 Windows」）', async () => {
+    mkdirSync(join(dir, 'w2'), { recursive: true });
+    writeFileSync(join(dir, 'w2', 'project.json'), JSON.stringify({ type: 'video' }));
+    registerWallpaperRoutes(makeCtx(), {
+      state: { wallpaperDir: dir, weAssetsDir: '', customMediaPath: '' },
+      reveal: () => ({ ok: false, error: 'unsupported' }),
+    } as any);
+    const res = makeRes();
+    await routes.get('exact /wallpapers/reveal')!(loopbackReq('/wallpapers/reveal?id=w2'), res);
+    expect(res.statusCode).toBe(501);
+    expect(JSON.parse(String(res.body))).toEqual({ ok: false, error: 'unsupported' });
+  });
+
+  it('启动进程失败 → 500', async () => {
+    mkdirSync(join(dir, 'w3'), { recursive: true });
+    writeFileSync(join(dir, 'w3', 'project.json'), JSON.stringify({ type: 'video' }));
+    registerWallpaperRoutes(makeCtx(), {
+      state: { wallpaperDir: dir, weAssetsDir: '', customMediaPath: '' },
+      reveal: () => ({ ok: false, error: 'failed' }),
+    } as any);
+    const res = makeRes();
+    await routes.get('exact /wallpapers/reveal')!(loopbackReq('/wallpapers/reveal?id=w3'), res);
+    expect(res.statusCode).toBe(500);
+    expect(JSON.parse(String(res.body))).toEqual({ ok: false, error: 'failed' });
+  });
 });

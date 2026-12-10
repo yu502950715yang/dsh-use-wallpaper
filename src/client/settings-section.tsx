@@ -556,7 +556,7 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
       if (outcome === 'ok') setMessage('已在资源管理器中打开目录');
       else if (outcome === 'unsupported') setMessage('当前平台不支持打开目录（仅 Windows）');
       else if (outcome === 'not-found') setMessage('目录不存在了：文件可能已被移动或删除');
-      else setMessage('打开目录失败：详见控制台');
+      else setMessage('打开目录失败');
     });
   }, [revealDir]);
 

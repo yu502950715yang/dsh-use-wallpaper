@@ -1,9 +1,7 @@
 import { execFile } from 'node:child_process';
 import { statSync } from 'node:fs';
 
-// 「打开所在目录」：在资源管理器里打开某个壁纸目录。
-// 这是插件里唯一会启动系统进程的路径，所以：参数走数组（不经 shell）、路径只由调用方从已知来源给出、
-// 执行器可注入（单测绝不真弹窗口）。
+// 「打开所在目录」：唯一会启动系统进程的路径 ⇒ 参数走数组（不经 shell）、执行器可注入（单测不弹窗）。
 
 export type RevealResult =
   | { ok: true }
