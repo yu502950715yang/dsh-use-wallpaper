@@ -44,8 +44,12 @@ fileUrl?: string;
 
 | 路由 | 语义 |
 |---|---|
-| `GET /wallpapers/local/<id>/file` | 按 **id → 扫描映射表** 读文件；支持 Range/206/HEAD；`Cache-Control: no-store` |
-| `GET /wallpapers/local-probe?path=` | 校验路径；**只回环来源**；只回数量与结论，不回文件名 |
+| `GET /wallpapers/local/<id>/file` | 按 **id → 扫描映射表** 读文件；支持 Range/206/HEAD；复用 `sendSceneAsset`（自带 `no-store`） |
+| `GET /wallpapers/local/probe?path=` | 校验路径；**只回环来源**；只回数量与结论，不回文件名 |
+
+两条路由共用**同一个 prefix 常量** `WALLPAPER_ROUTES.local = '/wallpapers/local'`，靠路径段区分：`segs[2] === 'probe'` 走校验，`segs[3] === 'file'` 读文件。
+
+**不设独立路径 `/wallpapers/local-probe`**：它以 `/wallpapers/local` 开头，而 prefix 路由按路径前缀匹配，probe 会被文件路由抢先命中。同 prefix 内的 action 段既避开歧义，也与既有 `/wallpapers/media/<id>/preview|file` 的结构一致。`id` 恒为 `local-<hex>`，不可能与 `probe` 段混淆。
 
 ### 设置项（`src/host/settings.ts` + `src/host/index.ts` 的 `state`）
 
@@ -137,7 +141,7 @@ customMediaPath: z.string().default(''),   // 一条路径：文件或文件夹�
 |---|---|
 | `tests/local-media.test.ts`（新） | 只扫一层、白名单含大小写、按名升序、同路径 id 稳定、大小写/尾斜杠规范化同 id、单文件、不存在/相对路径空、`.mp4` 才有 `hasAudio`、中文与空格文件名 |
 | `tests/list-cache.test.ts`（扩） | 自定义路径 mtime 变化重扫、workshop 不变 custom 变也重扫、未配置时列表不变、ETag 含自定义条目、缓存 key 区分不同路径 |
-| `tests/routes.test.ts`（扩） | `/local/<id>/file` 命中/Range 206/HEAD/未知 id/未配置/`../` id；`local-probe` 的目录计数、单文件、不存在、相对路径、非回环 403 |
+| `tests/routes.test.ts`（扩） | `/local/<id>/file` 命中/Range 206/HEAD/未知 id/未配置/`../` id；`/local/probe` 的目录计数、单文件、不存在、相对路径、非回环 403 |
 | `tests/security-sandbox.test.ts`（扩） | `/local/<id>/file` 带 `?path=` 也只用 id；probe 非回环拒绝 |
 | `tests/background-layer.test.ts`（扩） | `image+fileUrl`、`video+fileUrl`、`video` 无 fileUrl 走旧拼法、workshop `image` 无 fileUrl 走 preview |
 | `tests/dom/settings-section.dom.test.tsx`（扩） | 保存带 `customMediaPath`、校验文案、本地标、本地视频占位文案 |
@@ -157,9 +161,9 @@ customMediaPath: z.string().default(''),   // 一条路径：文件或文件夹�
 
 1. shared 契约：`WallpaperInfo` 两字段 + `local` / `localProbe` 路由常量与 URL 构造器。
 2. host `local-media.ts`（`scanLocalMedia` / `createLocalMediaIndex`）+ 单测；**白名单与 `MIME` 表（`.avif`）同一批改**，否则扫描出来的文件会拿到 `application/octet-stream`。
-3. host `local-probe` 路由 + 单测。
+3. host `/wallpapers/local` prefix 路由（先 probe 动作，再 file 动作）+ 单测。
 4. host 列表合并 + 缓存键 + 单测。
-5. host `/local/<id>/file` 路由 + Range + 单测。
+5. host `/local/<id>/file` 动作（Range/HEAD 复用 `sendSceneAsset`）+ 单测。
 6. client `resolveBackground` 两处 + 单测。
 7. client 面板：路径输入、校验按钮、结果文案、「本地」标、视频占位文案。
 8. 文档与隐私表。
