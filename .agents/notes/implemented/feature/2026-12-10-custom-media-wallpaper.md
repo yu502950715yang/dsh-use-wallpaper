@@ -42,6 +42,8 @@ Status: implemented
 
 **安全边界（见 `AGENT.md` §5.67）：** 文件路径**只**来自 `createLocalMediaIndex()` 按当前 `customMediaPath` 扫描出的映射表，请求里的 `?path=` 一概不参与；UNC/网络路径在 `stat` 之前就拒绝（避免宿主发起 SMB/NTLM、也不让对黑洞 UNC 的同步 stat 阻塞事件循环）；probe 动作**只回环来源**、只回数量与结论。
 
+任务 1–6 依次落在 `feat/custom-media-wallpaper` 分支上（分叉点 `f8cbc09` 同时也是 `master` 的尖端）；文档与产物见 Task 7 提交。
+
 ## Affected repositories
 
-- `dsh-use-wallpaper` 分支 `feat/custom-media-wallpaper` commits `f8cbc09..7ac6079`（任务 1–6；文档与产物见 Task 7 提交）
+- `dsh-use-wallpaper` 分支 `feat/custom-media-wallpaper` commits `a9f8dcb` `f1e7bc7` `5257df9` `6b10759` `853cf5a` `6af53bd` `cab9626` `481592b` `fa5eb72` `7ac6079`

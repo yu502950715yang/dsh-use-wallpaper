@@ -31,7 +31,7 @@
 | 用户本机 WE 素材（`scene.pkg` / `.tex` / `.mdl` / `scene.json` / 材质 shader） | ❌ **不可信输入** | 解析器只读、容错；设计目标：越界/畸形素材只导致该壁纸降级，不执行其中内容、不影响宿主 |
 | 壁纸自带 SceneScript / 脚本 | ❌ **不可信代码** | 在 QuickJS（wasm）沙箱内执行，见 §4.2 |
 | web 壁纸页面（HTML/JS） | ❌ **不可信第三方网页** | 在跨源 iframe 内加载，见 §4.3 |
-| 设置里的路径（壁纸目录 / WE 目录 / 开机动画本地视频） | ❌ 用户输入 | 只读取用户明确配置的路径；开机动画另有回环与网络路径限制 |
+| 设置里的路径（壁纸目录 / WE 目录 / 开机动画本地视频 / 自定义媒体路径） | ❌ 用户输入 | 只读取用户明确配置的路径；开机动画另有回环与网络路径限制，自定义媒体的校验动作也只回环 |
 | 局域网 / 隧道访问 GUI 的访问者 | ❌ 不可信 | 本地路由默认按回环场景设计；跨机访问的残余风险见 §5.1 |
 | 系统媒体信息（SMTC 曲目/封面）与系统音频 | 🔒 敏感数据 | 只在内存中供壁纸联动，不落盘、不发网络，见 §4.4 |
 
@@ -39,11 +39,13 @@
 
 ### 4.1 本地文件路由
 
-host 侧注册的所有 `/wallpapers/*` 路由都是**只读本地文件 / 元数据**，读取范围限定在用户已配置的目录内；文件名与 id 一律白名单校验并做根目录二次前缀检查（防 `..`、绝对路径、软链绕过）。
+host 侧注册的所有 `/wallpapers/*` 路由都是**只读本地文件 / 元数据**，读取范围限定在用户已配置的目录 / 路径内；文件名与 id 一律白名单校验并做根目录二次前缀检查（防 `..`、绝对路径、软链绕过）。
 
 | 路由 | 读取范围 | 防护 |
 |---|---|---|
 | `/wallpapers/boot/local-video`、`/wallpapers/boot/probe` | **只读设置里配置的单个本地视频路径**（profile config 的 `bootAnimationLocalPath`）；query 的 `path` 只能复述同一值，未配置或不一致一律 403 | **仅回环来源**：`remoteAddress` 与 `Host` 头都必须是 `127.0.0.1` / `localhost` / `::1`（防 DNS rebinding）；拒绝 UNC / 网络路径（含 `\\`、`//` 与混合分隔符，防 SMB/NTLM 凭据泄露）；要求绝对路径 + 扩展名白名单（`.mp4`/`.webm`/`.mov`/`.m4v`/`.ogv`）；Range/HEAD 流式 |
+| `/wallpapers/local/<id>/file` | 自定义媒体路径（`customMediaPath`）扫描出的**单个媒体文件**；路径**只能**来自 host 的 id→路径映射表（按当前配置扫描） | id 白名单（`isSafeToken`，禁 `..`）；**query 的 `path` 一概不参与**（映射表之外的路径读不到）；扩展名白名单与 MIME 表对齐；复用场景素材管线（Range/206/416/HEAD、`no-store`，替换同名文件立刻生效） |
+| `/wallpapers/local/probe` | 只做路径校验，**不读文件内容** | **仅回环来源**（同 boot：`remoteAddress` + `Host` 头）；只回数量与结论、**不回文件名**；UNC / 网络路径在 `stat` 前拒绝；绝对路径校验 |
 | `/wallpapers/scene/<id>/…` | 该壁纸目录内 `scene.pkg` 的条目 | id 白名单；资源名白名单且拒绝 `..`；`no-store` |
 | `/wallpapers/media/<id>/…`、`/wallpapers/web/<id>/…` | 该壁纸目录内的 preview / 视频 / 网页静态文件 | id 白名单；逐段拒绝 `..`/绝对路径；结果必须落在壁纸目录内；HTML 只注入本插件的指针/声音 shim |
 | `/wallpapers/particle-texture` | 壁纸 `scene.pkg` 或 `<WE>/assets/materials` 的纹理 | 路径白名单 + 根目录前缀校验；只能是 `.tex` |
@@ -51,7 +53,7 @@ host 侧注册的所有 `/wallpapers/*` 路由都是**只读本地文件 / 元�
 | `/wallpapers/frame/<id>` | 插件数据目录内的 `<id>.png` | id 正则（禁 `..`）；POST 仅 `image/png` 且单张 ≤12MB；原子写 |
 | `/wallpapers/list`、`/wallpapers/probe`、`/wallpapers/properties`、`/wallpapers/now-playing*` | 元数据（壁纸列表、自动探测到的 Steam 路径、属性 schema、系统媒体快照） | 只读；不写文件、不执行壁纸内容 |
 
-- **不提供任意文件读取**：没有任何路由接受「绝对路径 + 任意扩展名」并直接回文件。开机动画两条路由 1.0 起**只读 profile config 里配置的那一个路径**（`bootAnimationLocalPath`），query 的 `path` 只能复述该值——2026-11-10 加固：此前 `?path=` 允许任意绝对路径，而同源 web 壁纸 iframe 可以调用它把任意本地视频读成字节。
+- **不提供任意文件读取**：没有任何路由接受「绝对路径 + 任意扩展名」并直接回文件。开机动画两条路由 1.0 起**只读 profile config 里配置的那一个路径**（`bootAnimationLocalPath`），query 的 `path` 只能复述该值——2026-11-10 加固：此前 `?path=` 允许任意绝对路径，而同源 web 壁纸 iframe 可以调用它把任意本地视频读成字节。**自定义媒体同理**：`/wallpapers/local/<id>/file` 的路径只取自扫描映射表（query 的 `path` 不参与），`probe` 只回数量与结论、且仅回环来源。
 - **未配置壁纸目录时 fail-closed（2026-12-07）**：`wallpaperDir` 为空或全空白时，`/wallpapers/media`、`/wallpapers/scene`、`/wallpapers/web`、`/wallpapers/properties` 一律 404（不按进程 CWD 解析相对路径）；`/wallpapers/list` 返回空列表；`/wallpapers/particle-texture` 只跳过 `scene.pkg` 查询，仍可回退到已配置的 WE 引擎目录。
 - **读取上限（2026-12-07）**：磁盘元数据（`project.json` 等）1 MiB；`/web` 静态资产与 `/media/.../preview` 128 MiB，超限 413；扫描器跳过超限 `project.json`（该壁纸不出现在列表 / 属性为空，不升级成 500）。`PkgReader` 单包 ≤512 MiB（构造前 `stat` 预检）、缓存 ≤32 个包且 ≤256 MiB，超过缓存预算的单包不入缓存（每次请求重读，不淘汰既有条目）。**pkg 内入口 `scene.json` 只在 `/properties` 聚合时按 1 MiB 判**（`readEntry` 取出条目后比较长度）；**渲染取场景走 `/scene/<id>/asset`，没有 1 MiB 闸门，只受单包 512 MiB 约束**。
 - **危险后缀一律二进制下载**：`.html` / `.svg` / `.js` / `.xml` 等可由浏览器执行/解析的后缀，在 scene / media 资产下载时强制 `application/octet-stream` + `Content-Disposition: attachment`；所有 `/wallpapers/*` 响应带 `X-Content-Type-Options: nosniff`（防「用户素材 → GUI origin 执行」的同源 XSS）。
@@ -93,6 +95,8 @@ web 壁纸是第三方网页，加载在 **与宿主 GUI 不同源**的 iframe �
 
 **只在内存、不落盘、不上传**：媒体集成读到的曲目/歌手/专辑/封面（可面板关闭；日志只含状态与原因计数，不含曲目信息）、系统音频频谱（浏览器 `getDisplayMedia` 授权，停止共享即清理）、壁纸音效解码数据、视频健康采样。桌面版 App 不可用系统音频（宿主权限策略），面板会提示改用浏览器。
 
+**用户自选的自定义媒体路径（`customMediaPath`）只读**：插件只按当前配置扫描并回文件，**不复制、不移动、不改名、不删除**其中任何文件，也不把它写进数据目录或缓存文件；清空该配置即停止读取（原文件不受影响）。
+
 ### 4.5 供应链
 
 - **依赖**：运行时依赖 4 个（`three` / `lz4js` / `quickjs-emscripten` / `@deepseek-ai/schemastery`）+ peer `@deepseek-ai/cordis`，版本锁定在 `pnpm-lock.yaml`；客户端打包进 `dist/client.js` 的第三方库及许可证见 [`THIRD-PARTY-NOTICES.md`](./THIRD-PARTY-NOTICES.md)（已用 `node -e` 读取 `node_modules` 的 license 字段核实）。
@@ -104,7 +108,7 @@ web 壁纸是第三方网页，加载在 **与宿主 GUI 不同源**的 iframe �
 
 ### 5.1 本地路由的鉴权责任在 DSH
 
-除开机动画两条路由外，`/wallpapers/*` **不校验来源地址与 `Host` 头**（它们只暴露已配置目录内的素材与元数据，且没有任意文件读取）。这意味着：
+除**开机动画两条路由**与 **`/wallpapers/local/probe`** 外，`/wallpapers/*` **不校验来源地址与 `Host` 头**（它们只暴露已配置目录 / 路径内的素材与元数据，且没有任意文件读取）。这意味着：
 
 - 默认只在本机回环使用 `dsh web` 时风险最低；
 - 若把 `dsh web` 绑到 `0.0.0.0` / 通过隧道暴露，且 DSH 侧没有鉴权，则该服务上的本地素材路径、壁纸列表与正在播放的媒体信息可能被访问者读取；
