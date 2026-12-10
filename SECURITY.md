@@ -31,7 +31,7 @@
 | 用户本机 WE 素材（`scene.pkg` / `.tex` / `.mdl` / `scene.json` / 材质 shader） | ❌ **不可信输入** | 解析器只读、容错；设计目标：越界/畸形素材只导致该壁纸降级，不执行其中内容、不影响宿主 |
 | 壁纸自带 SceneScript / 脚本 | ❌ **不可信代码** | 在 QuickJS（wasm）沙箱内执行，见 §4.2 |
 | web 壁纸页面（HTML/JS） | ❌ **不可信第三方网页** | 在跨源 iframe 内加载，见 §4.3 |
-| 设置里的路径（壁纸目录 / WE 目录 / 开机动画本地视频 / 自定义媒体路径） | ❌ 用户输入 | 只读取用户明确配置的路径；开机动画另有回环与网络路径限制，自定义媒体的校验动作也只回环 |
+| 设置里的路径（壁纸目录 / WE 目录 / 开机动画本地视频 / 自定义媒体路径） | ❌ 用户输入 | 只读取用户明确配置的路径；开机动画另有回环与网络路径限制；自定义媒体的校验动作只回环（同源页面即可满足，见 §5.2、§5.7） |
 | 局域网 / 隧道访问 GUI 的访问者 | ❌ 不可信 | 本地路由默认按回环场景设计；跨机访问的残余风险见 §5.1 |
 | 系统媒体信息（SMTC 曲目/封面）与系统音频 | 🔒 敏感数据 | 只在内存中供壁纸联动，不落盘、不发网络，见 §4.4 |
 
@@ -39,13 +39,13 @@
 
 ### 4.1 本地文件路由
 
-host 侧注册的所有 `/wallpapers/*` 路由都是**只读本地文件 / 元数据**，读取范围限定在用户已配置的目录 / 路径内；文件名与 id 一律白名单校验并做根目录二次前缀检查（防 `..`、绝对路径、软链绕过）。
+host 侧注册的所有 `/wallpapers/*` 路由都是**只读本地文件 / 元数据**，读取范围限定在用户已配置的目录 / 路径内；文件名与 id 一律白名单校验，按用户目录拼路径的 workshop 路由再做根目录二次前缀检查（防 `..`、绝对路径、软链绕过）。`/wallpapers/local/*` 是例外：它不接受用户的路径参数，只按「id → 路径」映射表取文件，没有根目录前缀检查这道工序。
 
 | 路由 | 读取范围 | 防护 |
 |---|---|---|
 | `/wallpapers/boot/local-video`、`/wallpapers/boot/probe` | **只读设置里配置的单个本地视频路径**（profile config 的 `bootAnimationLocalPath`）；query 的 `path` 只能复述同一值，未配置或不一致一律 403 | **仅回环来源**：`remoteAddress` 与 `Host` 头都必须是 `127.0.0.1` / `localhost` / `::1`（防 DNS rebinding）；拒绝 UNC / 网络路径（含 `\\`、`//` 与混合分隔符，防 SMB/NTLM 凭据泄露）；要求绝对路径 + 扩展名白名单（`.mp4`/`.webm`/`.mov`/`.m4v`/`.ogv`）；Range/HEAD 流式 |
 | `/wallpapers/local/<id>/file` | 自定义媒体路径（`customMediaPath`）扫描出的**单个媒体文件**；路径**只能**来自 host 的 id→路径映射表（按当前配置扫描） | id 白名单（`isSafeToken`，禁 `..`）；**query 的 `path` 一概不参与**（映射表之外的路径读不到）；扩展名白名单与 MIME 表对齐；复用场景素材管线（Range/206/416/HEAD、`no-store`，替换同名文件立刻生效） |
-| `/wallpapers/local/probe` | 只做路径校验，**不读文件内容** | **仅回环来源**（同 boot：`remoteAddress` + `Host` 头）；只回数量与结论、**不回文件名**；UNC / 网络路径在 `stat` 前拒绝；绝对路径校验 |
+| `/wallpapers/local/probe` | **只列目录条目并按扩展名白名单数名字**，**不读文件内容**；单文件分支只 `stat` 后回类型 / 扩展名 | **仅回环来源**（同 boot：`remoteAddress` + `Host` 头）；只回数量与结论、**不回文件名**；UNC / 网络路径在 `stat` 前拒绝；绝对路径校验。注意：回环闸门拦不住同源页面，probe 实际是「路径存在性 / 数量」探针，见 §5.2、§5.7 |
 | `/wallpapers/scene/<id>/…` | 该壁纸目录内 `scene.pkg` 的条目 | id 白名单；资源名白名单且拒绝 `..`；`no-store` |
 | `/wallpapers/media/<id>/…`、`/wallpapers/web/<id>/…` | 该壁纸目录内的 preview / 视频 / 网页静态文件 | id 白名单；逐段拒绝 `..`/绝对路径；结果必须落在壁纸目录内；HTML 只注入本插件的指针/声音 shim |
 | `/wallpapers/particle-texture` | 壁纸 `scene.pkg` 或 `<WE>/assets/materials` 的纹理 | 路径白名单 + 根目录前缀校验；只能是 `.tex` |
@@ -53,7 +53,7 @@ host 侧注册的所有 `/wallpapers/*` 路由都是**只读本地文件 / 元�
 | `/wallpapers/frame/<id>` | 插件数据目录内的 `<id>.png` | id 正则（禁 `..`）；POST 仅 `image/png` 且单张 ≤12MB；原子写 |
 | `/wallpapers/list`、`/wallpapers/probe`、`/wallpapers/properties`、`/wallpapers/now-playing*` | 元数据（壁纸列表、自动探测到的 Steam 路径、属性 schema、系统媒体快照） | 只读；不写文件、不执行壁纸内容 |
 
-- **不提供任意文件读取**：没有任何路由接受「绝对路径 + 任意扩展名」并直接回文件。开机动画两条路由 1.0 起**只读 profile config 里配置的那一个路径**（`bootAnimationLocalPath`），query 的 `path` 只能复述该值——2026-11-10 加固：此前 `?path=` 允许任意绝对路径，而同源 web 壁纸 iframe 可以调用它把任意本地视频读成字节。**自定义媒体同理**：`/wallpapers/local/<id>/file` 的路径只取自扫描映射表（query 的 `path` 不参与），`probe` 只回数量与结论、且仅回环来源。
+- **不提供任意文件读取**：没有任何路由接受「绝对路径 + 任意扩展名」并直接回文件。开机动画两条路由 1.0 起**只读 profile config 里配置的那一个路径**（`bootAnimationLocalPath`），query 的 `path` 只能复述该值——2026-11-10 加固：此前 `?path=` 允许任意绝对路径，而同源 web 壁纸 iframe 可以调用它把任意本地视频读成字节。**自定义媒体同理**：`/wallpapers/local/<id>/file` 的路径只取自扫描映射表（query 的 `path` 不参与）；`probe` 只列目录条目、数数量，不读文件内容、不回文件名，名义上仅回环来源——但同源页面天然满足回环（见 §5.2、§5.7）。
 - **未配置壁纸目录时 fail-closed（2026-12-07）**：`wallpaperDir` 为空或全空白时，`/wallpapers/media`、`/wallpapers/scene`、`/wallpapers/web`、`/wallpapers/properties` 一律 404（不按进程 CWD 解析相对路径）；`/wallpapers/list` 返回空列表；`/wallpapers/particle-texture` 只跳过 `scene.pkg` 查询，仍可回退到已配置的 WE 引擎目录。
 - **读取上限（2026-12-07）**：磁盘元数据（`project.json` 等）1 MiB；`/web` 静态资产与 `/media/.../preview` 128 MiB，超限 413；扫描器跳过超限 `project.json`（该壁纸不出现在列表 / 属性为空，不升级成 500）。`PkgReader` 单包 ≤512 MiB（构造前 `stat` 预检）、缓存 ≤32 个包且 ≤256 MiB，超过缓存预算的单包不入缓存（每次请求重读，不淘汰既有条目）。**pkg 内入口 `scene.json` 只在 `/properties` 聚合时按 1 MiB 判**（`readEntry` 取出条目后比较长度）；**渲染取场景走 `/scene/<id>/asset`，没有 1 MiB 闸门，只受单包 512 MiB 约束**。
 - **危险后缀一律二进制下载**：`.html` / `.svg` / `.js` / `.xml` 等可由浏览器执行/解析的后缀，在 scene / media 资产下载时强制 `application/octet-stream` + `Content-Disposition: attachment`；所有 `/wallpapers/*` 响应带 `X-Content-Type-Options: nosniff`（防「用户素材 → GUI origin 执行」的同源 XSS）。
@@ -116,7 +116,7 @@ web 壁纸是第三方网页，加载在 **与宿主 GUI 不同源**的 iframe �
 
 ### 5.2 第三方 web 壁纸本身就是不可信网页
 
-插件不限制 web 壁纸页面自身的脚本与网络请求（那是网页的固有行为），也无法在跨源 iframe 里审计它。**1.0 起**：它拿不到宿主 GUI 的 DOM / localStorage、不能借 boot 路由读任意本地视频、不能借 `/wallpapers/web` 导航回 GUI origin 取回自身 HTML；但它仍然同源，可以调用 `/wallpapers/list`、`/wallpapers/properties`、`/wallpapers/frame` 等只读元数据 / 抓帧路由（见 §5.1）。**只安装来源可信的 web 壁纸**；不需要 web 壁纸时直接选别的类型。
+插件不限制 web 壁纸页面自身的脚本与网络请求（那是网页的固有行为），也无法在跨源 iframe 里审计它。**1.0 起**：它拿不到宿主 GUI 的 DOM / localStorage、不能借 boot 路由读任意本地视频、不能借 `/wallpapers/web` 导航回 GUI origin 取回自身 HTML；但它仍然同源，可以调用 `/wallpapers/list`、`/wallpapers/properties`、`/wallpapers/frame`、`/wallpapers/local/*` 等只读元数据 / 抓帧 / 本地媒体路由。其中 `/wallpapers/local/probe` 是路径**存在性 / 数量**探针（无文件内容、无文件名），回环闸门拦不住同源页面，见 §5.1、§5.7。**只安装来源可信的 web 壁纸**；不需要 web 壁纸时直接选别的类型。
 
 ### 5.3 媒体集成会向壁纸暴露系统媒体信息
 
@@ -142,6 +142,10 @@ Windows SMTC 的曲目/歌手/专辑/封面会交给当前 scene 壁纸的脚本
 - **`.mdl`**：候选扫描窗口 256 个 offset（9..264）是为有界快速失败设的；材质串异常长或网格块靠后的**真实模型**可能被误拒，需真实素材回归确认。
 - **粒子**：`advance_initial` 按 `1/60/rate` 步进，`rate < 1/15` 时步长 >0.25s 会被 `dt` 上限整步丢弃（本机素材 0 回归）；`size_exponent` / `velocity` / `color` 乘数仍可能产生 inf（既有实现，未在本轮收口）。
 - **运行时生命周期**：取消 / resize / dispose 的守卫只覆盖本插件已知的装配路径；不承诺第三方脚本或宿主重挂载路径下的资源释放。
+
+### 5.7 自定义媒体 probe 的存在性 / 数量泄露（2026-12-10，接受现状）
+
+- **`/wallpapers/local/probe` 是同源可达的存在性 / 数量探针**：桌面壳里 web 壁纸 iframe 的承载 origin 就是宿主 HTTP origin（§4.3），`isLoopbackRequest` 对它恒为真，所以回环闸门挡不住它。攻击者能学到「某条绝对路径是否存在、是文件还是目录、目录内白名单媒体有几张」（**不含文件内容、不含文件名**）；`Z:\…` 这类盘符映射的网络驱动器只绕过 UNC 字面检查，`stat` 仍会触发远端访问。**接受现状**；后续收紧方向：按页面 token 或仅面板上下文放行 probe。
 
 ## 6. 清理与自检
 

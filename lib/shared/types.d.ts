@@ -30,7 +30,7 @@ export interface WallpaperInfo {
 }
 /**
  * 自定义媒体路径校验结果（`/wallpapers/local/probe`）。只回数量与结论，不回文件名——
- * 面板只需知道「这么配行不行」，不把用户目录清单送进浏览器。
+ * 面板只需知道「这么配行不行」，不把用户目录清单送进浏览器；目录计数只按名字，不读文件内容。
  */
 export type LocalMediaProbe = {
     ok: true;

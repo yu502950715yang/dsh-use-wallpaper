@@ -52,6 +52,21 @@ describe('BootSettingsSection', () => {
     expect($('.wbs-wallpaper-card[data-id="1"]')).toBeNull();
   });
 
+  it('自定义媒体条目（source=custom）不进入 WE 库选择器，workshop 视频/图片仍在', async () => {
+    await act(async () => {
+      render({
+        fetchWallpapers: async () => [
+          { id: 'local-img', title: '本地图', type: 'image', source: 'custom', fileUrl: '/local/a/file', previewUrl: '/local/a/file', hasScene: false, hasPreviewGif: false },
+          { id: 'local-vid', title: '本地视频', type: 'video', source: 'custom', fileUrl: '/local/b/file', previewUrl: '', hasScene: false, hasPreviewGif: false },
+          { id: '2', title: 'Clip', type: 'video', fileUrl: '/wallpapers/media/2/file', previewUrl: '/p2', hasScene: false, hasPreviewGif: false },
+          { id: '3', title: 'Photo', type: 'image', previewUrl: '/p3', hasScene: false, hasPreviewGif: false },
+        ] as any,
+      });
+    });
+    await act(async () => { $<HTMLButtonElement>('.wbs-choose')!.click(); });
+    expect($$('.wbs-wallpaper-card').map((c) => c.getAttribute('data-id'))).toEqual(['2', '3']);
+  });
+
   it('选择 WE 视频壁纸：写入 id+kind、当前素材卡显示标题/类型、视频时平铺禁用', async () => {
     await act(async () => { render(); });
     await act(async () => { $<HTMLButtonElement>('.wbs-choose')!.click(); });

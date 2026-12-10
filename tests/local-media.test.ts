@@ -1,10 +1,14 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   MEDIA_EXT_KIND, createLocalMediaIndex, probeLocalMedia, scanLocalMedia,
 } from '../src/host/local-media.js';
+
+// 音轨探测替身：probe 的目录分支必须完全不碰它（结构断言，与文件内容无关）。
+const probeMp4HasAudio = vi.hoisted(() => vi.fn((): boolean | null => null));
+vi.mock('../src/host/mp4-audio-probe.js', () => ({ probeMp4HasAudio }));
 
 // 本地媒体扫描：只扫一层、白名单过滤、id = 规范化路径哈希、probe 只回数量与结论。
 
@@ -112,6 +116,18 @@ describe('probeLocalMedia', () => {
     write(dir, 'b.webp');
     write(dir, 'c.mp4');
     expect(probeLocalMedia(dir)).toEqual({ ok: true, isDir: true, imageCount: 2, videoCount: 1, total: 3 });
+  });
+
+  it('文件夹计数只数文件名：含 mp4 也不触发音轨探测（不读文件内容）', () => {
+    const dir = makeDir();
+    write(dir, 'a.png');
+    write(dir, 'b.webp');
+    write(dir, 'clip.mp4');
+    probeMp4HasAudio.mockClear();
+    expect(probeLocalMedia(dir)).toEqual({ ok: true, isDir: true, imageCount: 2, videoCount: 1, total: 3 });
+    expect(probeMp4HasAudio).not.toHaveBeenCalled();
+    scanLocalMedia(dir); // 对照：扫描路径仍会探测，证明替身确实挂在模块图上
+    expect(probeMp4HasAudio).toHaveBeenCalledTimes(1);
   });
 
   it('单文件：回 kind 与 ext（小写）', () => {

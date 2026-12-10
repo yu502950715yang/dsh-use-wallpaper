@@ -1852,4 +1852,27 @@ describe('自定义媒体路径', () => {
     // 旧结论对应的是 A，输入变 B 后必须撤掉，否则「校验通过」会替另一条路径背书
     expect(container.querySelector('.wss-media-probe-result')).toBeNull();
   });
+
+  it('请求挂起时改动路径：迟到的旧结论不写回，不给新输入背书', async () => {
+    let resolveProbe!: (p: LocalMediaProbe) => void;
+    const fetchLocalProbe = vi.fn(() => new Promise<LocalMediaProbe>((resolve) => { resolveProbe = resolve; }));
+    mount({ fetchLocalProbe });
+    await flush();
+    const input = container.querySelector('.wss-dir-media') as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    await act(async () => {
+      setter.call(input, 'E:/Pictures/A');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => { (container.querySelector('.wss-probe-media') as HTMLButtonElement).click(); });
+    expect(fetchLocalProbe).toHaveBeenCalledWith('E:/Pictures/A');
+    // 请求未回时把输入改成 B（会清掉校验结果），再让 A 的响应迟到
+    await act(async () => {
+      setter.call(input, 'E:/Pictures/B');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => { resolveProbe({ ok: true, isDir: true, imageCount: 12, videoCount: 3, total: 15 }); });
+    await flush();
+    expect(container.querySelector('.wss-media-probe-result')).toBeNull();
+  });
 });

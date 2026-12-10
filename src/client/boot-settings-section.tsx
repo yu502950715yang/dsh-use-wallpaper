@@ -141,7 +141,8 @@ export function BootSettingsSection(props: BootSettingsSectionProps): JSX.Elemen
         const [s, list] = await Promise.all([fetchSettings(), fetchWallpapers().catch(() => [] as WallpaperInfo[])]);
         if (!alive) return;
         setSettings(s);
-        setWallpapers(list.filter((w) => w.type === 'video' || w.type === 'image'));
+        // 这个 picker 是「Wallpaper Engine 库」：自定义条目走 /local/<id>/file，选进来会 404。
+        setWallpapers(list.filter((w) => w.source !== 'custom' && (w.type === 'video' || w.type === 'image')));
         setLast(getLast());
       } catch {
         if (alive) setMessage('读取设置失败，请重新打开设置面板');

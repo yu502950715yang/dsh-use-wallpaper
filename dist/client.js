@@ -4616,6 +4616,7 @@ function WallpaperSettingsSection(props) {
   const [wallpaperDir, setWallpaperDir] = (0, import_react.useState)("");
   const [weAssetsDir, setWeAssetsDir] = (0, import_react.useState)("");
   const [customMediaPath, setCustomMediaPath] = (0, import_react.useState)("");
+  const customMediaPathRef = (0, import_react.useRef)(customMediaPath);
   const [mediaProbe, setMediaProbe] = (0, import_react.useState)(null);
   const [mediaProbing, setMediaProbing] = (0, import_react.useState)(false);
   const [message, setMessage] = (0, import_react.useState)("");
@@ -4688,6 +4689,9 @@ function WallpaperSettingsSection(props) {
       alive = false;
     };
   }, [fetchSettings, fetchWallpapers]);
+  (0, import_react.useEffect)(() => {
+    customMediaPathRef.current = customMediaPath;
+  }, [customMediaPath]);
   (0, import_react.useEffect)(() => {
     if (!settings || dirsInitialized.current) return;
     dirsInitialized.current = true;
@@ -4814,9 +4818,13 @@ function WallpaperSettingsSection(props) {
     void fetchProbe().then(setProbe).catch(() => setMessage("\u81EA\u52A8\u63A2\u6D4B\u5931\u8D25")).finally(() => setProbing(false));
   }, [fetchProbe]);
   const runMediaProbe = (0, import_react.useCallback)(() => {
+    const requested = customMediaPath.trim();
     setMediaProbe(null);
     setMediaProbing(true);
-    void fetchLocalProbe(customMediaPath.trim()).then(setMediaProbe).catch(() => setMediaProbe({ ok: false, error: "not-found" })).finally(() => setMediaProbing(false));
+    const write = (p) => {
+      if (customMediaPathRef.current.trim() === requested) setMediaProbe(p);
+    };
+    void fetchLocalProbe(requested).then(write).catch(() => write({ ok: false, error: "not-found" })).finally(() => setMediaProbing(false));
   }, [customMediaPath, fetchLocalProbe]);
   const adopt = (0, import_react.useCallback)((path, key) => {
     void writeSettings({ [key]: path }).then((ok) => {
@@ -5147,6 +5155,7 @@ function WallpaperSettingsSection(props) {
                       value: customMediaPath,
                       placeholder: "\u4F8B\u5982 E:/Pictures/Wallpapers\uFF08\u6587\u4EF6\u5939\u6216\u5355\u4E2A\u89C6\u9891\u6587\u4EF6\uFF09",
                       onChange: (e) => {
+                        customMediaPathRef.current = e.target.value;
                         setCustomMediaPath(e.target.value);
                         setMediaProbe(null);
                       }
@@ -5952,7 +5961,7 @@ function BootSettingsSection(props) {
         const [s, list] = await Promise.all([fetchSettings(), fetchWallpapers().catch(() => [])]);
         if (!alive) return;
         setSettings(s);
-        setWallpapers(list.filter((w) => w.type === "video" || w.type === "image"));
+        setWallpapers(list.filter((w) => w.source !== "custom" && (w.type === "video" || w.type === "image")));
         setLast(getLast());
       } catch {
         if (alive) setMessage("\u8BFB\u53D6\u8BBE\u7F6E\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u8BBE\u7F6E\u9762\u677F");

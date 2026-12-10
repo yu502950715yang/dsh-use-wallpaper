@@ -266,6 +266,8 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
   const [wallpaperDir, setWallpaperDir] = useState('');
   const [weAssetsDir, setWeAssetsDir] = useState('');
   const [customMediaPath, setCustomMediaPath] = useState('');
+  // 输入框最新值：in-flight 校验回来时用它判断结论是否还对应当前输入（state 闭包是旧的）。
+  const customMediaPathRef = useRef(customMediaPath);
   const [mediaProbe, setMediaProbe] = useState<LocalMediaProbe | null>(null);
   const [mediaProbing, setMediaProbing] = useState(false);
   const [message, setMessage] = useState('');
@@ -348,6 +350,9 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
     })();
     return () => { alive = false; };
   }, [fetchSettings, fetchWallpapers]);
+
+  // 输入框最新值同步进 ref（settings 加载与手动编辑两条路径都覆盖）。
+  useEffect(() => { customMediaPathRef.current = customMediaPath; }, [customMediaPath]);
 
   // 目录卡展开只在设置首次加载后决定一次：未配置展开、已配置折叠。
   // 之后不因其它设置变化重置用户手动切换的展开状态。
@@ -513,11 +518,16 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
   }, [fetchProbe]);
 
   const runMediaProbe = useCallback(() => {
+    const requested = customMediaPath.trim();
     setMediaProbe(null);
     setMediaProbing(true);
-    void fetchLocalProbe(customMediaPath.trim())
-      .then(setMediaProbe)
-      .catch(() => setMediaProbe({ ok: false, error: 'not-found' }))
+    // 请求期间路径被改过 → 丢弃迟到结论，避免替新输入背书。
+    const write = (p: LocalMediaProbe): void => {
+      if (customMediaPathRef.current.trim() === requested) setMediaProbe(p);
+    };
+    void fetchLocalProbe(requested)
+      .then(write)
+      .catch(() => write({ ok: false, error: 'not-found' }))
       .finally(() => setMediaProbing(false));
   }, [customMediaPath, fetchLocalProbe]);
 
@@ -885,6 +895,7 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
               value={customMediaPath}
               placeholder="例如 E:/Pictures/Wallpapers（文件夹或单个视频文件）"
               onChange={(e) => {
+                customMediaPathRef.current = e.target.value;
                 setCustomMediaPath(e.target.value);
                 setMediaProbe(null); // 路径已变：旧校验结论对应的是另一条路径，立即撤掉
               }}

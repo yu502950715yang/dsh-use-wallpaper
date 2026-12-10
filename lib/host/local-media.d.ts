@@ -3,7 +3,7 @@ import type { LocalMediaProbe, WallpaperInfo } from '../shared/types.js';
 export declare const MEDIA_EXT_KIND: Readonly<Record<string, 'image' | 'video'>>;
 /** 扫描一条路径（文件或文件夹）为壁纸条目；不可读/未配置/相对路径一律空数组。 */
 export declare function scanLocalMedia(customPath: string): WallpaperInfo[];
-/** 路径校验：只回数量与结论，不回文件名。 */
+/** 路径校验：只回数量与结论，不回文件名；目录分支只数名字、不读文件内容（不探 mp4 音轨）。 */
 export declare function probeLocalMedia(customPath: string): LocalMediaProbe;
 export interface LocalMediaIndex {
     scan(customPath: string): WallpaperInfo[];

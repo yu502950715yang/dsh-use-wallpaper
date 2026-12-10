@@ -57,6 +57,31 @@ function isLocalAbsolutePath(raw: string): boolean {
   return !twoSeps && isAbsolute(raw);
 }
 
+/** 目录下一层的普通文件名（已排序）；读不到时回空数组。 */
+function mediaNamesIn(abs: string): string[] {
+  try {
+    return readdirSync(abs, { withFileTypes: true })
+      .filter((d) => d.isFile())
+      .map((d) => d.name)
+      // readdir 顺序因平台而异；不定序会让列表与轮播随机跳动。
+      .sort((a, b) => a.localeCompare(b));
+  } catch {
+    return [];
+  }
+}
+
+/** probe 专用计数：只按扩展名白名单数名字，不构造 WallpaperInfo、不碰文件内容。 */
+function countMediaNames(names: string[]): { imageCount: number; videoCount: number; total: number } {
+  let imageCount = 0;
+  let videoCount = 0;
+  for (const name of names) {
+    const kind = MEDIA_EXT_KIND[extname(name).toLowerCase()];
+    if (kind === 'image') imageCount++;
+    else if (kind === 'video') videoCount++;
+  }
+  return { imageCount, videoCount, total: imageCount + videoCount };
+}
+
 function scanEntries(customPath: string): LocalMediaEntry[] {
   const raw = String(customPath ?? '').trim();
   if (!isLocalAbsolutePath(raw)) return [];
@@ -68,16 +93,7 @@ function scanEntries(customPath: string): LocalMediaEntry[] {
     return entry ? [entry] : [];
   }
   if (!stats.isDirectory()) return [];
-  let names: string[];
-  try {
-    names = readdirSync(abs, { withFileTypes: true })
-      .filter((d) => d.isFile())
-      .map((d) => d.name)
-      // readdir 顺序因平台而异；不定序会让列表与轮播随机跳动。
-      .sort((a, b) => a.localeCompare(b));
-  } catch {
-    return [];
-  }
+  const names = mediaNamesIn(abs);
   const out: LocalMediaEntry[] = [];
   for (const name of names) {
     const entry = entryOf(join(abs, name));
@@ -91,7 +107,7 @@ export function scanLocalMedia(customPath: string): WallpaperInfo[] {
   return scanEntries(customPath).map((e) => e.info);
 }
 
-/** 路径校验：只回数量与结论，不回文件名。 */
+/** 路径校验：只回数量与结论，不回文件名；目录分支只数名字、不读文件内容（不探 mp4 音轨）。 */
 export function probeLocalMedia(customPath: string): LocalMediaProbe {
   const raw = String(customPath ?? '').trim();
   if (!isLocalAbsolutePath(raw)) return { ok: false, error: 'not-absolute' };
@@ -106,14 +122,10 @@ export function probeLocalMedia(customPath: string): LocalMediaProbe {
     return { ok: true, isDir: false, kind, ext };
   }
   if (!stats.isDirectory()) return { ok: false, error: 'not-found' };
-  const list = scanLocalMedia(abs);
-  if (list.length === 0) return { ok: false, error: 'empty' };
-  return {
-    ok: true, isDir: true,
-    imageCount: list.filter((w) => w.type === 'image').length,
-    videoCount: list.filter((w) => w.type === 'video').length,
-    total: list.length,
-  };
+  // 只数名字：probe 承诺不读文件内容（扫描路径会为 .mp4 解析 moov 音轨）。
+  const counts = countMediaNames(mediaNamesIn(abs));
+  if (counts.total === 0) return { ok: false, error: 'empty' };
+  return { ok: true, isDir: true, ...counts };
 }
 
 export interface LocalMediaIndex {
