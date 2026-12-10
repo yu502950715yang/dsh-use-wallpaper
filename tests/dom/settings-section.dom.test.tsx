@@ -54,7 +54,7 @@ vi.mock('../../src/client/three-renderer.js', () => ({
 import { bootstrap } from '../../src/client/index.js';
 
 const BASE_SETTINGS: ClientSettings = {
-  selectedWallpaperId: '1', wallpaperDir: '', weAssetsDir: '',
+  selectedWallpaperId: '1', wallpaperDir: '', weAssetsDir: '', customMediaPath: '',
   overlayOpacity: 0.35, blurEnabled: false, blurRadius: 12,
   chatGlassEnabled: false, chatGlassStrength: 45, kenBurns: true,
   glowEnabled: true, glowThreshold: 0.65, glowStrength: 0.35,

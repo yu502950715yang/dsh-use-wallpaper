@@ -5,7 +5,7 @@ import { readClientSettings, writeClientSettings, getUserPropertyValue, setSetti
 // describe() 读取、update(ns, patch) 深合并写入。插件经 setSettingsCtx(ctx) 注入 ctx。
 
 const FULL_DEFAULTS = {
-  selectedWallpaperId: '', wallpaperDir: '', weAssetsDir: '',
+  selectedWallpaperId: '', wallpaperDir: '', weAssetsDir: '', customMediaPath: '',
   overlayOpacity: 0.35, blurEnabled: false, blurRadius: 12,
   chatGlassEnabled: false, chatGlassStrength: 45, kenBurns: true,
   glowEnabled: true, glowThreshold: 0.65, glowStrength: 0.35,
@@ -268,6 +268,12 @@ describe('getUserPropertyValue（WE 用户属性 localStorage 存储）', () => 
     expect(getUserPropertyValue('clouds')).toBe(false);
     expect(ls.getItem).toHaveBeenCalledTimes(1);
     expect(ls.getItem).toHaveBeenCalledWith('we:userprop:clouds');
+  });
+});
+
+describe('customMediaPath 默认值', () => {
+  it('无远端设置时默认空串（= 未配置，行为与加此功能前一致）', async () => {
+    expect((await readClientSettings()).customMediaPath).toBe('');
   });
 });
 

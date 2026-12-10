@@ -32,7 +32,20 @@ export interface WallpaperInfo {
   /** WE 预设壁纸（dependency）的依赖 id：type='preset' 时存在，场景资源与属性都来自该壁纸。 */
   presetOf?: string;
   previewUrl: string;          // `/wallpapers/media/${id}/preview`
+  /** 来源：缺省 = Steam workshop（既有行为）；'custom' = 用户指定的本地路径。 */
+  source?: 'custom';
+  /** 媒体文件播放 URL。缺省时 client 仍按 id 拼 /media/<id>/file（既有行为不变）。 */
+  fileUrl?: string;
 }
+
+/**
+ * 自定义媒体路径校验结果（`/wallpapers/local/probe`）。只回数量与结论，不回文件名——
+ * 面板只需知道「这么配行不行」，不把用户目录清单送进浏览器。
+ */
+export type LocalMediaProbe =
+  | { ok: true; isDir: true; imageCount: number; videoCount: number; total: number }
+  | { ok: true; isDir: false; kind: 'image' | 'video'; ext: string }
+  | { ok: false; error: 'not-absolute' | 'not-found' | 'empty' };
 
 export interface PkgEntry { name: string; offset: number; size: number; }
 

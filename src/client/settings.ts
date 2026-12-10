@@ -14,7 +14,7 @@ import type { UserPropertyValue } from '../shared/types.js';
 export const SETTINGS_NS = 'dsh-wallpaper-engine';
 
 export const DEFAULTS: ClientSettings = {
-  selectedWallpaperId: '', wallpaperDir: '', weAssetsDir: '',
+  selectedWallpaperId: '', wallpaperDir: '', weAssetsDir: '', customMediaPath: '',
   overlayOpacity: 0.35, blurEnabled: false, blurRadius: 12,
   // 内容区毛玻璃（2026-11-16；2026-11-23 起含面板页内容列）：默认关；45% = 不透明度 48% + 模糊 14px，面板页下限 45% / 8px，壁纸不压暗。
   chatGlassEnabled: false, chatGlassStrength: 45,

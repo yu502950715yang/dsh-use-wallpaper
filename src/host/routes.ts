@@ -22,7 +22,7 @@ export interface WallpaperRoutesOptions {
   /** 兼容旧调用：静态 weAssetsDir（无 state 时使用） */
   weAssetsDir?: string;
   /** 可变运行状态：每次请求读取实时值（host/index.ts 维护，settings 热更新） */
-  state?: { wallpaperDir: string; weAssetsDir: string; bootAnimationLocalPath?: string };
+  state?: { wallpaperDir: string; weAssetsDir: string; bootAnimationLocalPath?: string; customMediaPath?: string };
   /** 插件数据目录（抓帧 PNG 落 <dataDir>/frames）；缺省时抓帧写接口 500。 */
   dataDir?: string;
   /** 场景素材流式阈值（测试可调小；缺省 STREAM_ASSET_BYTES） */
