@@ -4,6 +4,7 @@ import { Writable } from 'node:stream';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { registerWallpaperRoutes } from '../src/host/routes.js';
+import { scanLocalMedia } from '../src/host/local-media.js';
 
 // 安全加固回归（1.0 S1/S2）：见 docs/superpowers/specs/2026-11-10-web-wallpaper-sandbox-hardening-design.md
 //
@@ -297,13 +298,33 @@ describe('本地媒体路由的安全边界（S1 同款）', () => {
     expect(res.statusCode).toBe(403);
   });
 
-  it('file 动作忽略 ?path=：只按 id 查映射表', async () => {
+  // 真实 id 是路径 sha1 前 12 位：只有扫过该目录才查得到，伪造 id 挡不住「按 query 根目录查表」的回归。
+  function seedMedia(): { mediaDir: string; id: string } {
+    const mediaDir = join(dir, 'media');
+    mkdirSync(mediaDir, { recursive: true });
+    writeFileSync(join(mediaDir, 'clip.gif'), 'GIFDATA');
+    return { mediaDir, id: scanLocalMedia(mediaDir)[0]!.id };
+  }
+
+  it('file 动作忽略 ?path=：真实 id + 未配置时仍 404', async () => {
+    const { mediaDir, id } = seedMedia();
     registerLocal(''); // 未配置自定义路径
     const res = makeRes();
     await routes.get('/wallpapers/local')!(
-      makeReq('/wallpapers/local/local-aaaaaaaaaaaa/file?path=' + encodeURIComponent(dir)), res,
+      makeReq(`/wallpapers/local/${id}/file?path=${encodeURIComponent(mediaDir)}`), res,
     );
-    // 即使 query 给了真实存在的目录，也不存在「按路径读文件」的通路
+    // 若实现把 query 当媒体根目录，这个真实 id 会命中并变 200
     expect(res.statusCode).toBe(404);
+  });
+
+  it('对照：已配置路径时同一真实 id 不带 query → 200（命中来自映射表）', async () => {
+    const { mediaDir, id } = seedMedia();
+    registerLocal(mediaDir);
+    const res = makeRes();
+    await routes.get('/wallpapers/local')!(
+      makeReq(`/wallpapers/local/${id}/file`), res,
+    );
+    expect(res.statusCode).toBe(200);
+    expect(String(res.body)).toBe('GIFDATA');
   });
 });
