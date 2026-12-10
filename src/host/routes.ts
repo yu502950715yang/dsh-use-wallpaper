@@ -9,6 +9,7 @@ import { PkgReader } from './pkg-reader.js';
 import { probeSteamPaths, readSteamInstallPathFromRegistry, readLibraryFoldersVdf, DEFAULT_STEAM_ROOTS } from './steam-paths.js';
 import { framesDirOf } from './data-dir.js';
 import { createSceneFrameStore, DEFAULT_MAX_FRAME_BYTES } from './scene-frame-store.js';
+import { createLocalMediaIndex, probeLocalMedia } from './local-media.js';
 import { readFileLimited, MAX_METADATA_BYTES, MAX_PREVIEW_BYTES, MAX_WEB_ASSET_BYTES } from './file-limits.js';
 import { extractEmbeddedMp4, probeEmbeddedMp4 } from './scene-media-probe.js';
 import { collectUserProperties } from './user-props.js';
@@ -92,6 +93,7 @@ const MIME: Record<string, string> = {
   '.gif': 'image/gif',
   '.png': 'image/png',
   '.webp': 'image/webp',
+  '.avif': 'image/avif',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
   '.mp4': 'video/mp4',
@@ -451,6 +453,24 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
     // webServer 销毁时释放 watcher（Cordis 新旧两种清理 API 都兼容，同 client/index.ts）
     if (typeof httpCtx?.effect === 'function') httpCtx.effect(() => disposeMedia, 'wallpaper-engine: media session');
     else if (typeof httpCtx?.on === 'function') httpCtx.on('dispose', disposeMedia);
+
+    // 自定义媒体（只引用本地路径，不复制文件）。两条动作共用同一 prefix：
+    // probe = 设置面板的「校验路径」（只回环），<id>/file = 按映射表读文件（见后）。
+    // 独立路径 /wallpapers/local-probe 会被本 prefix 抢先匹配，故走段内的 probe 动作。
+    const localMedia = createLocalMediaIndex();
+    server.register({
+      kind: 'prefix', path: WALLPAPER_ROUTES.local,
+      handler: (req: any, res: any) => {
+        const { segs, search } = parseUrl(req);
+        if (segs.length < 3) return json(res, 404, { error: 'bad path' });
+        if (segs[2] === 'probe') {
+          if (!isLoopbackRequest(req)) return json(res, 403, { error: 'loopback only' });
+          const probe = probeLocalMedia(search.get('path') ?? '');
+          return json(res, probe.ok ? 200 : 400, probe);
+        }
+        json(res, 404, { error: 'no such action' });
+      },
+    });
 
     server.register({
       kind: 'exact', path: WALLPAPER_ROUTES.list,

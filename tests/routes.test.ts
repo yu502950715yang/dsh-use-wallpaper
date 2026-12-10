@@ -117,6 +117,7 @@ describe('registerWallpaperRoutes', () => {
   it('registers routes with real WebRoute shape (exact/prefix)', () => {
     registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir });
     expect(captured).toEqual([
+      { kind: 'prefix', path: '/wallpapers/local' },
       { kind: 'exact', path: '/wallpapers/list' },
       { kind: 'prefix', path: '/wallpapers/media' },
       { kind: 'exact', path: '/wallpapers/boot/local-video' },
@@ -1559,5 +1560,59 @@ describe('不可信文件读取上限', () => {
     await routes.get('prefix /wallpapers/media')!({ url: '/wallpapers/media/pv-dir/preview' }, res);
     expect(res.statusCode).toBe(404);
     expect(JSON.parse(res.body.toString('utf8'))).toEqual({ error: 'no preview' });
+  });
+});
+
+describe('/wallpapers/local/probe', () => {
+  // probe 只回环：isLoopbackRequest 同时要求 socket.remoteAddress 与 headers.host 都是回环，
+  // 只给 { url } 会被判 403（不是 400），所以这里必须把两者补上。
+  function loopbackReq(url: string) {
+    return { url, socket: { remoteAddress: '127.0.0.1' }, headers: { host: '127.0.0.1:58769' } };
+  }
+
+  it('目录回图片/视频数量', async () => {
+    const mediaDir = mkdtempSync(join(tmpdir(), 'wp-probe-'));
+    writeFileSync(join(mediaDir, 'a.png'), 'x');
+    writeFileSync(join(mediaDir, 'b.mp4'), 'x');
+    registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir });
+    const handler = routes.get('prefix /wallpapers/local')!;
+    const res = makeRes();
+    await handler(loopbackReq(`/wallpapers/local/probe?path=${encodeURIComponent(mediaDir)}`), res);
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(String(res.body))).toEqual({ ok: true, isDir: true, imageCount: 1, videoCount: 1, total: 2 });
+    rmSync(mediaDir, { recursive: true, force: true });
+  });
+
+  it('相对路径 → 400 not-absolute', async () => {
+    registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir });
+    const handler = routes.get('prefix /wallpapers/local')!;
+    const res = makeRes();
+    await handler(loopbackReq('/wallpapers/local/probe?path=tmp/x'), res);
+    expect(res.statusCode).toBe(400);
+    expect(JSON.parse(String(res.body))).toEqual({ ok: false, error: 'not-absolute' });
+  });
+
+  it('不带 path → 400 not-absolute（不抛）', async () => {
+    registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir });
+    const handler = routes.get('prefix /wallpapers/local')!;
+    const res = makeRes();
+    await handler(loopbackReq('/wallpapers/local/probe'), res);
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('未实现的动作回 404', async () => {
+    registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir });
+    const handler = routes.get('prefix /wallpapers/local')!;
+    const res = makeRes();
+    await handler(loopbackReq('/wallpapers/local/unknown/thing'), res);
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('非回环请求 → 403（probe 只给本机设置面板用）', async () => {
+    registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir });
+    const handler = routes.get('prefix /wallpapers/local')!;
+    const res = makeRes();
+    await handler({ url: `/wallpapers/local/probe?path=${encodeURIComponent(dir)}` }, res);
+    expect(res.statusCode).toBe(403);
   });
 });

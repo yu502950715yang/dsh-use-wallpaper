@@ -7,6 +7,8 @@ export const WALLPAPER_ROUTES = {
   list: `${WALLPAPER_PREFIX}/list`,
   /** prefix */
   media: `${WALLPAPER_PREFIX}/media`,
+  /** prefix（自定义媒体：probe 校验 + <id>/file 读取） */
+  local: `${WALLPAPER_PREFIX}/local`,
   /** prefix */
   scene: `${WALLPAPER_PREFIX}/scene`,
   /** prefix */
@@ -57,6 +59,16 @@ export function mediaFileUrl(id: string): string {
 
 export function mediaPreviewUrl(id: string): string {
   return `${WALLPAPER_ROUTES.media}/${enc(id)}/preview`;
+}
+
+/** 自定义媒体文件（prefix /local/<id>/file）。 */
+export function localMediaFileUrl(id: string): string {
+  return `${WALLPAPER_ROUTES.local}/${enc(id)}/file`;
+}
+
+/** 自定义媒体路径校验（prefix /local 内的 probe 动作，只回环）。 */
+export function localMediaProbeUrl(path: string): string {
+  return `${WALLPAPER_ROUTES.local}/probe?path=${enc(path)}`;
 }
 
 /**
