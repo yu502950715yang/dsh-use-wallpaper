@@ -11,7 +11,7 @@ import {
 import type { ClientSettings } from '../../src/client/types.js';
 import type { HealthSnapshot } from '../../src/client/render-health.js';
 import type { MediaIntegrationStatus } from '../../src/shared/media.js';
-import type { ProbeResult, WallpaperUserProperty } from '../../src/shared/types.js';
+import type { LocalMediaProbe, ProbeResult, WallpaperUserProperty } from '../../src/shared/types.js';
 
 // 壁纸设置面板（设置对话框 "壁纸" section）：
 // 网格切换 / 取消壁纸 / 路径配置（手动 + 自动探测）。数据与动作经 props 注入
@@ -1795,7 +1795,7 @@ describe('自定义媒体路径', () => {
   });
 
   it('校验按钮回显图片/视频数量', async () => {
-    const fetchLocalProbe = vi.fn(async () => ({ ok: true, isDir: true, imageCount: 12, videoCount: 3, total: 15 }));
+    const fetchLocalProbe = vi.fn(async (): Promise<LocalMediaProbe> => ({ ok: true, isDir: true, imageCount: 12, videoCount: 3, total: 15 }));
     mount({ fetchLocalProbe });
     await flush();
     const btn = container.querySelector('.wss-probe-media') as HTMLButtonElement;
@@ -1807,7 +1807,7 @@ describe('自定义媒体路径', () => {
   });
 
   it('校验失败按错误码给中文结论', async () => {
-    const fetchLocalProbe = vi.fn(async () => ({ ok: false, error: 'not-absolute' }));
+    const fetchLocalProbe = vi.fn(async (): Promise<LocalMediaProbe> => ({ ok: false, error: 'not-absolute' }));
     mount({ fetchLocalProbe });
     await flush();
     await act(async () => { (container.querySelector('.wss-probe-media') as HTMLButtonElement).click(); });
@@ -1836,7 +1836,7 @@ describe('自定义媒体路径', () => {
   });
 
   it('改动路径后旧的校验结论消失（不给已保存路径背书）', async () => {
-    const fetchLocalProbe = vi.fn(async () => ({ ok: true, isDir: true, imageCount: 12, videoCount: 3, total: 15 }));
+    const fetchLocalProbe = vi.fn(async (): Promise<LocalMediaProbe> => ({ ok: true, isDir: true, imageCount: 12, videoCount: 3, total: 15 }));
     mount({ fetchLocalProbe });
     await flush();
     await act(async () => { (container.querySelector('.wss-probe-media') as HTMLButtonElement).click(); });
