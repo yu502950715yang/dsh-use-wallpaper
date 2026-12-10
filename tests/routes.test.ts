@@ -218,6 +218,40 @@ describe('registerWallpaperRoutes', () => {
     // 内容变了 ⇒ ETag 必须变，否则浏览器带旧 If-None-Match 会被误判 304
     expect(refreshed.headers['ETag']).not.toBe(firstEtag);
   });
+  // state.customMediaPath 是自定义媒体进入列表的唯一出口：接线断了这里必须红。
+  function mountListWithState(state: { wallpaperDir: string; weAssetsDir: string; customMediaPath?: string }) {
+    registerWallpaperRoutes(makeCtx(), { state } as any);
+    return routes.get('exact /wallpapers/list')!;
+  }
+  it('list：state.customMediaPath 生效，自定义条目追加在 workshop 之后', async () => {
+    mkdirSync(join(dir, '1'), { recursive: true });
+    writeFileSync(join(dir, '1', 'project.json'), JSON.stringify({ title: 'WE 壁纸', type: 'video' }));
+    const media = mkdtempSync(join(tmpdir(), 'wp-list-media-'));
+    try {
+      writeFileSync(join(media, 'clip.gif'), 'GIFDATA');
+      const id = scanLocalMedia(media)[0]!.id;
+      const handler = mountListWithState({ wallpaperDir: dir, weAssetsDir: '', customMediaPath: media });
+      const res = makeRes();
+      await handler({ url: '/wallpapers/list', headers: {} }, res);
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body.toString('utf8')) as Array<{ id: string; source?: string }>;
+      expect(body.map((w) => w.id)).toEqual(['1', id]);
+      expect(body.some((w) => w.id === id && w.source === 'custom')).toBe(true);
+    } finally {
+      rmSync(media, { recursive: true, force: true });
+    }
+  });
+  it('list：未配置 customMediaPath → 不含自定义条目（零回归）', async () => {
+    mkdirSync(join(dir, '1'), { recursive: true });
+    writeFileSync(join(dir, '1', 'project.json'), JSON.stringify({ title: 'WE 壁纸', type: 'video' }));
+    const handler = mountListWithState({ wallpaperDir: dir, weAssetsDir: '' });
+    const res = makeRes();
+    await handler({ url: '/wallpapers/list', headers: {} }, res);
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body.toString('utf8')) as Array<{ source?: string }>;
+    expect(body.some((w) => w.source === 'custom')).toBe(false);
+    expect(body).toHaveLength(1);
+  });
   // WE 模板（GIF 导入）用 project.file 指定非标准入口：file=gifscene.json ⇒ pkg=gifscene.pkg
   // （参考实现 we-layerd WeProjectSource.cpp::ResolveProjectSource 的规则）。
   it('自定义 pkg 名：scene asset 走 gifscene.pkg 的入口条目', async () => {

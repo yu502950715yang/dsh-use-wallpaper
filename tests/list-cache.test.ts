@@ -210,4 +210,16 @@ describe('自定义媒体来源（customMediaPath）', () => {
     const second = await cache.get(root, { customMediaPath: media, refresh: true });
     expect(second.etag).not.toBe(first.etag);
   });
+
+  it('壁纸目录不存在但有自定义条目 → etag 必须是有指纹的（不能是 W/"0-0"，否则 304 吞掉变化）', async () => {
+    const root = join(makeRoot(), 'missing');
+    const media = makeMediaDir(['a.png']);
+    const cache = createWallpaperListCache();
+    const a = await cache.get(root, { customMediaPath: media });
+    const b = await cache.get(root, { customMediaPath: media });
+    expect(a.list.map((w) => w.title)).toEqual(['a']);
+    expect(a.etag).not.toBe('W/"0-0"');
+    expect(a.etag).toMatch(/^W\/"1-[0-9a-f]{12}"$/);
+    expect(b.etag).toBe(a.etag);
+  });
 });
