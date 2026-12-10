@@ -18,6 +18,8 @@ export interface WallpaperSettingsSectionProps {
     fetchProbe?: () => Promise<ProbeResult>;
     /** 校验自定义媒体路径（默认 GET /wallpapers/local/probe） */
     fetchLocalProbe?: (path: string) => Promise<LocalMediaProbe>;
+    /** 打开壁纸所在目录（默认 GET /wallpapers/reveal?id=）；返回结果用于面板提示 */
+    revealDir?: (id: string) => Promise<RevealOutcome>;
     /** 拉取当前 scene 壁纸的用户属性（默认 GET /wallpapers/properties） */
     fetchProperties?: (id: string) => Promise<WallpaperPropertiesResponse>;
     /** 切换/取消壁纸（index.ts 注入 controller.select，空 id = 取消） */
@@ -33,6 +35,8 @@ export interface WallpaperSettingsSectionProps {
     /** 清空失败记忆（默认走共享 handler 的 clearFailures） */
     onClearRenderFailures?: () => void;
 }
+/** 「打开目录」的结果码：面板文案只认这四种，实现细节不外泄。 */
+export type RevealOutcome = 'ok' | 'unsupported' | 'not-found' | 'failed';
 import { PanelBus } from './panel-bus.js';
 import type { SystemAudioHandlers, WallpaperHealthHandler, WallpaperMediaHandler, WallpaperMediaIntegrationHandler, WallpaperVideoHealthHandler } from './panel-bus.js';
 export type { SystemAudioHandlers, WallpaperHealthHandler, WallpaperMediaHandler, WallpaperMediaIntegrationHandler, WallpaperVideoHealthHandler, } from './panel-bus.js';

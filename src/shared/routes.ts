@@ -9,6 +9,8 @@ export const WALLPAPER_ROUTES = {
   media: `${WALLPAPER_PREFIX}/media`,
   /** prefix（自定义媒体：probe 校验 + <id>/file 读取） */
   local: `${WALLPAPER_PREFIX}/local`,
+  /** 打开壁纸所在目录（仅回环；id 查询参数，路径不接受） */
+  reveal: `${WALLPAPER_PREFIX}/reveal`,
   /** prefix */
   scene: `${WALLPAPER_PREFIX}/scene`,
   /** prefix */
@@ -69,6 +71,11 @@ export function localMediaFileUrl(id: string): string {
 /** 自定义媒体路径校验（prefix /local 内的 probe 动作，只回环）。 */
 export function localMediaProbeUrl(path: string): string {
   return `${WALLPAPER_ROUTES.local}/probe?path=${enc(path)}`;
+}
+
+/** 打开壁纸所在目录（只传 id，路径由 host 侧解析）。 */
+export function wallpaperRevealUrl(id: string): string {
+  return `${WALLPAPER_ROUTES.reveal}?id=${enc(id)}`;
 }
 
 /**

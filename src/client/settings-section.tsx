@@ -27,7 +27,7 @@ import { ROTATION_INTERVAL_OPTIONS, buildRotationPool, formatRotationInterval, n
 import { PLUGIN_VERSION } from './version.js';
 import { buildDiagnosticsText, copyText } from './diagnostics.js';
 import { checkEnvironment, detectWebGL2 } from './env-check.js';
-import { WALLPAPER_ROUTES, wallpaperListUrl, localMediaProbeUrl } from '../shared/routes.js';
+import { WALLPAPER_ROUTES, wallpaperListUrl, localMediaProbeUrl, wallpaperRevealUrl } from '../shared/routes.js';
 
 export interface WallpaperSettingsSectionProps {
   /** 读取当前设置（默认 RPC settings.describe） */
@@ -40,6 +40,8 @@ export interface WallpaperSettingsSectionProps {
   fetchProbe?: () => Promise<ProbeResult>;
   /** 校验自定义媒体路径（默认 GET /wallpapers/local/probe） */
   fetchLocalProbe?: (path: string) => Promise<LocalMediaProbe>;
+  /** 打开壁纸所在目录（默认 GET /wallpapers/reveal?id=）；返回结果用于面板提示 */
+  revealDir?: (id: string) => Promise<RevealOutcome>;
   /** 拉取当前 scene 壁纸的用户属性（默认 GET /wallpapers/properties） */
   fetchProperties?: (id: string) => Promise<WallpaperPropertiesResponse>;
   /** 切换/取消壁纸（index.ts 注入 controller.select，空 id = 取消） */
@@ -66,6 +68,22 @@ async function defaultFetchProbe(): Promise<ProbeResult> {
 
 async function defaultFetchLocalProbe(path: string): Promise<LocalMediaProbe> {
   return (await fetch(localMediaProbeUrl(path))).json();
+}
+
+/** 「打开目录」的结果码：面板文案只认这四种，实现细节不外泄。 */
+export type RevealOutcome = 'ok' | 'unsupported' | 'not-found' | 'failed';
+
+async function defaultRevealDir(id: string): Promise<RevealOutcome> {
+  try {
+    const resp = await fetch(wallpaperRevealUrl(id));
+    const body: any = await resp.json().catch(() => null);
+    if (resp.ok && body?.ok) return 'ok';
+    if (resp.status === 501 || body?.error === 'unsupported') return 'unsupported';
+    if (resp.status === 404 || body?.error === 'not-found') return 'not-found';
+    return 'failed';
+  } catch {
+    return 'failed';
+  }
 }
 
 // 校验结果 → 面板文案（后端只回错误码，中文结论在这一层给）。
@@ -251,6 +269,7 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
   const fetchWallpapers = props.fetchWallpapers ?? defaultFetchWallpapers;
   const fetchProbe = props.fetchProbe ?? defaultFetchProbe;
   const fetchLocalProbe = props.fetchLocalProbe ?? defaultFetchLocalProbe;
+  const revealDir = props.revealDir ?? defaultRevealDir;
   const fetchProperties = props.fetchProperties ?? fetchWallpaperProperties;
   const onSelect = props.onSelect ?? getPanelBus().get().onSelect ?? (() => {});
   const onReselect = props.onReselect ?? getPanelBus().get().onReselect ?? (() => {});
@@ -530,6 +549,16 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
       .catch(() => write({ ok: false, error: 'not-found' }))
       .finally(() => setMediaProbing(false));
   }, [customMediaPath, fetchLocalProbe]);
+
+  // 打开所在目录：不切换壁纸（卡片按钮已 stopPropagation），结果只回消息区。
+  const reveal = useCallback((id: string) => {
+    void revealDir(id).then((outcome) => {
+      if (outcome === 'ok') setMessage('已在资源管理器中打开目录');
+      else if (outcome === 'unsupported') setMessage('当前平台不支持打开目录（仅 Windows）');
+      else if (outcome === 'not-found') setMessage('目录不存在了：文件可能已被移动或删除');
+      else setMessage('打开目录失败：详见控制台');
+    });
+  }, [revealDir]);
 
   const adopt = useCallback((path: string, key: 'wallpaperDir' | 'weAssetsDir') => {
     void writeSettings({ [key]: path } as Partial<ClientSettings>)
@@ -821,6 +850,19 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
                     }}
                   >
                     {favorite ? '★' : '☆'}
+                  </button>
+                  <button
+                    type="button"
+                    className="wss-reveal"
+                    data-id={w.id}
+                    title="打开所在目录"
+                    aria-label="打开所在目录"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      reveal(w.id);
+                    }}
+                  >
+                    ↗
                   </button>
                   <button
                     type="button"

@@ -119,6 +119,7 @@ describe('registerWallpaperRoutes', () => {
     registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir });
     expect(captured).toEqual([
       { kind: 'prefix', path: '/wallpapers/local' },
+      { kind: 'exact', path: '/wallpapers/reveal' },
       { kind: 'exact', path: '/wallpapers/list' },
       { kind: 'prefix', path: '/wallpapers/media' },
       { kind: 'exact', path: '/wallpapers/boot/local-video' },
@@ -1724,5 +1725,94 @@ describe('/wallpapers/local/<id>/file', () => {
     const res = makeRes();
     await handler({ url: '/wallpapers/local/..%2F..%2Fetc/file' }, res);
     expect(res.statusCode).toBe(400);
+  });
+});
+
+// ── /wallpapers/reveal：打开所在目录 ──────────────────────────────────────────────
+// 这是唯一会启动系统进程的路由：执行器靠注入拦截（单测绝不真弹窗口），目录来源只有
+// 「自定义映射表」与「workshop 壁纸目录」两处，请求里的 ?path= 一概不参与。
+describe('/wallpapers/reveal', () => {
+  function loopbackReq(url: string) {
+    return { url, socket: { remoteAddress: '127.0.0.1' }, headers: { host: '127.0.0.1:58769' } };
+  }
+
+  function mountReveal(customMediaPath: string): string[] {
+    const calls: string[] = [];
+    registerWallpaperRoutes(makeCtx(), {
+      state: { wallpaperDir: dir, weAssetsDir: '', customMediaPath },
+      reveal: (target: string) => { calls.push(target); return { ok: true }; },
+    } as any);
+    return calls;
+  }
+
+  it('自定义壁纸 → 打开该文件所在的文件夹', async () => {
+    const mediaDir = mkdtempSync(join(tmpdir(), 'wp-reveal-media-'));
+    writeFileSync(join(mediaDir, 'a.png'), 'x');
+    const id = scanLocalMedia(mediaDir)[0]!.id;
+    const calls = mountReveal(mediaDir);
+    const handler = routes.get('exact /wallpapers/reveal')!;
+    const res = makeRes();
+    await handler(loopbackReq(`/wallpapers/reveal?id=${encodeURIComponent(id)}`), res);
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(String(res.body))).toEqual({ ok: true });
+    expect(calls).toEqual([mediaDir]);
+    rmSync(mediaDir, { recursive: true, force: true });
+  });
+
+  it('workshop 壁纸 → 打开它自己的目录', async () => {
+    mkdirSync(join(dir, 'w1'), { recursive: true });
+    writeFileSync(join(dir, 'w1', 'project.json'), JSON.stringify({ type: 'video' }));
+    const calls = mountReveal('');
+    const handler = routes.get('exact /wallpapers/reveal')!;
+    const res = makeRes();
+    await handler(loopbackReq('/wallpapers/reveal?id=w1'), res);
+    expect(res.statusCode).toBe(200);
+    expect(calls).toEqual([join(dir, 'w1')]);
+  });
+
+  it('未知 id → 404，且不启动任何进程', async () => {
+    const calls = mountReveal('');
+    const handler = routes.get('exact /wallpapers/reveal')!;
+    const res = makeRes();
+    await handler(loopbackReq('/wallpapers/reveal?id=nope'), res);
+    expect(res.statusCode).toBe(404);
+    expect(calls).toEqual([]);
+  });
+
+  it('非回环来源 → 403，且不启动任何进程', async () => {
+    const calls = mountReveal('');
+    const handler = routes.get('exact /wallpapers/reveal')!;
+    const res = makeRes();
+    await handler({
+      url: '/wallpapers/reveal?id=w1',
+      socket: { remoteAddress: '192.168.1.9' },
+      headers: { host: '127.0.0.1:58769' },
+    }, res);
+    expect(res.statusCode).toBe(403);
+    expect(calls).toEqual([]);
+  });
+
+  it('?path= 不参与：未配置自定义路径时，即使 query 指向真实目录也 404', async () => {
+    const mediaDir = mkdtempSync(join(tmpdir(), 'wp-reveal-q-'));
+    writeFileSync(join(mediaDir, 'a.png'), 'x');
+    const id = scanLocalMedia(mediaDir)[0]!.id;
+    const calls = mountReveal(''); // 未配置自定义路径
+    const handler = routes.get('exact /wallpapers/reveal')!;
+    const res = makeRes();
+    await handler(loopbackReq(
+      `/wallpapers/reveal?id=${encodeURIComponent(id)}&path=${encodeURIComponent(mediaDir)}`,
+    ), res);
+    expect(res.statusCode).toBe(404);
+    expect(calls).toEqual([]);
+    rmSync(mediaDir, { recursive: true, force: true });
+  });
+
+  it('id 非法 → 400', async () => {
+    const calls = mountReveal('');
+    const handler = routes.get('exact /wallpapers/reveal')!;
+    const res = makeRes();
+    await handler(loopbackReq('/wallpapers/reveal?id=..%2F..%2Fetc'), res);
+    expect(res.statusCode).toBe(400);
+    expect(calls).toEqual([]);
   });
 });

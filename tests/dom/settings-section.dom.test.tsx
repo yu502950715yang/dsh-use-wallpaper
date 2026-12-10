@@ -1876,3 +1876,45 @@ describe('自定义媒体路径', () => {
     expect(container.querySelector('.wss-media-probe-result')).toBeNull();
   });
 });
+
+describe('打开所在目录', () => {
+  it('每张卡片都有「打开目录」按钮', async () => {
+    mount();
+    await flush();
+    expect(container.querySelectorAll('.wss-reveal')).toHaveLength(2); // WALLPAPERS 共 2 张
+  });
+
+  it('点击只打开目录，不切换壁纸', async () => {
+    const onSelect = vi.fn();
+    const revealDir = vi.fn(async () => 'ok' as const);
+    mount({ onSelect, revealDir });
+    await flush();
+    const btn = container.querySelector('.wss-reveal[data-id="2"]') as HTMLButtonElement;
+    await act(async () => { btn.click(); });
+    await flush();
+    expect(revealDir).toHaveBeenCalledWith('2');
+    expect(onSelect).not.toHaveBeenCalled(); // stopPropagation：点目录按钮不该顺手切壁纸
+  });
+
+  it('目录已不存在时给可行动的提示，而不是静默失败', async () => {
+    const revealDir = vi.fn(async () => 'not-found' as const);
+    mount({ revealDir });
+    await flush();
+    await act(async () => {
+      (container.querySelector('.wss-reveal') as HTMLButtonElement).click();
+    });
+    await flush();
+    expect(container.textContent).toContain('目录不存在');
+  });
+
+  it('平台不支持时提示仅 Windows', async () => {
+    const revealDir = vi.fn(async () => 'unsupported' as const);
+    mount({ revealDir });
+    await flush();
+    await act(async () => {
+      (container.querySelector('.wss-reveal') as HTMLButtonElement).click();
+    });
+    await flush();
+    expect(container.textContent).toContain('仅 Windows');
+  });
+});

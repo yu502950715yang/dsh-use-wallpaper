@@ -5,6 +5,8 @@ export declare const WALLPAPER_ROUTES: {
     readonly media: "/wallpapers/media";
     /** prefix（自定义媒体：probe 校验 + <id>/file 读取） */
     readonly local: "/wallpapers/local";
+    /** 打开壁纸所在目录（仅回环；id 查询参数，路径不接受） */
+    readonly reveal: "/wallpapers/reveal";
     /** prefix */
     readonly scene: "/wallpapers/scene";
     /** prefix */
@@ -36,6 +38,8 @@ export declare function mediaPreviewUrl(id: string): string;
 export declare function localMediaFileUrl(id: string): string;
 /** 自定义媒体路径校验（prefix /local 内的 probe 动作，只回环）。 */
 export declare function localMediaProbeUrl(path: string): string;
+/** 打开壁纸所在目录（只传 id，路径由 host 侧解析）。 */
+export declare function wallpaperRevealUrl(id: string): string;
 /**
  * web 壁纸入口文件：`project.json.file` 未必是 index.html（实测 `3818900270` 荷塘观鱼 = wallpaper.html，
  * 与 §5.53 的 scene 入口同一类问题）。只放行壁纸目录内的相对路径——含 '..' 的段会被 WHATWG URL

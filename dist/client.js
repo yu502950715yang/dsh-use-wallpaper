@@ -3041,6 +3041,8 @@ body[data-ds-dark-theme] .wss-details{background:var(--we-surface);border-color:
 .wss-media-probe-result{margin:0;font-size:11px;line-height:1.5}
 .wss-media-probe-result[data-tone="ok"]{color:var(--wp-accent)}
 .wss-media-probe-result[data-tone="danger"]{color:#e5484d}
+/* \u300C\u6253\u5F00\u76EE\u5F55\u300D\u6309\u94AE\uFF1A\u5F62\u6001\u5BF9\u9F50\u6536\u85CF/\u9690\u85CF\uFF08\u4E0D\u5E76\u5165\u65E2\u6709\u9009\u62E9\u5668\uFF0C\u907F\u514D\u6539\u52A8\u65E7\u89C4\u5219\u6587\u672C\uFF09 */
+.wss-thumb-actions .wss-reveal{display:flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:7px;background:var(--wp-badge-bg);color:var(--wp-badge-fg);font:inherit;font-size:12px;line-height:1;cursor:pointer;backdrop-filter:blur(6px)}
 /* \u6821\u9A8C\u8DEF\u5F84\u6309\u94AE\u590D\u7528\u65E2\u6709\u9762\u677F\u6309\u94AE\u89C2\u611F\uFF08\u65B0\u7C7B\u4E0D\u8FDB\u65E2\u6709\u5206\u7EC4\uFF0C\u907F\u514D\u6539\u52A8\u65E2\u6709\u89C4\u5219\u6587\u672C\uFF09 */
 .wss-probe-media{border:1px solid var(--dsw-alias-border-l2,var(--wp-panel-border));background:transparent;color:var(--dsw-alias-label-primary,var(--wp-text));border-radius:8px;min-height:32px;padding:7px 13px;font:inherit;font-size:12px;font-weight:550;cursor:pointer}
 .wss-probe-media:hover{background:rgba(127,127,127,.12)}
@@ -3269,6 +3271,8 @@ var WALLPAPER_ROUTES = {
   media: `${WALLPAPER_PREFIX}/media`,
   /** prefix（自定义媒体：probe 校验 + <id>/file 读取） */
   local: `${WALLPAPER_PREFIX}/local`,
+  /** 打开壁纸所在目录（仅回环；id 查询参数，路径不接受） */
+  reveal: `${WALLPAPER_PREFIX}/reveal`,
   /** prefix */
   scene: `${WALLPAPER_PREFIX}/scene`,
   /** prefix */
@@ -3310,6 +3314,9 @@ function mediaPreviewUrl(id) {
 }
 function localMediaProbeUrl(path) {
   return `${WALLPAPER_ROUTES.local}/probe?path=${enc(path)}`;
+}
+function wallpaperRevealUrl(id) {
+  return `${WALLPAPER_ROUTES.reveal}?id=${enc(id)}`;
 }
 function resolveWebEntryPath(file) {
   const raw = typeof file === "string" ? file.trim().replace(/\\/g, "/") : "";
@@ -4441,6 +4448,18 @@ async function defaultFetchProbe() {
 async function defaultFetchLocalProbe(path) {
   return (await fetch(localMediaProbeUrl(path))).json();
 }
+async function defaultRevealDir(id) {
+  try {
+    const resp = await fetch(wallpaperRevealUrl(id));
+    const body = await resp.json().catch(() => null);
+    if (resp.ok && body?.ok) return "ok";
+    if (resp.status === 501 || body?.error === "unsupported") return "unsupported";
+    if (resp.status === 404 || body?.error === "not-found") return "not-found";
+    return "failed";
+  } catch {
+    return "failed";
+  }
+}
 function localProbeText(p) {
   if (p.ok) {
     if (!p.isDir) return `\u5355\u4E2A\u6587\u4EF6 \xB7 ${p.kind === "image" ? "\u56FE\u7247" : "\u89C6\u9891"}\uFF08${p.ext.toUpperCase()}\uFF09`;
@@ -4600,6 +4619,7 @@ function WallpaperSettingsSection(props) {
   const fetchWallpapers = props.fetchWallpapers ?? defaultFetchWallpapers;
   const fetchProbe = props.fetchProbe ?? defaultFetchProbe;
   const fetchLocalProbe = props.fetchLocalProbe ?? defaultFetchLocalProbe;
+  const revealDir = props.revealDir ?? defaultRevealDir;
   const fetchProperties = props.fetchProperties ?? fetchWallpaperProperties;
   const onSelect = props.onSelect ?? getPanelBus().get().onSelect ?? (() => {
   });
@@ -4826,6 +4846,14 @@ function WallpaperSettingsSection(props) {
     };
     void fetchLocalProbe(requested).then(write).catch(() => write({ ok: false, error: "not-found" })).finally(() => setMediaProbing(false));
   }, [customMediaPath, fetchLocalProbe]);
+  const reveal = (0, import_react.useCallback)((id) => {
+    void revealDir(id).then((outcome) => {
+      if (outcome === "ok") setMessage("\u5DF2\u5728\u8D44\u6E90\u7BA1\u7406\u5668\u4E2D\u6253\u5F00\u76EE\u5F55");
+      else if (outcome === "unsupported") setMessage("\u5F53\u524D\u5E73\u53F0\u4E0D\u652F\u6301\u6253\u5F00\u76EE\u5F55\uFF08\u4EC5 Windows\uFF09");
+      else if (outcome === "not-found") setMessage("\u76EE\u5F55\u4E0D\u5B58\u5728\u4E86\uFF1A\u6587\u4EF6\u53EF\u80FD\u5DF2\u88AB\u79FB\u52A8\u6216\u5220\u9664");
+      else setMessage("\u6253\u5F00\u76EE\u5F55\u5931\u8D25\uFF1A\u8BE6\u89C1\u63A7\u5236\u53F0");
+    });
+  }, [revealDir]);
   const adopt = (0, import_react.useCallback)((path, key) => {
     void writeSettings({ [key]: path }).then((ok) => {
       if (ok === false) {
@@ -5079,6 +5107,21 @@ function WallpaperSettingsSection(props) {
                     setLibState((prev) => toggleFavorite(w.id, prev));
                   },
                   children: favorite ? "\u2605" : "\u2606"
+                }
+              ),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: "wss-reveal",
+                  "data-id": w.id,
+                  title: "\u6253\u5F00\u6240\u5728\u76EE\u5F55",
+                  "aria-label": "\u6253\u5F00\u6240\u5728\u76EE\u5F55",
+                  onClick: (e) => {
+                    e.stopPropagation();
+                    reveal(w.id);
+                  },
+                  children: "\u2197"
                 }
               ),
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)(

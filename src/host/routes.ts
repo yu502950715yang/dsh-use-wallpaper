@@ -1,6 +1,6 @@
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import type { Readable } from 'node:stream';
-import { basename, isAbsolute, join, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { createWallpaperListCache } from './list-cache.js';
 import { createMediaSessionService, type MediaSessionService } from './media-session.js';
 import { resolveWallpaperSceneSource } from './scene-source.js';
@@ -10,6 +10,7 @@ import { probeSteamPaths, readSteamInstallPathFromRegistry, readLibraryFoldersVd
 import { framesDirOf } from './data-dir.js';
 import { createSceneFrameStore, DEFAULT_MAX_FRAME_BYTES } from './scene-frame-store.js';
 import { createLocalMediaIndex, probeLocalMedia } from './local-media.js';
+import { revealInExplorer, type RevealResult } from './reveal.js';
 import { readFileLimited, MAX_METADATA_BYTES, MAX_PREVIEW_BYTES, MAX_WEB_ASSET_BYTES } from './file-limits.js';
 import { extractEmbeddedMp4, probeEmbeddedMp4 } from './scene-media-probe.js';
 import { collectUserProperties } from './user-props.js';
@@ -35,6 +36,8 @@ export interface WallpaperRoutesOptions {
   mediaIntegrationEnabled?: () => boolean;
   /** 测试注入；缺省在路由闭包里懒创建。 */
   mediaSession?: MediaSessionService;
+  /** 测试注入「打开目录」执行器（缺省 explorer.exe；单测绝不能真弹窗口）。 */
+  reveal?: (dir: string) => RevealResult;
 }
 
 // 场景素材流式阈值：≥8MB 或音视频改用 createReadStream，避免 132MB 音频整块驻留
@@ -484,6 +487,31 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
           }, opts.streamAssetBytes ?? STREAM_ASSET_BYTES);
         }
         json(res, 404, { error: 'no such action' });
+      },
+    });
+
+    // 打开壁纸所在目录：插件里唯一会启动系统进程的路由 ⇒ 只回环 + 路径只由服务端解析。
+    // 目标目录只有两个来源：自定义媒体的映射表（取文件所在目录）与 workshop 壁纸目录；
+    // 请求里的任何 path 参数都不参与（同 §5.55 给 boot 本地视频定的规矩）。
+    server.register({
+      kind: 'exact', path: WALLPAPER_ROUTES.reveal,
+      handler: (req: any, res: any) => {
+        if (!isLoopbackRequest(req)) return json(res, 403, { ok: false, error: 'forbidden' });
+        const { search } = parseUrl(req);
+        const id = String(search.get('id') ?? '').trim();
+        if (!id || !isSafeToken(id)) return json(res, 400, { ok: false, error: 'bad id' });
+        const localFile = localMedia.resolve(opts.state?.customMediaPath ?? '', id);
+        const target = localFile ? dirname(localFile) : hasDir() ? join(dir(), id) : null;
+        // 404 由路由自己判：不指望执行器实现细节（映射表命中 ≠ 目录此刻还在）。
+        if (!target) return json(res, 404, { ok: false, error: 'not-found' });
+        try {
+          if (!statSync(target).isDirectory()) return json(res, 404, { ok: false, error: 'not-found' });
+        } catch {
+          return json(res, 404, { ok: false, error: 'not-found' });
+        }
+        const result = (opts.reveal ?? revealInExplorer)(target);
+        const code = result.ok ? 200 : result.error === 'unsupported' ? 501 : result.error === 'not-found' ? 404 : 500;
+        json(res, code, result);
       },
     });
 
