@@ -1428,22 +1428,25 @@ Select-String -Path AGENT.md -Pattern '^\d+\. \*\*' | ForEach-Object { [int]($_.
 - 已知差异：本地视频无封面（面板占位 + `auto` 文字色不测光）、解码失败无 preview 可回退
 - 安全边界：路径只来自映射表、probe 只回环
 
-- [ ] **Step 7: 全量验证**
+- [ ] **Step 7: 全量验证与产物重建**
 
 ```bash
 npm test
+npx tsc -p tsconfig.json --noEmit
 npm run typecheck:tests
-npm run build
-npm run build:client
+npm run build          # 重建 lib/（tsc 产物，仓库要求提交）
+npm run build:client   # 重建 dist/client.js 与 dist/static
 npm run verify:arch
 ```
 
-Expected：`npm test` 的失败集合与 `scripts/known-failures.json` 一致（无新增失败）；其余四条全部通过。
+Expected：`npm test` 的失败集合与 `scripts/known-failures.json` 一致（无新增失败）；其余全部通过。
 
-- [ ] **Step 8: 提交**
+**产物必须一起提交**：`lib/` 是 `package.json` 的 `main`/`types` 入口，`dist/` 是 client bundle 与 wasm 静态产物。CI（`.github/workflows/ci.yml`）有「`lib/` 产物新鲜度」门禁——只改 `src/` 不重建会让分支收尾变红。前 6 个任务都没碰 `lib/`/`dist/`，所以这一步是唯一的重建点。
+
+- [ ] **Step 8: 提交（含产物）**
 
 ```bash
-git add README.md AGENT.md CHANGELOG.md .agents/notes/implemented/feature/2026-12-10-custom-media-wallpaper.md
+git add README.md AGENT.md CHANGELOG.md lib dist .agents/notes/implemented/feature/2026-12-10-custom-media-wallpaper.md
 git commit -m "docs(local-media): 自定义媒体壁纸的隐私说明与硬约束"
 ```
 
