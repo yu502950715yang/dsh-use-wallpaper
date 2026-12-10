@@ -832,20 +832,21 @@ body[data-ds-dark-theme] .wss-details{background:var(--we-surface);border-color:
 @media (prefers-reduced-motion:reduce){.we-tab,.wbs-source,.wbs-fit-card,.wbs-row button,.wbs-preview,.wbs-switch-track,.wbs-switch-track::before{transition:none}}
 /* 自定义媒体（Task 6）：卡片右下「本地」角标 + 校验结论行（ok/danger 两档色） */
 .wss-thumb-media .wss-local-tag{position:absolute;right:4px;bottom:4px;padding:1px 5px;border-radius:6px;font-size:10px;line-height:1.4;background:rgba(0,0,0,.55);color:#fff;pointer-events:none}
-.wss-media-probe-result{margin:0;font-size:11px;line-height:1.5}
-.wss-media-probe-result[data-tone="ok"]{color:var(--wp-accent)}
-.wss-media-probe-result[data-tone="danger"]{color:#e5484d}
-/* 「打开目录」按钮：形态对齐收藏/隐藏（不并入既有选择器，避免改动旧规则文本） */
-.wss-thumb-actions .wss-reveal{display:flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:7px;background:var(--wp-badge-bg);color:var(--wp-badge-fg);font:inherit;font-size:12px;line-height:1;cursor:pointer;backdrop-filter:blur(6px)}
-.wss-thumb-actions .wss-reveal:hover{filter:brightness(1.25)}
-.wss-thumb-actions .wss-reveal:focus-visible{outline:2px solid var(--wp-accent);outline-offset:2px}
-/* 壁纸库标题栏的「＋ 文件夹 / ＋ 文件」：形态对齐 .wss-probe，但用独立类名（不污染既有选择器） */
-.wss-pick-actions{display:flex;gap:6px;margin-left:auto}
-.wss-pick-actions button{border:1px solid var(--dsw-alias-border-l2,var(--wp-panel-border));background:transparent;color:var(--dsw-alias-label-primary,var(--wp-text));border-radius:8px;min-height:26px;padding:3px 9px;font:inherit;font-size:11px;font-weight:550;cursor:pointer;transition:background-color .15s ease}
-.wss-pick-actions button:hover{background:rgba(127,127,127,.12)}
-.wss-pick-actions button:active{transform:translateY(1px)}
-.wss-pick-actions button:focus-visible{outline:2px solid var(--wp-accent);outline-offset:2px}
-.wss-pick-actions button:disabled{opacity:.55;cursor:default;transform:none}
+/* 我的媒体：壁纸库顶部的一条状态栏（自己的图片/视频，只引用不复制） */
+.wss-my-media{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;margin:0 0 10px;padding:10px 12px;border:1px solid var(--we-border,var(--wp-panel-border));border-radius:10px;background:var(--we-surface-2,rgba(127,127,127,.06))}
+.wss-my-media[data-configured="false"]{border-style:dashed}
+.wss-my-media-info{display:flex;align-items:baseline;gap:8px;min-width:0;flex-wrap:wrap}
+.wss-my-media-title{font-size:12px;font-weight:650;white-space:nowrap}
+.wss-my-media-path{font-size:11px;color:var(--dsw-alias-label-secondary,var(--wp-text));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:420px}
+.wss-my-media-stat{font-size:11px;color:var(--dsw-alias-label-tertiary,var(--wp-text));white-space:nowrap}
+.wss-my-media-stat[data-tone="danger"]{color:#e5484d}
+.wss-my-media-actions{display:flex;gap:6px;flex-wrap:wrap}
+.wss-my-media-actions button{border:1px solid var(--dsw-alias-border-l2,var(--wp-panel-border));background:transparent;color:var(--dsw-alias-label-primary,var(--wp-text));border-radius:8px;min-height:26px;padding:3px 10px;font:inherit;font-size:11px;font-weight:550;cursor:pointer;transition:background-color .15s ease}
+.wss-my-media-actions button:hover{background:rgba(127,127,127,.12)}
+.wss-my-media-actions button:active{transform:translateY(1px)}
+.wss-my-media-actions button:focus-visible{outline:2px solid var(--wp-accent);outline-offset:2px}
+.wss-my-media-actions button:disabled{opacity:.55;cursor:default;transform:none}
+.wss-my-media-actions .wss-media-clear{color:#e5484d}
 /* 校验路径按钮复用既有面板按钮观感（新类不进既有分组，避免改动既有规则文本） */
 .wss-probe-media{border:1px solid var(--dsw-alias-border-l2,var(--wp-panel-border));background:transparent;color:var(--dsw-alias-label-primary,var(--wp-text));border-radius:8px;min-height:32px;padding:7px 13px;font:inherit;font-size:12px;font-weight:550;cursor:pointer}
 .wss-probe-media:hover{background:rgba(127,127,127,.12)}

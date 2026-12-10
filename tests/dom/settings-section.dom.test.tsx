@@ -304,7 +304,7 @@ describe('WallpaperSettingsSection', () => {
     setValue(inputA, 'D:/Custom/we');
     (container.querySelector('.wss-save-dirs') as HTMLElement).click();
     expect(writeSettings).toHaveBeenCalledWith({
-      wallpaperDir: 'D:/Custom/431960', weAssetsDir: 'D:/Custom/we', customMediaPath: '',
+      wallpaperDir: 'D:/Custom/431960', weAssetsDir: 'D:/Custom/we',
     });
   });
 
@@ -1773,152 +1773,91 @@ describe('可观测性：版本 / 诊断复制 / 环境自检', () => {
   });
 });
 
-describe('自定义媒体路径', () => {
-  it('保存路径时把三个字段一起写入', async () => {
-    const writeSettings = vi.fn(async () => true);
-    mount({ writeSettings });
-    await flush();
-    const input = container.querySelector('.wss-dir-media') as HTMLInputElement;
-    expect(input).not.toBeNull();
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
-    await act(async () => {
-      setter.call(input, 'E:/Pictures/Wallpapers');
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await flush();
-    const save = container.querySelector('.wss-save-dirs') as HTMLButtonElement;
-    await act(async () => { save.click(); });
-    await flush();
-    expect(writeSettings).toHaveBeenCalledWith({
-      wallpaperDir: '', weAssetsDir: '', customMediaPath: 'E:/Pictures/Wallpapers',
-    });
-  });
+describe('我的媒体（壁纸库顶部）', () => {
+  const CUSTOM_ONE = {
+    id: 'local-p1', title: 'P1', type: 'image', source: 'custom',
+    previewUrl: '/x1', fileUrl: '/x1', hasScene: false, hasPreviewGif: false,
+  };
+  const CUSTOM_VIDEO = {
+    id: 'local-v1', title: 'V1', type: 'video', source: 'custom',
+    previewUrl: '', fileUrl: '/y1', hasScene: false, hasPreviewGif: false,
+  };
 
-  it('校验按钮回显图片/视频数量', async () => {
-    const fetchLocalProbe = vi.fn(async (): Promise<LocalMediaProbe> => ({ ok: true, isDir: true, imageCount: 12, videoCount: 3, total: 15 }));
-    mount({ fetchLocalProbe });
-    await flush();
-    const btn = container.querySelector('.wss-probe-media') as HTMLButtonElement;
-    await act(async () => { btn.click(); });
-    await flush();
-    expect(fetchLocalProbe).toHaveBeenCalledWith('');
-    expect(container.querySelector('.wss-media-probe-result')!.textContent)
-      .toContain('12 个图片、3 个视频');
-  });
-
-  it('校验失败按错误码给中文结论', async () => {
-    const fetchLocalProbe = vi.fn(async (): Promise<LocalMediaProbe> => ({ ok: false, error: 'not-absolute' }));
-    mount({ fetchLocalProbe });
-    await flush();
-    await act(async () => { (container.querySelector('.wss-probe-media') as HTMLButtonElement).click(); });
-    await flush();
-    expect(container.querySelector('.wss-media-probe-result')!.textContent).toContain('请填绝对路径');
-  });
-
-  it('自定义条目显示「本地」标；自定义视频占位写「视频」而不是「无预览」', async () => {
-    mount({
-      fetchWallpapers: async () => [
-        { id: 'local-a', title: '我的图', type: 'image', source: 'custom', fileUrl: '/x', previewUrl: '/x', hasScene: false, hasPreviewGif: false },
-        { id: 'local-b', title: '我的视频', type: 'video', source: 'custom', fileUrl: '/y', previewUrl: '', hasScene: false, hasPreviewGif: false },
-        { id: 'we-1', title: 'WE 视频', type: 'video', previewUrl: '', hasScene: false, hasPreviewGif: false },
-      ] as any,
-    });
-    await flush();
-    // 三张卡里只有两张 custom ⇒ 无条件渲染本地标会变 3，这条才有判别力
-    expect(container.querySelectorAll('.wss-local-tag')).toHaveLength(2);
-    expect(container.querySelector('[data-id="local-a"] .wss-local-tag')).not.toBeNull();
-    expect(container.querySelector('[data-id="local-b"] .wss-local-tag')).not.toBeNull();
-    expect(container.querySelector('[data-id="we-1"] .wss-local-tag')).toBeNull();
-    const videoCard = container.querySelector('[data-id="local-b"]')!;
-    expect(videoCard.querySelector('.wss-no-preview')!.textContent).toBe('视频');
-    // workshop 视频无预览时仍是「无预览」（占位只在 custom 上改写）
-    expect(container.querySelector('[data-id="we-1"] .wss-no-preview')!.textContent).toBe('无预览');
-  });
-
-  it('改动路径后旧的校验结论消失（不给已保存路径背书）', async () => {
-    const fetchLocalProbe = vi.fn(async (): Promise<LocalMediaProbe> => ({ ok: true, isDir: true, imageCount: 12, videoCount: 3, total: 15 }));
-    mount({ fetchLocalProbe });
-    await flush();
-    await act(async () => { (container.querySelector('.wss-probe-media') as HTMLButtonElement).click(); });
-    await flush();
-    expect(container.querySelector('.wss-media-probe-result')).not.toBeNull();
-    const input = container.querySelector('.wss-dir-media') as HTMLInputElement;
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
-    await act(async () => {
-      setter.call(input, 'E:/Pictures/B');
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await flush();
-    // 旧结论对应的是 A，输入变 B 后必须撤掉，否则「校验通过」会替另一条路径背书
-    expect(container.querySelector('.wss-media-probe-result')).toBeNull();
-  });
-
-  it('请求挂起时改动路径：迟到的旧结论不写回，不给新输入背书', async () => {
-    let resolveProbe!: (p: LocalMediaProbe) => void;
-    const fetchLocalProbe = vi.fn(() => new Promise<LocalMediaProbe>((resolve) => { resolveProbe = resolve; }));
-    mount({ fetchLocalProbe });
-    await flush();
-    const input = container.querySelector('.wss-dir-media') as HTMLInputElement;
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
-    await act(async () => {
-      setter.call(input, 'E:/Pictures/A');
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await act(async () => { (container.querySelector('.wss-probe-media') as HTMLButtonElement).click(); });
-    expect(fetchLocalProbe).toHaveBeenCalledWith('E:/Pictures/A');
-    // 请求未回时把输入改成 B（会清掉校验结果），再让 A 的响应迟到
-    await act(async () => {
-      setter.call(input, 'E:/Pictures/B');
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await act(async () => { resolveProbe({ ok: true, isDir: true, imageCount: 12, videoCount: 3, total: 15 }); });
-    await flush();
-    expect(container.querySelector('.wss-media-probe-result')).toBeNull();
-  });
-});
-
-describe('打开所在目录', () => {
-  it('每张卡片都有「打开目录」按钮', async () => {
+  it('未配置时：说明文案 + 「添加文件夹」「添加文件」，没有移除/打开入口', async () => {
     mount();
     await flush();
-    expect(container.querySelectorAll('.wss-reveal')).toHaveLength(2); // WALLPAPERS 共 2 张
+    const bar = container.querySelector('.wss-my-media')!;
+    expect(bar.getAttribute('data-configured')).toBe('false');
+    expect(bar.textContent).toContain('还没有添加');
+    expect(bar.querySelector('.wss-pick-dir')).not.toBeNull();
+    expect(bar.querySelector('.wss-pick-file')).not.toBeNull();
+    expect(bar.querySelector('.wss-media-clear')).toBeNull();
+    expect(bar.querySelector('.wss-media-reveal')).toBeNull();
   });
 
-  it('点击只打开目录，不切换壁纸', async () => {
-    const onSelect = vi.fn();
+  it('已配置时：显示路径与图片/视频统计，并给出更换/打开/移除', async () => {
+    mount({
+      fetchSettings: async () => ({ ...BASE_SETTINGS, customMediaPath: 'E:/Pics' }),
+      fetchWallpapers: async () => [CUSTOM_ONE, CUSTOM_VIDEO] as any,
+    });
+    await flush();
+    const bar = container.querySelector('.wss-my-media')!;
+    expect(bar.getAttribute('data-configured')).toBe('true');
+    expect(bar.textContent).toContain('E:/Pics');
+    expect(bar.textContent).toContain('1 张图片 · 1 个视频');
+    expect(bar.querySelector('.wss-pick-dir')!.textContent).toContain('更换文件夹');
+    expect(bar.querySelector('.wss-media-reveal')).not.toBeNull();
+    expect(bar.querySelector('.wss-media-clear')).not.toBeNull();
+  });
+
+  it('配置了但一个都没扫到 → 明确标红，而不是假装成功', async () => {
+    mount({
+      fetchSettings: async () => ({ ...BASE_SETTINGS, customMediaPath: 'E:/Empty' }),
+      fetchWallpapers: async () => [] as any,
+    });
+    await flush();
+    const stat = container.querySelector('.wss-my-media-stat')!;
+    expect(stat.textContent).toContain('没扫描到');
+    expect(stat.getAttribute('data-tone')).toBe('danger');
+  });
+
+  it('点「打开目录」→ reveal 目标为 custom', async () => {
     const revealDir = vi.fn(async () => 'ok' as const);
-    mount({ onSelect, revealDir });
-    await flush();
-    const btn = container.querySelector('.wss-reveal[data-id="2"]') as HTMLButtonElement;
-    await act(async () => { btn.click(); });
-    await flush();
-    expect(revealDir).toHaveBeenCalledWith('2');
-    expect(onSelect).not.toHaveBeenCalled(); // stopPropagation：点目录按钮不该顺手切壁纸
-  });
-
-  it('目录已不存在时给可行动的提示，而不是静默失败', async () => {
-    const revealDir = vi.fn(async () => 'not-found' as const);
-    mount({ revealDir });
-    await flush();
-    await act(async () => {
-      (container.querySelector('.wss-reveal') as HTMLButtonElement).click();
+    mount({
+      fetchSettings: async () => ({ ...BASE_SETTINGS, customMediaPath: 'E:/Pics' }),
+      fetchWallpapers: async () => [CUSTOM_ONE] as any,
+      revealDir,
     });
     await flush();
-    expect(container.textContent).toContain('目录不存在');
+    await act(async () => { (container.querySelector('.wss-media-reveal') as HTMLButtonElement).click(); });
+    await flush();
+    expect(revealDir).toHaveBeenCalledWith('custom');
+    expect(container.textContent).toContain('已在资源管理器中打开目录');
   });
 
-  it('平台不支持时提示仅 Windows', async () => {
-    const revealDir = vi.fn(async () => 'unsupported' as const);
-    mount({ revealDir });
-    await flush();
-    await act(async () => {
-      (container.querySelector('.wss-reveal') as HTMLButtonElement).click();
+  it('点「移除」→ 写空 customMediaPath 并刷新列表，提示原文件未改动', async () => {
+    const writeSettings = vi.fn(async () => true);
+    const fetchWallpapers = vi.fn(async () => [] as any);
+    mount({
+      fetchSettings: async () => ({ ...BASE_SETTINGS, customMediaPath: 'E:/Pics' }),
+      fetchWallpapers,
+      writeSettings,
     });
     await flush();
-    expect(container.textContent).toContain('仅 Windows');
+    await act(async () => { (container.querySelector('.wss-media-clear') as HTMLButtonElement).click(); });
+    await flush();
+    expect(writeSettings).toHaveBeenCalledWith({ customMediaPath: '' });
+    expect(fetchWallpapers).toHaveBeenCalledWith({ refresh: true });
+    expect(container.textContent).toContain('原文件未改动');
+  });
+
+  it('素材目录卡里不再有自定义媒体输入框（一处配置，不两处打架）', async () => {
+    mount();
+    await flush();
+    expect(container.querySelector('.wss-dir-media')).toBeNull();
+    expect(container.querySelector('.wss-probe-media')).toBeNull();
   });
 });
-
 describe('壁纸库里的「＋ 文件夹 / ＋ 文件」', () => {
   const CUSTOM = [
     { id: 'local-p1', title: 'P1', type: 'image', source: 'custom', previewUrl: '/x1', fileUrl: '/x1', hasScene: false, hasPreviewGif: false },

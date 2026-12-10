@@ -1808,6 +1808,32 @@ describe('/wallpapers/reveal', () => {
     rmSync(mediaDir, { recursive: true, force: true });
   });
 
+it('target=custom → 打开配置路径本身（目录直接打开，文件取其所在目录）', async () => {
+    const mediaDir = mkdtempSync(join(tmpdir(), 'wp-reveal-self-'));
+    writeFileSync(join(mediaDir, 'a.png'), 'x');
+    const calls: string[] = [];
+    registerWallpaperRoutes(makeCtx(), {
+      state: { wallpaperDir: dir, weAssetsDir: '', customMediaPath: mediaDir },
+      reveal: (target: string) => { calls.push(target); return { ok: true }; },
+    } as any);
+    const res = makeRes();
+    await routes.get('exact /wallpapers/reveal')!(loopbackReq('/wallpapers/reveal?target=custom'), res);
+    expect(res.statusCode).toBe(200);
+    expect(calls).toEqual([mediaDir]);
+    rmSync(mediaDir, { recursive: true, force: true });
+  });
+
+  it('target=custom 但未配置路径 → 404，且不启动进程', async () => {
+    const calls: string[] = [];
+    registerWallpaperRoutes(makeCtx(), {
+      state: { wallpaperDir: dir, weAssetsDir: '', customMediaPath: '' },
+      reveal: (target: string) => { calls.push(target); return { ok: true }; },
+    } as any);
+    const res = makeRes();
+    await routes.get('exact /wallpapers/reveal')!(loopbackReq('/wallpapers/reveal?target=custom'), res);
+    expect(res.statusCode).toBe(404);
+    expect(calls).toEqual([]);
+  });
   it('id 非法 → 400', async () => {
     const calls = mountReveal('');
     const handler = routes.get('exact /wallpapers/reveal')!;

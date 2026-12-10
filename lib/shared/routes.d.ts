@@ -42,6 +42,8 @@ export declare function localMediaFileUrl(id: string): string;
 export declare function localMediaProbeUrl(path: string): string;
 /** 打开壁纸所在目录（只传 id，路径由 host 侧解析）。 */
 export declare function wallpaperRevealUrl(id: string): string;
+/** 打开自定义媒体配置路径本身（路径来自配置，不是请求参数）。 */
+export declare function customMediaRevealUrl(): string;
 /** 弹系统对话框选路径（dir = 文件夹，file = 单个媒体文件）。 */
 export declare function wallpaperPickUrl(mode: 'dir' | 'file'): string;
 /**

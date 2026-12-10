@@ -80,6 +80,11 @@ export function wallpaperRevealUrl(id: string): string {
   return `${WALLPAPER_ROUTES.reveal}?id=${enc(id)}`;
 }
 
+/** 打开自定义媒体配置路径本身（路径来自配置，不是请求参数）。 */
+export function customMediaRevealUrl(): string {
+  return `${WALLPAPER_ROUTES.reveal}?target=custom`;
+}
+
 /** 弹系统对话框选路径（dir = 文件夹，file = 单个媒体文件）。 */
 export function wallpaperPickUrl(mode: 'dir' | 'file'): string {
   return `${WALLPAPER_ROUTES.pick}?mode=${enc(mode)}`;

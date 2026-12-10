@@ -1,5 +1,5 @@
 import type { ClientSettings } from './types.js';
-import type { WallpaperInfo, ProbeResult, LocalMediaProbe } from '../shared/types.js';
+import type { WallpaperInfo, ProbeResult } from '../shared/types.js';
 import { type WallpaperPropertiesResponse } from './wallpaper-properties.js';
 import type { HealthSnapshot } from './render-health.js';
 import type { MediaIntegrationStatus } from '../shared/media.js';
@@ -16,10 +16,8 @@ export interface WallpaperSettingsSectionProps {
     }) => Promise<WallpaperInfo[]>;
     /** 自动探测候选路径（默认 GET /wallpapers/probe） */
     fetchProbe?: () => Promise<ProbeResult>;
-    /** 校验自定义媒体路径（默认 GET /wallpapers/local/probe） */
-    fetchLocalProbe?: (path: string) => Promise<LocalMediaProbe>;
-    /** 打开壁纸所在目录（默认 GET /wallpapers/reveal?id=）；返回结果用于面板提示 */
-    revealDir?: (id: string) => Promise<RevealOutcome>;
+    /** 打开目录（默认 GET /wallpapers/reveal）：{id} = 某张壁纸，'custom' = 配置的自定义媒体路径 */
+    revealDir?: (target: RevealTarget) => Promise<RevealOutcome>;
     /** 弹系统对话框选路径（默认 GET /wallpapers/pick?mode=）；取消/超时按结果码返回 */
     pickPath?: (mode: 'dir' | 'file') => Promise<PickOutcome>;
     /** 拉取当前 scene 壁纸的用户属性（默认 GET /wallpapers/properties） */
@@ -39,6 +37,10 @@ export interface WallpaperSettingsSectionProps {
 }
 /** 「打开目录」的结果码：面板文案只认这四种，实现细节不外泄。 */
 export type RevealOutcome = 'ok' | 'unsupported' | 'not-found' | 'failed';
+/** 要打开谁的目录：某张壁纸，或「我的媒体」里配置的那条路径本身。 */
+export type RevealTarget = {
+    id: string;
+} | 'custom';
 /** 「选择路径」的结果：取消/超时是正常动作，要和失败区分开。 */
 export type PickOutcome = {
     ok: true;

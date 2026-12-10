@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ClientSettings, FitMode, RotationOrder } from './types.js';
 import type {
-  WallpaperInfo, WallpaperKind, ProbeResult, WallpaperUserProperty, UserPropertyValue, LocalMediaProbe,
+  WallpaperInfo, WallpaperKind, ProbeResult, WallpaperUserProperty, UserPropertyValue,
 } from '../shared/types.js';
 import { readClientSettings, writeClientSettings } from './settings.js';
 import {
@@ -27,7 +27,7 @@ import { ROTATION_INTERVAL_OPTIONS, buildRotationPool, formatRotationInterval, n
 import { PLUGIN_VERSION } from './version.js';
 import { buildDiagnosticsText, copyText } from './diagnostics.js';
 import { checkEnvironment, detectWebGL2 } from './env-check.js';
-import { WALLPAPER_ROUTES, wallpaperListUrl, localMediaProbeUrl, wallpaperRevealUrl, wallpaperPickUrl } from '../shared/routes.js';
+import { WALLPAPER_ROUTES, wallpaperListUrl, wallpaperRevealUrl, wallpaperPickUrl, customMediaRevealUrl } from '../shared/routes.js';
 
 export interface WallpaperSettingsSectionProps {
   /** 读取当前设置（默认 RPC settings.describe） */
@@ -38,10 +38,8 @@ export interface WallpaperSettingsSectionProps {
   fetchWallpapers?: (opts?: { refresh?: boolean }) => Promise<WallpaperInfo[]>;
   /** 自动探测候选路径（默认 GET /wallpapers/probe） */
   fetchProbe?: () => Promise<ProbeResult>;
-  /** 校验自定义媒体路径（默认 GET /wallpapers/local/probe） */
-  fetchLocalProbe?: (path: string) => Promise<LocalMediaProbe>;
-  /** 打开壁纸所在目录（默认 GET /wallpapers/reveal?id=）；返回结果用于面板提示 */
-  revealDir?: (id: string) => Promise<RevealOutcome>;
+  /** 打开目录（默认 GET /wallpapers/reveal）：{id} = 某张壁纸，'custom' = 配置的自定义媒体路径 */
+  revealDir?: (target: RevealTarget) => Promise<RevealOutcome>;
   /** 弹系统对话框选路径（默认 GET /wallpapers/pick?mode=）；取消/超时按结果码返回 */
   pickPath?: (mode: 'dir' | 'file') => Promise<PickOutcome>;
   /** 拉取当前 scene 壁纸的用户属性（默认 GET /wallpapers/properties） */
@@ -68,16 +66,16 @@ async function defaultFetchProbe(): Promise<ProbeResult> {
   return (await fetch(WALLPAPER_ROUTES.probe)).json();
 }
 
-async function defaultFetchLocalProbe(path: string): Promise<LocalMediaProbe> {
-  return (await fetch(localMediaProbeUrl(path))).json();
-}
-
 /** 「打开目录」的结果码：面板文案只认这四种，实现细节不外泄。 */
 export type RevealOutcome = 'ok' | 'unsupported' | 'not-found' | 'failed';
 
-async function defaultRevealDir(id: string): Promise<RevealOutcome> {
+/** 要打开谁的目录：某张壁纸，或「我的媒体」里配置的那条路径本身。 */
+export type RevealTarget = { id: string } | 'custom';
+
+async function defaultRevealDir(target: RevealTarget): Promise<RevealOutcome> {
   try {
-    const resp = await fetch(wallpaperRevealUrl(id));
+    const url = target === 'custom' ? customMediaRevealUrl() : wallpaperRevealUrl(target.id);
+    const resp = await fetch(url);
     const body: any = await resp.json().catch(() => null);
     if (resp.ok && body?.ok) return 'ok';
     if (resp.status === 501 || body?.error === 'unsupported') return 'unsupported';
@@ -105,17 +103,6 @@ async function defaultPickPath(mode: 'dir' | 'file'): Promise<PickOutcome> {
   } catch {
     return { ok: false, error: 'failed' };
   }
-}
-
-// 校验结果 → 面板文案（后端只回错误码，中文结论在这一层给）。
-function localProbeText(p: LocalMediaProbe): string {
-  if (p.ok) {
-    if (!p.isDir) return `单个文件 · ${p.kind === 'image' ? '图片' : '视频'}（${p.ext.toUpperCase()}）`;
-    return `文件夹 · 找到 ${p.imageCount} 个图片、${p.videoCount} 个视频`;
-  }
-  if (p.error === 'not-absolute') return '请填绝对路径（例如 D:/Pictures/Wallpapers）';
-  if (p.error === 'not-found') return '路径不存在或没有读取权限';
-  return '文件夹里没有支持的图片或视频（只扫描一层：jpg/jpeg/png/webp/gif/avif、mp4/webm/mov/m4v/ogv）';
 }
 
 // 面板总线（P0-10）：8 个共享处理器槽位与健康/媒体订阅收口到可注入的 PanelBus 实例
@@ -289,7 +276,6 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
   const writeSettings = props.writeSettings ?? writeClientSettings;
   const fetchWallpapers = props.fetchWallpapers ?? defaultFetchWallpapers;
   const fetchProbe = props.fetchProbe ?? defaultFetchProbe;
-  const fetchLocalProbe = props.fetchLocalProbe ?? defaultFetchLocalProbe;
   const revealDir = props.revealDir ?? defaultRevealDir;
   const pickPathFn = props.pickPath ?? defaultPickPath;
   const fetchProperties = props.fetchProperties ?? fetchWallpaperProperties;
@@ -307,10 +293,6 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
   const [wallpaperDir, setWallpaperDir] = useState('');
   const [weAssetsDir, setWeAssetsDir] = useState('');
   const [customMediaPath, setCustomMediaPath] = useState('');
-  // 输入框最新值：in-flight 校验回来时用它判断结论是否还对应当前输入（state 闭包是旧的）。
-  const customMediaPathRef = useRef(customMediaPath);
-  const [mediaProbe, setMediaProbe] = useState<LocalMediaProbe | null>(null);
-  const [mediaProbing, setMediaProbing] = useState(false);
   // 正在等待哪一个系统对话框（'dir' | 'file' | null）：对话框可能开很久，按钮要进等待态。
   const [picking, setPicking] = useState<'dir' | 'file' | null>(null);
   const [message, setMessage] = useState('');
@@ -340,6 +322,10 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
   });
   const visibleWallpapers = filterLibrary(wallpapers, filter, libState);
   const dirsConfigured = !!(settings?.wallpaperDir || settings?.weAssetsDir);
+  // 「我的媒体」统计：直接数列表里 source='custom' 的条目，不另发请求。
+  const customWallpapers = wallpapers.filter((w) => w.source === 'custom');
+  const customImageCount = customWallpapers.filter((w) => w.type === 'image').length;
+  const customVideoCount = customWallpapers.length - customImageCount;
   const selectedId = settings?.selectedWallpaperId ?? '';
   const selectedIsScene = !!selectedId && wallpapers.some((w) => w.id === selectedId && (w.type === 'scene' || w.type === 'preset'));
   // 开关以面板持久化值为准（renderer 状态可能晚 1s 轮询才回来）；状态行的 reason 用渲染器实时值。
@@ -393,9 +379,6 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
     })();
     return () => { alive = false; };
   }, [fetchSettings, fetchWallpapers]);
-
-  // 输入框最新值同步进 ref（settings 加载与手动编辑两条路径都覆盖）。
-  useEffect(() => { customMediaPathRef.current = customMediaPath; }, [customMediaPath]);
 
   // 目录卡展开只在设置首次加载后决定一次：未配置展开、已配置折叠。
   // 之后不因其它设置变化重置用户手动切换的展开状态。
@@ -542,14 +525,25 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
     onReselect(selectedId);
   }, [cancelCommit, onReselect, selectedId, setPropertyValue]);
 
-  // 保存手动输入的路径（空值 = 清除用户配置，回退默认）
+  // 保存 Steam 的两个目录（自定义媒体路径由「我的媒体」条单独管理，不在这里覆盖）
   const saveDirs = useCallback(() => {
     void writeSettings({
       wallpaperDir: wallpaperDir.trim(),
       weAssetsDir: weAssetsDir.trim(),
-      customMediaPath: customMediaPath.trim(),
     }).then((ok) => setMessage(ok === false ? '保存失败：设置未写入（详见控制台）' : '路径已保存'));
-  }, [wallpaperDir, weAssetsDir, customMediaPath, writeSettings]);
+  }, [wallpaperDir, weAssetsDir, writeSettings]);
+
+  // 「我的媒体」→ 移除：清空路径并刷新列表（原文件不动）。
+  const clearCustomMedia = useCallback(() => {
+    void writeSettings({ customMediaPath: '' }).then(async (ok) => {
+      if (ok === false) { setMessage('保存失败：设置未写入（详见控制台）'); return; }
+      setCustomMediaPath('');
+      setSettings((prev) => (prev ? { ...prev, customMediaPath: '' } : prev));
+      const list = await fetchWallpapers({ refresh: true }).catch(() => null);
+      if (list) setWallpapers(list);
+      setMessage('已移除自定义媒体（原文件未改动）');
+    });
+  }, [writeSettings, fetchWallpapers]);
 
   const runProbe = useCallback(() => {
     setMessage('');
@@ -560,23 +554,9 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
       .finally(() => setProbing(false));
   }, [fetchProbe]);
 
-  const runMediaProbe = useCallback(() => {
-    const requested = customMediaPath.trim();
-    setMediaProbe(null);
-    setMediaProbing(true);
-    // 请求期间路径被改过 → 丢弃迟到结论，避免替新输入背书。
-    const write = (p: LocalMediaProbe): void => {
-      if (customMediaPathRef.current.trim() === requested) setMediaProbe(p);
-    };
-    void fetchLocalProbe(requested)
-      .then(write)
-      .catch(() => write({ ok: false, error: 'not-found' }))
-      .finally(() => setMediaProbing(false));
-  }, [customMediaPath, fetchLocalProbe]);
-
-  // 打开所在目录：不切换壁纸（卡片按钮已 stopPropagation），结果只回消息区。
-  const reveal = useCallback((id: string) => {
-    void revealDir(id).then((outcome) => {
+  // 打开目录：『我的媒体』条用 'custom'，卡片路径可传某张壁纸的 id；结果只回消息区。
+  const reveal = useCallback((target: RevealTarget) => {
+    void revealDir(target).then((outcome) => {
       if (outcome === 'ok') setMessage('已在资源管理器中打开目录');
       else if (outcome === 'unsupported') setMessage('当前平台不支持打开目录（仅 Windows）');
       else if (outcome === 'not-found') setMessage('目录不存在了：文件可能已被移动或删除');
@@ -795,8 +775,24 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
         <header className="wss-section-head">
           <h4 className="wss-section-title">壁纸库</h4>
           <span className="wss-section-hint">{wallpapers.length} 张</span>
-          {/* 选壁纸的地方直接加素材：host 弹系统对话框（浏览器拿不到绝对路径）。 */}
-          <span className="wss-pick-actions">
+        </header>
+        {/* 我的媒体：自己的图片/视频（只引用不复制）。一处配置、一处状态、操作齐全，
+            不再往「素材目录」卡里塞第二个路径。 */}
+        <div className="wss-my-media" data-configured={customMediaPath ? 'true' : 'false'}>
+          <div className="wss-my-media-info">
+            <span className="wss-my-media-title">我的媒体</span>
+            {customMediaPath ? (
+              <>
+                <span className="wss-my-media-path" title={customMediaPath}>{customMediaPath}</span>
+                {customImageCount + customVideoCount > 0
+                  ? <span className="wss-my-media-stat">{customImageCount} 张图片 · {customVideoCount} 个视频</span>
+                  : <span className="wss-my-media-stat" data-tone="danger">没扫描到支持的图片/视频</span>}
+              </>
+            ) : (
+              <span className="wss-my-media-path">还没有添加，用自己的图片或视频当壁纸（不复制文件）</span>
+            )}
+          </div>
+          <div className="wss-my-media-actions">
             <button
               type="button"
               className="wss-pick-dir"
@@ -804,7 +800,7 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
               disabled={picking !== null}
               title="选择一个文件夹（只扫描一层）"
             >
-              {picking === 'dir' ? '等待选择…' : '＋ 文件夹'}
+              {picking === 'dir' ? '等待选择…' : customMediaPath ? '更换文件夹' : '添加文件夹'}
             </button>
             <button
               type="button"
@@ -813,10 +809,16 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
               disabled={picking !== null}
               title="选择一个图片或视频文件"
             >
-              {picking === 'file' ? '等待选择…' : '＋ 文件'}
+              {picking === 'file' ? '等待选择…' : '添加文件'}
             </button>
-          </span>
-        </header>
+            {customMediaPath && (
+              <>
+                <button type="button" className="wss-media-reveal" onClick={() => reveal('custom')}>打开目录</button>
+                <button type="button" className="wss-media-clear" onClick={clearCustomMedia}>移除</button>
+              </>
+            )}
+          </div>
+        </div>
         {/* 壁纸库为空时工具栏（搜索/筛选）没有可操作对象，直接隐藏，把首屏留给素材目录卡 */}
         {wallpapers.length > 0 && (
         <div className="wss-library-tools">
@@ -928,19 +930,6 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
                   </button>
                   <button
                     type="button"
-                    className="wss-reveal"
-                    data-id={w.id}
-                    title="打开所在目录"
-                    aria-label="打开所在目录"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      reveal(w.id);
-                    }}
-                  >
-                    ↗
-                  </button>
-                  <button
-                    type="button"
                     className={'wss-hide' + (hidden ? ' wss-hide-on' : '')}
                     data-id={w.id}
                     title={hidden ? '取消隐藏' : '隐藏这张壁纸'}
@@ -1005,34 +994,10 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
             />
             <span className="wss-field-hint">steamapps/common/wallpaper_engine（读 WE 内置纹理；可先留空）</span>
           </label>
-          <label className="wss-field">
-            <span className="wss-field-label">自定义媒体（可选）</span>
-            <input
-              className="wss-dir-media"
-              value={customMediaPath}
-              placeholder="例如 E:/Pictures/Wallpapers（文件夹或单个视频文件）"
-              onChange={(e) => {
-                customMediaPathRef.current = e.target.value;
-                setCustomMediaPath(e.target.value);
-                setMediaProbe(null); // 路径已变：旧校验结论对应的是另一条路径，立即撤掉
-              }}
-            />
-            <span className="wss-field-hint">
-              本机绝对路径；文件夹只扫描一层，里面的每个图片/视频各算一张壁纸（不复制文件）
-            </span>
-          </label>
           <div className="wss-dir-actions">
             <button type="button" className="wss-save-dirs" onClick={saveDirs}>保存路径</button>
             <button type="button" className="wss-probe" onClick={runProbe} disabled={probing}>{probing ? '探测中…' : '自动探测'}</button>
-            <button type="button" className="wss-probe-media" onClick={runMediaProbe} disabled={mediaProbing}>
-              {mediaProbing ? '校验中…' : '校验路径'}
-            </button>
           </div>
-          {mediaProbe && (
-            <p className="wss-media-probe-result" data-tone={mediaProbe.ok ? 'ok' : 'danger'}>
-              {localProbeText(mediaProbe)}
-            </p>
-          )}
           {probe && (
             <div className="wss-probe-result">
               <h5 className="wss-subtitle">探测到的壁纸目录</h5>
