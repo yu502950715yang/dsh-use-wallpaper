@@ -1,5 +1,5 @@
 import type { ClientSettings } from './types.js';
-import type { WallpaperInfo, ProbeResult } from '../shared/types.js';
+import type { WallpaperInfo, ProbeResult, LocalMediaProbe } from '../shared/types.js';
 import { type WallpaperPropertiesResponse } from './wallpaper-properties.js';
 import type { HealthSnapshot } from './render-health.js';
 import type { MediaIntegrationStatus } from '../shared/media.js';
@@ -16,6 +16,8 @@ export interface WallpaperSettingsSectionProps {
     }) => Promise<WallpaperInfo[]>;
     /** 自动探测候选路径（默认 GET /wallpapers/probe） */
     fetchProbe?: () => Promise<ProbeResult>;
+    /** 校验自定义媒体路径（默认 GET /wallpapers/local/probe） */
+    fetchLocalProbe?: (path: string) => Promise<LocalMediaProbe>;
     /** 拉取当前 scene 壁纸的用户属性（默认 GET /wallpapers/properties） */
     fetchProperties?: (id: string) => Promise<WallpaperPropertiesResponse>;
     /** 切换/取消壁纸（index.ts 注入 controller.select，空 id = 取消） */

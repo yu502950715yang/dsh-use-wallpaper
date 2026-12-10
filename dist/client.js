@@ -3036,6 +3036,15 @@ body[data-ds-dark-theme] .wss-details{background:var(--we-surface);border-color:
 .wbs-message[data-tone="danger"]{color:var(--we-danger)}
 @container (max-width:520px){.wbs-current{flex-direction:column;align-items:stretch}.wbs-current-thumb{width:100%;flex:none;aspect-ratio:21/9}.wbs-wallpaper-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wbs-fit-grid{grid-template-columns:minmax(0,1fr)}.wbs-hero{flex-direction:column;align-items:stretch}.wbs-switch{align-self:flex-start}}
 @media (prefers-reduced-motion:reduce){.we-tab,.wbs-source,.wbs-fit-card,.wbs-row button,.wbs-preview,.wbs-switch-track,.wbs-switch-track::before{transition:none}}
+/* \u81EA\u5B9A\u4E49\u5A92\u4F53\uFF08Task 6\uFF09\uFF1A\u5361\u7247\u53F3\u4E0B\u300C\u672C\u5730\u300D\u89D2\u6807 + \u6821\u9A8C\u7ED3\u8BBA\u884C\uFF08ok/danger \u4E24\u6863\u8272\uFF09 */
+.wss-thumb-media .wss-local-tag{position:absolute;right:4px;bottom:4px;padding:1px 5px;border-radius:6px;font-size:10px;line-height:1.4;background:rgba(0,0,0,.55);color:#fff;pointer-events:none}
+.wss-media-probe-result{margin:0;font-size:11px;line-height:1.5}
+.wss-media-probe-result[data-tone="ok"]{color:var(--wp-accent)}
+.wss-media-probe-result[data-tone="danger"]{color:#e5484d}
+/* \u6821\u9A8C\u8DEF\u5F84\u6309\u94AE\u590D\u7528\u65E2\u6709\u9762\u677F\u6309\u94AE\u89C2\u611F\uFF08\u65B0\u7C7B\u4E0D\u8FDB\u65E2\u6709\u5206\u7EC4\uFF0C\u907F\u514D\u6539\u52A8\u65E2\u6709\u89C4\u5219\u6587\u672C\uFF09 */
+.wss-probe-media{border:1px solid var(--dsw-alias-border-l2,var(--wp-panel-border));background:transparent;color:var(--dsw-alias-label-primary,var(--wp-text));border-radius:8px;min-height:32px;padding:7px 13px;font:inherit;font-size:12px;font-weight:550;cursor:pointer}
+.wss-probe-media:hover{background:rgba(127,127,127,.12)}
+.wss-probe-media:focus-visible{outline:2px solid var(--wp-accent);outline-offset:2px}
 `;
 var WALLPAPER_CSS = CSS;
 function injectWallpaperStyles() {
@@ -3258,6 +3267,8 @@ var WALLPAPER_ROUTES = {
   list: `${WALLPAPER_PREFIX}/list`,
   /** prefix */
   media: `${WALLPAPER_PREFIX}/media`,
+  /** prefix（自定义媒体：probe 校验 + <id>/file 读取） */
+  local: `${WALLPAPER_PREFIX}/local`,
   /** prefix */
   scene: `${WALLPAPER_PREFIX}/scene`,
   /** prefix */
@@ -3296,6 +3307,9 @@ function mediaFileUrl(id) {
 }
 function mediaPreviewUrl(id) {
   return `${WALLPAPER_ROUTES.media}/${enc(id)}/preview`;
+}
+function localMediaProbeUrl(path) {
+  return `${WALLPAPER_ROUTES.local}/probe?path=${enc(path)}`;
 }
 function resolveWebEntryPath(file) {
   const raw = typeof file === "string" ? file.trim().replace(/\\/g, "/") : "";
@@ -3453,6 +3467,7 @@ var DEFAULTS = {
   selectedWallpaperId: "",
   wallpaperDir: "",
   weAssetsDir: "",
+  customMediaPath: "",
   overlayOpacity: 0.35,
   blurEnabled: false,
   blurRadius: 12,
@@ -4423,6 +4438,18 @@ async function defaultFetchWallpapers(opts) {
 async function defaultFetchProbe() {
   return (await fetch(WALLPAPER_ROUTES.probe)).json();
 }
+async function defaultFetchLocalProbe(path) {
+  return (await fetch(localMediaProbeUrl(path))).json();
+}
+function localProbeText(p) {
+  if (p.ok) {
+    if (!p.isDir) return `\u5355\u4E2A\u6587\u4EF6 \xB7 ${p.kind === "image" ? "\u56FE\u7247" : "\u89C6\u9891"}\uFF08${p.ext.toUpperCase()}\uFF09`;
+    return `\u6587\u4EF6\u5939 \xB7 \u627E\u5230 ${p.imageCount} \u4E2A\u56FE\u7247\u3001${p.videoCount} \u4E2A\u89C6\u9891`;
+  }
+  if (p.error === "not-absolute") return "\u8BF7\u586B\u7EDD\u5BF9\u8DEF\u5F84\uFF08\u4F8B\u5982 D:/Pictures/Wallpapers\uFF09";
+  if (p.error === "not-found") return "\u8DEF\u5F84\u4E0D\u5B58\u5728\u6216\u6CA1\u6709\u8BFB\u53D6\u6743\u9650";
+  return "\u6587\u4EF6\u5939\u91CC\u6CA1\u6709\u652F\u6301\u7684\u56FE\u7247\u6216\u89C6\u9891\uFF08\u53EA\u626B\u63CF\u4E00\u5C42\uFF1Ajpg/jpeg/png/webp/gif/avif\u3001mp4/webm/mov/m4v/ogv\uFF09";
+}
 var currentBus = null;
 function setPanelBus(bus) {
   currentBus = bus;
@@ -4572,6 +4599,7 @@ function WallpaperSettingsSection(props) {
   const writeSettings = props.writeSettings ?? writeClientSettings;
   const fetchWallpapers = props.fetchWallpapers ?? defaultFetchWallpapers;
   const fetchProbe = props.fetchProbe ?? defaultFetchProbe;
+  const fetchLocalProbe = props.fetchLocalProbe ?? defaultFetchLocalProbe;
   const fetchProperties = props.fetchProperties ?? fetchWallpaperProperties;
   const onSelect = props.onSelect ?? getPanelBus().get().onSelect ?? (() => {
   });
@@ -4587,6 +4615,9 @@ function WallpaperSettingsSection(props) {
   const dirsInitialized = (0, import_react.useRef)(false);
   const [wallpaperDir, setWallpaperDir] = (0, import_react.useState)("");
   const [weAssetsDir, setWeAssetsDir] = (0, import_react.useState)("");
+  const [customMediaPath, setCustomMediaPath] = (0, import_react.useState)("");
+  const [mediaProbe, setMediaProbe] = (0, import_react.useState)(null);
+  const [mediaProbing, setMediaProbing] = (0, import_react.useState)(false);
   const [message, setMessage] = (0, import_react.useState)("");
   const [health, setHealth] = (0, import_react.useState)(props.health ?? null);
   const [mediaFailure, setMediaFailure] = (0, import_react.useState)(getPanelBus().get().media?.get() ?? null);
@@ -4651,6 +4682,7 @@ function WallpaperSettingsSection(props) {
       setWallpapers(list);
       setWallpaperDir(s.wallpaperDir || "");
       setWeAssetsDir(s.weAssetsDir || "");
+      setCustomMediaPath(s.customMediaPath || "");
     })();
     return () => {
       alive = false;
@@ -4770,13 +4802,22 @@ function WallpaperSettingsSection(props) {
     onReselect(selectedId);
   }, [cancelCommit, onReselect, selectedId, setPropertyValue]);
   const saveDirs = (0, import_react.useCallback)(() => {
-    void writeSettings({ wallpaperDir: wallpaperDir.trim(), weAssetsDir: weAssetsDir.trim() }).then((ok) => setMessage(ok === false ? "\u4FDD\u5B58\u5931\u8D25\uFF1A\u8BBE\u7F6E\u672A\u5199\u5165\uFF08\u8BE6\u89C1\u63A7\u5236\u53F0\uFF09" : "\u8DEF\u5F84\u5DF2\u4FDD\u5B58"));
-  }, [wallpaperDir, weAssetsDir, writeSettings]);
+    void writeSettings({
+      wallpaperDir: wallpaperDir.trim(),
+      weAssetsDir: weAssetsDir.trim(),
+      customMediaPath: customMediaPath.trim()
+    }).then((ok) => setMessage(ok === false ? "\u4FDD\u5B58\u5931\u8D25\uFF1A\u8BBE\u7F6E\u672A\u5199\u5165\uFF08\u8BE6\u89C1\u63A7\u5236\u53F0\uFF09" : "\u8DEF\u5F84\u5DF2\u4FDD\u5B58"));
+  }, [wallpaperDir, weAssetsDir, customMediaPath, writeSettings]);
   const runProbe = (0, import_react.useCallback)(() => {
     setMessage("");
     setProbing(true);
     void fetchProbe().then(setProbe).catch(() => setMessage("\u81EA\u52A8\u63A2\u6D4B\u5931\u8D25")).finally(() => setProbing(false));
   }, [fetchProbe]);
+  const runMediaProbe = (0, import_react.useCallback)(() => {
+    setMediaProbe(null);
+    setMediaProbing(true);
+    void fetchLocalProbe(customMediaPath.trim()).then(setMediaProbe).catch(() => setMediaProbe({ ok: false, error: "not-found" })).finally(() => setMediaProbing(false));
+  }, [customMediaPath, fetchLocalProbe]);
   const adopt = (0, import_react.useCallback)((path, key) => {
     void writeSettings({ [key]: path }).then((ok) => {
       if (ok === false) {
@@ -5006,8 +5047,9 @@ function WallpaperSettingsSection(props) {
                 onClick: () => select(w.id),
                 children: [
                   /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "wss-thumb-media", children: [
-                    w.previewUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", { src: w.previewUrl, alt: w.title, loading: "lazy" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "wss-no-preview", children: "\u65E0\u9884\u89C8" }),
+                    w.previewUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", { src: w.previewUrl, alt: w.title, loading: "lazy" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "wss-no-preview", children: w.source === "custom" && w.type === "video" ? "\u89C6\u9891" : "\u65E0\u9884\u89C8" }),
                     /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "wss-badge", children: w.type.toUpperCase() }),
+                    w.source === "custom" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "wss-local-tag", children: "\u672C\u5730" }),
                     selected && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "wss-check", "aria-hidden": "true", children: "\u2713" })
                   ] }),
                   /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "wss-thumb-title", children: w.title })
@@ -5096,10 +5138,28 @@ function WallpaperSettingsSection(props) {
                   ),
                   /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "wss-field-hint", children: "steamapps/common/wallpaper_engine\uFF08\u8BFB WE \u5185\u7F6E\u7EB9\u7406\uFF1B\u53EF\u5148\u7559\u7A7A\uFF09" })
                 ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { className: "wss-field", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "wss-field-label", children: "\u81EA\u5B9A\u4E49\u5A92\u4F53\uFF08\u53EF\u9009\uFF09" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+                    "input",
+                    {
+                      className: "wss-dir-media",
+                      value: customMediaPath,
+                      placeholder: "\u4F8B\u5982 E:/Pictures/Wallpapers\uFF08\u6587\u4EF6\u5939\u6216\u5355\u4E2A\u89C6\u9891\u6587\u4EF6\uFF09",
+                      onChange: (e) => {
+                        setCustomMediaPath(e.target.value);
+                        setMediaProbe(null);
+                      }
+                    }
+                  ),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "wss-field-hint", children: "\u672C\u673A\u7EDD\u5BF9\u8DEF\u5F84\uFF1B\u6587\u4EF6\u5939\u53EA\u626B\u63CF\u4E00\u5C42\uFF0C\u91CC\u9762\u7684\u6BCF\u4E2A\u56FE\u7247/\u89C6\u9891\u5404\u7B97\u4E00\u5F20\u58C1\u7EB8\uFF08\u4E0D\u590D\u5236\u6587\u4EF6\uFF09" })
+                ] }),
                 /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wss-dir-actions", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "wss-save-dirs", onClick: saveDirs, children: "\u4FDD\u5B58\u8DEF\u5F84" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "wss-probe", onClick: runProbe, disabled: probing, children: probing ? "\u63A2\u6D4B\u4E2D\u2026" : "\u81EA\u52A8\u63A2\u6D4B" })
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "wss-probe", onClick: runProbe, disabled: probing, children: probing ? "\u63A2\u6D4B\u4E2D\u2026" : "\u81EA\u52A8\u63A2\u6D4B" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "wss-probe-media", onClick: runMediaProbe, disabled: mediaProbing, children: mediaProbing ? "\u6821\u9A8C\u4E2D\u2026" : "\u6821\u9A8C\u8DEF\u5F84" })
                 ] }),
+                mediaProbe && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "wss-media-probe-result", "data-tone": mediaProbe.ok ? "ok" : "danger", children: localProbeText(mediaProbe) }),
                 probe && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wss-probe-result", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h5", { className: "wss-subtitle", children: "\u63A2\u6D4B\u5230\u7684\u58C1\u7EB8\u76EE\u5F55" }),
                   probe.workshop.map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wss-candidate", "data-kind": "workshop", children: [
@@ -6689,8 +6749,11 @@ function resolveBackground(info) {
   if ((info.type === "scene" || info.type === "preset" || info.type === "unknown") && info.hasScene) {
     return { kind: "scene", wallpaperId: info.id, sceneEntry: info.sceneEntry ?? "scene.json" };
   }
-  if (info.type === "video" && info.file) {
-    return { kind: "video", url: mediaFileUrl(info.id), hasAudio: info.hasAudio };
+  if (info.type === "video" && (info.file || info.fileUrl)) {
+    return { kind: "video", url: info.fileUrl ?? mediaFileUrl(info.id), hasAudio: info.hasAudio };
+  }
+  if (info.type === "image" && info.fileUrl) {
+    return { kind: "image", url: info.fileUrl, kenBurns: true };
   }
   if (info.type === "web") {
     return { kind: "web", url: webWallpaperUrl(info.id, info.file) };
@@ -39706,7 +39769,7 @@ var SOFT_RETRY_DELAY_MS = 3e3;
 var TEARDOWN_KEY = "__wpEngineTeardown";
 var bootstrapLogged = false;
 function videoWallpaperId(url) {
-  const m = /\/wallpapers\/media\/([^/]+)\/file/.exec(url);
+  const m = /\/wallpapers\/(?:media|local)\/([^/]+)\/file/.exec(url);
   if (!m) return url;
   try {
     return decodeURIComponent(m[1]);

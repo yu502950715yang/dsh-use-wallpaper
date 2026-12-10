@@ -187,6 +187,7 @@ dsh plugin --profile web add link:E:/code/dsh-use-wallpaper
 | `selectedWallpaperId` | 空 | 选中的壁纸（空 = 恢复 DSH 默认背景） |
 | `wallpaperDir` | 空 | Steam workshop 壁纸目录 |
 | `weAssetsDir` | 空 | Wallpaper Engine 安装目录（读内置粒子/效果纹理） |
+| `customMediaPath` | `''` | 自定义图片/视频的绝对路径（文件或文件夹）。文件夹只扫描一层，每个媒体文件各算一张壁纸；`''` = 未配置 |
 | `overlayOpacity` | `0.35` | 壁纸层上方遮罩的不透明度；面板「壁纸画面」卡可调 |
 | `blurEnabled` / `blurRadius` | `false` / `12` | 背景模糊与半径；面板「壁纸画面」卡可调，半径拖到 0 会自动关掉开关 |
 | `chatGlassEnabled` | `false` | 内容区毛玻璃：给 920px 消息列与面板页（自动化任务等）内容列加一层玻璃（壁纸不压暗）；面板「内容区」卡可调 |
@@ -437,12 +438,13 @@ pnpm run e2e:compare    # A/B 截图逐像素对拍（零回归验收）
 
 ## 🔐 数据与隐私
 
-本插件**不联网、无遥测、不上传任何数据**。落盘只有两处：
+本插件**不联网、无遥测、不上传任何数据**。落盘只有两处（外加一处**只读**的用户自选路径）：
 
 | 数据 | 位置 | 内容与清理 |
 |---|---|---|
 | 首帧抓帧缓存 | `~/.dsh-use-wallpaper/frames/<壁纸id>.png`（设 `DSH_USE_WALLPAPER_DATA_DIR` 可改根目录） | scene 首帧成功后的截图，供降级链回退；单张 ≤12MB、最多 200 张（按修改时间淘汰最旧）；随时可删，删了下次渲染成功会重新抓 |
 | 浏览器本地状态 | localStorage：`we:fav` / `we:hidden` / `we:recent` / `we:userprop:<壁纸id>:<key>` / `we:renderfail:<壁纸id>` / `we:setup-tip` | 收藏 / 隐藏 / 最近使用 / 用户属性 / 渲染失败记忆；随站点数据清除 |
+| 自定义媒体（可选） | **不落盘**：只读取用户填在 `customMediaPath` 的路径 | 图片/视频不复制、不改名；清空该配置即停止读取；文件由用户自己管理 |
 
 设置本身写在 profile `cordis.patch.yml` 的 `dsh-wallpaper-engine` 条目 `config` 里（见「配置项」）。
 

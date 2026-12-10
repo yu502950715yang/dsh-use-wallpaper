@@ -24,6 +24,8 @@ export interface ClientSettings {
     selectedWallpaperId: string;
     wallpaperDir: string;
     weAssetsDir: string;
+    /** 自定义媒体路径（文件或文件夹的绝对路径）；空串 = 未配置。 */
+    customMediaPath: string;
     overlayOpacity: number;
     blurEnabled: boolean;
     blurRadius: number;

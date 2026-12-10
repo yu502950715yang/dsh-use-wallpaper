@@ -3,6 +3,7 @@ export declare const WallpaperSettingsSchema: z<Schemastery.ObjectS<NoInfer<{
     selectedWallpaperId: z<string, string, "defined">;
     wallpaperDir: z<string, string, "defined">;
     weAssetsDir: z<string, string, "defined">;
+    customMediaPath: z<string, string, "defined">;
     overlayOpacity: z<number, number, "defined">;
     blurEnabled: z<boolean, boolean, "defined">;
     blurRadius: z<number, number, "defined">;
@@ -43,6 +44,7 @@ export declare const WallpaperSettingsSchema: z<Schemastery.ObjectS<NoInfer<{
     selectedWallpaperId: z<string, string, "defined">;
     wallpaperDir: z<string, string, "defined">;
     weAssetsDir: z<string, string, "defined">;
+    customMediaPath: z<string, string, "defined">;
     overlayOpacity: z<number, number, "defined">;
     blurEnabled: z<boolean, boolean, "defined">;
     blurRadius: z<number, number, "defined">;
@@ -84,6 +86,7 @@ export declare const Config: z<NoInfer<Schemastery.ObjectS<NoInfer<{
     selectedWallpaperId: z<string, string, "defined">;
     wallpaperDir: z<string, string, "defined">;
     weAssetsDir: z<string, string, "defined">;
+    customMediaPath: z<string, string, "defined">;
     overlayOpacity: z<number, number, "defined">;
     blurEnabled: z<boolean, boolean, "defined">;
     blurRadius: z<number, number, "defined">;
@@ -124,6 +127,7 @@ export declare const Config: z<NoInfer<Schemastery.ObjectS<NoInfer<{
     selectedWallpaperId: z<string, string, "defined">;
     wallpaperDir: z<string, string, "defined">;
     weAssetsDir: z<string, string, "defined">;
+    customMediaPath: z<string, string, "defined">;
     overlayOpacity: z<number, number, "defined">;
     blurEnabled: z<boolean, boolean, "defined">;
     blurRadius: z<number, number, "defined">;
