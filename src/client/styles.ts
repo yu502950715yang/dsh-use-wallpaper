@@ -832,6 +832,9 @@ body[data-ds-dark-theme] .wss-details{background:var(--we-surface);border-color:
 @media (prefers-reduced-motion:reduce){.we-tab,.wbs-source,.wbs-fit-card,.wbs-row button,.wbs-preview,.wbs-switch-track,.wbs-switch-track::before{transition:none}}
 /* 自定义媒体（Task 6）：卡片右下「本地」角标 + 校验结论行（ok/danger 两档色） */
 .wss-thumb-media .wss-local-tag{position:absolute;right:4px;bottom:4px;padding:1px 5px;border-radius:6px;font-size:10px;line-height:1.4;background:rgba(0,0,0,.55);color:#fff;pointer-events:none}
+/* 本地视频缩略图：<video> 直接显示首帧（浏览器解码，host 不参与） */
+.wss-thumb-video{position:absolute;inset:0;display:block;background:#000}
+.wss-thumb-video video{width:100%;height:100%;object-fit:cover;display:block}
 /* 我的媒体：壁纸库顶部的一条状态栏（自己的图片/视频，只引用不复制） */
 .wss-my-media{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;margin:0 0 10px;padding:10px 12px;border:1px solid var(--we-border,var(--wp-panel-border));border-radius:10px;background:var(--we-surface-2,rgba(127,127,127,.06))}
 .wss-my-media[data-configured="false"]{border-style:dashed}

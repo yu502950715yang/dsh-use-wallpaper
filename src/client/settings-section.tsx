@@ -271,6 +271,33 @@ function hexToColorTriplet(hex: string): string {
   return `${component(0)} ${component(1)} ${component(2)}`;
 }
 
+/**
+ * 本地视频卡片的缩略图：让浏览器自己解码到第 1 秒显示首帧。
+ * 只给「进入视口附近」的卡片真正加载（IntersectionObserver），否则上百个视频会同时解码。
+ * 无 IntersectionObserver 的环境直接加载（失败开放：宁可多解一张，也不要空白格子）。
+ */
+function LazyVideoThumb({ src, title }: { src: string; title: string }): JSX.Element {
+  const holder = useRef<HTMLSpanElement | null>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const el = holder.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      setVisible(true);
+      observer.disconnect();
+    }, { rootMargin: '120px' });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <span className="wss-thumb-video" ref={holder} data-title={title}>
+      {visible && <video src={`${src}#t=1`} muted playsInline preload="metadata" />}
+    </span>
+  );
+}
+
 export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): JSX.Element {
   const fetchSettings = props.fetchSettings ?? readClientSettings;
   const writeSettings = props.writeSettings ?? writeClientSettings;
@@ -903,9 +930,9 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
                   <span className="wss-thumb-media">
                     {w.previewUrl
                       ? <img src={w.previewUrl} alt={w.title} loading="lazy" />
-                      : <span className="wss-no-preview">
-                          {w.source === 'custom' && w.type === 'video' ? '视频' : '无预览'}
-                        </span>}
+                      : w.type === 'video' && w.fileUrl
+                        ? <LazyVideoThumb src={w.fileUrl} title={w.title} />
+                        : <span className="wss-no-preview">无预览</span>}
                     <span className="wss-badge">{w.type.toUpperCase()}</span>
                     {w.source === 'custom' && <span className="wss-local-tag">本地</span>}
                     {selected && <span className="wss-check" aria-hidden="true">✓</span>}

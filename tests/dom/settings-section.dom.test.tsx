@@ -1914,3 +1914,39 @@ describe('壁纸库里的「＋ 文件夹 / ＋ 文件」', () => {
     expect(container.textContent).toContain('没扫描到');
   });
 });
+
+describe('本地视频首帧预览', () => {
+  const CUSTOM_VIDEO = {
+    id: 'local-v9', title: '我的片头', type: 'video', source: 'custom',
+    previewUrl: '', fileUrl: '/wallpapers/local/local-v9/file', hasScene: false, hasPreviewGif: false,
+  };
+
+  it('自定义视频卡片用 <video> 显示首帧（带 #t= 片段定位到非 0 秒）', async () => {
+    mount({ fetchWallpapers: async () => [CUSTOM_VIDEO] as any });
+    await flush();
+    const video = container.querySelector('.wss-thumb-media video') as HTMLVideoElement | null;
+    expect(video).not.toBeNull();
+    expect(video!.getAttribute('src')).toBe('/wallpapers/local/local-v9/file#t=1');
+    expect(video!.muted).toBe(true);
+    expect(video!.hasAttribute('controls')).toBe(false);
+  });
+
+  it('workshop 视频仍用 preview 图（不额外渲染 video，避免双重解码）', async () => {
+    mount(); // WALLPAPERS 里 id=2 是 workshop 视频，previewUrl=/p2
+    await flush();
+    expect(container.querySelector('.wss-thumb-media video')).toBeNull();
+    const card = container.querySelector('[data-id="2"]')!;
+    expect(card.querySelector('img')!.getAttribute('src')).toBe('/p2');
+  });
+
+  it('既没有 preview 也没有 fileUrl 的条目仍显示「无预览」占位', async () => {
+    mount({
+      fetchWallpapers: async () => [
+        { id: 'we-x', title: 'X', type: 'video', hasScene: false, hasPreviewGif: false, previewUrl: '' },
+      ] as any,
+    });
+    await flush();
+    expect(container.querySelector('.wss-thumb-media video')).toBeNull();
+    expect(container.querySelector('.wss-no-preview')!.textContent).toBe('无预览');
+  });
+});

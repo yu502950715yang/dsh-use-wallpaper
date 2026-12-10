@@ -3038,6 +3038,9 @@ body[data-ds-dark-theme] .wss-details{background:var(--we-surface);border-color:
 @media (prefers-reduced-motion:reduce){.we-tab,.wbs-source,.wbs-fit-card,.wbs-row button,.wbs-preview,.wbs-switch-track,.wbs-switch-track::before{transition:none}}
 /* \u81EA\u5B9A\u4E49\u5A92\u4F53\uFF08Task 6\uFF09\uFF1A\u5361\u7247\u53F3\u4E0B\u300C\u672C\u5730\u300D\u89D2\u6807 + \u6821\u9A8C\u7ED3\u8BBA\u884C\uFF08ok/danger \u4E24\u6863\u8272\uFF09 */
 .wss-thumb-media .wss-local-tag{position:absolute;right:4px;bottom:4px;padding:1px 5px;border-radius:6px;font-size:10px;line-height:1.4;background:rgba(0,0,0,.55);color:#fff;pointer-events:none}
+/* \u672C\u5730\u89C6\u9891\u7F29\u7565\u56FE\uFF1A<video> \u76F4\u63A5\u663E\u793A\u9996\u5E27\uFF08\u6D4F\u89C8\u5668\u89E3\u7801\uFF0Chost \u4E0D\u53C2\u4E0E\uFF09 */
+.wss-thumb-video{position:absolute;inset:0;display:block;background:#000}
+.wss-thumb-video video{width:100%;height:100%;object-fit:cover;display:block}
 /* \u6211\u7684\u5A92\u4F53\uFF1A\u58C1\u7EB8\u5E93\u9876\u90E8\u7684\u4E00\u6761\u72B6\u6001\u680F\uFF08\u81EA\u5DF1\u7684\u56FE\u7247/\u89C6\u9891\uFF0C\u53EA\u5F15\u7528\u4E0D\u590D\u5236\uFF09 */
 .wss-my-media{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;margin:0 0 10px;padding:10px 12px;border:1px solid var(--we-border,var(--wp-panel-border));border-radius:10px;background:var(--we-surface-2,rgba(127,127,127,.06))}
 .wss-my-media[data-configured="false"]{border-style:dashed}
@@ -4630,6 +4633,26 @@ function hexToColorTriplet(hex) {
   };
   return `${component(0)} ${component(1)} ${component(2)}`;
 }
+function LazyVideoThumb({ src, title }) {
+  const holder = (0, import_react.useRef)(null);
+  const [visible, setVisible] = (0, import_react.useState)(false);
+  (0, import_react.useEffect)(() => {
+    const el = holder.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      setVisible(true);
+      observer.disconnect();
+    }, { rootMargin: "120px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "wss-thumb-video", ref: holder, "data-title": title, children: visible && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", { src: `${src}#t=1`, muted: true, playsInline: true, preload: "metadata" }) });
+}
 function WallpaperSettingsSection(props) {
   const fetchSettings = props.fetchSettings ?? readClientSettings;
   const writeSettings = props.writeSettings ?? writeClientSettings;
@@ -5173,7 +5196,7 @@ function WallpaperSettingsSection(props) {
                 onClick: () => select(w.id),
                 children: [
                   /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "wss-thumb-media", children: [
-                    w.previewUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", { src: w.previewUrl, alt: w.title, loading: "lazy" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "wss-no-preview", children: w.source === "custom" && w.type === "video" ? "\u89C6\u9891" : "\u65E0\u9884\u89C8" }),
+                    w.previewUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", { src: w.previewUrl, alt: w.title, loading: "lazy" }) : w.type === "video" && w.fileUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LazyVideoThumb, { src: w.fileUrl, title: w.title }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "wss-no-preview", children: "\u65E0\u9884\u89C8" }),
                     /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "wss-badge", children: w.type.toUpperCase() }),
                     w.source === "custom" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "wss-local-tag", children: "\u672C\u5730" }),
                     selected && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "wss-check", "aria-hidden": "true", children: "\u2713" })
