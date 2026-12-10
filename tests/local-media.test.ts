@@ -133,6 +133,15 @@ describe('probeLocalMedia', () => {
   });
 });
 
+describe('本地路径输入校验', () => {
+  it('UNC 与网络绝对路径被拒（防宿主发起 SMB/NTLM 连接）', () => {
+    for (const bad of ['\\\\host\\share', '//host/share', '/\\host/share', '\\/host/share']) {
+      expect(scanLocalMedia(bad)).toEqual([]);
+      expect(probeLocalMedia(bad)).toEqual({ ok: false, error: 'not-absolute' });
+    }
+  });
+});
+
 describe('createLocalMediaIndex', () => {
   it('resolve 能按 id 取回绝对路径；未知 id 回 null', () => {
     const dir = makeDir();

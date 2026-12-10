@@ -48,9 +48,18 @@ function entryOf(absPath: string): LocalMediaEntry | null {
   return { info, absPath };
 }
 
+// UNC / 网络路径（`\\host\share`、`//host/share` 及 `/\`、`\/` 混合变体）会让宿主发起
+// SMB/NTLM 连接，对黑洞 UNC 的同步 stat 还会阻塞事件循环；判据与 routes.ts 的
+// resolveBootVideoPath 一致（host 各入口自己校验自己的输入）。
+function isLocalAbsolutePath(raw: string): boolean {
+  if (!raw || raw.includes('\0')) return false;
+  const twoSeps = raw.length >= 2 && (raw[0] === '/' || raw[0] === '\\') && (raw[1] === '/' || raw[1] === '\\');
+  return !twoSeps && isAbsolute(raw);
+}
+
 function scanEntries(customPath: string): LocalMediaEntry[] {
   const raw = String(customPath ?? '').trim();
-  if (!raw || !isAbsolute(raw)) return [];
+  if (!isLocalAbsolutePath(raw)) return [];
   let stats;
   try { stats = statSync(raw); } catch { return []; }
   const abs = resolve(raw);
@@ -85,7 +94,7 @@ export function scanLocalMedia(customPath: string): WallpaperInfo[] {
 /** 路径校验：只回数量与结论，不回文件名。 */
 export function probeLocalMedia(customPath: string): LocalMediaProbe {
   const raw = String(customPath ?? '').trim();
-  if (!raw || !isAbsolute(raw)) return { ok: false, error: 'not-absolute' };
+  if (!isLocalAbsolutePath(raw)) return { ok: false, error: 'not-absolute' };
   let stats;
   try { stats = statSync(raw); } catch { return { ok: false, error: 'not-found' }; }
   const abs = resolve(raw);
