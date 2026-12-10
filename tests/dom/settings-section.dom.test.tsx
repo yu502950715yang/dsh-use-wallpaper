@@ -1918,3 +1918,60 @@ describe('打开所在目录', () => {
     expect(container.textContent).toContain('仅 Windows');
   });
 });
+
+describe('壁纸库里的「＋ 文件夹 / ＋ 文件」', () => {
+  const CUSTOM = [
+    { id: 'local-p1', title: 'P1', type: 'image', source: 'custom', previewUrl: '/x1', fileUrl: '/x1', hasScene: false, hasPreviewGif: false },
+  ];
+
+  it('壁纸库标题栏有两个选择按钮', async () => {
+    mount();
+    await flush();
+    expect(container.querySelector('.wss-pick-dir')).not.toBeNull();
+    expect(container.querySelector('.wss-pick-file')).not.toBeNull();
+  });
+
+  it('选文件夹后：写入 customMediaPath、强制刷新列表、提示张数', async () => {
+    const pickPath = vi.fn(async () => ({ ok: true as const, path: 'E:/Pictures/Wallpapers' }));
+    const writeSettings = vi.fn(async () => true);
+    const fetchWallpapers = vi.fn(async () => CUSTOM as any);
+    mount({ pickPath, writeSettings, fetchWallpapers });
+    await flush();
+    await act(async () => { (container.querySelector('.wss-pick-dir') as HTMLButtonElement).click(); });
+    await flush();
+    expect(pickPath).toHaveBeenCalledWith('dir');
+    expect(writeSettings).toHaveBeenCalledWith({ customMediaPath: 'E:/Pictures/Wallpapers' });
+    expect(fetchWallpapers).toHaveBeenCalledWith({ refresh: true });
+    expect(container.textContent).toContain('1 张');
+  });
+
+  it('选单个文件走 file 模式', async () => {
+    const pickPath = vi.fn(async () => ({ ok: true as const, path: 'E:/clips/a.mp4' }));
+    mount({ pickPath });
+    await flush();
+    await act(async () => { (container.querySelector('.wss-pick-file') as HTMLButtonElement).click(); });
+    await flush();
+    expect(pickPath).toHaveBeenCalledWith('file');
+  });
+
+  it('用户取消 → 不写设置，提示已取消', async () => {
+    const pickPath = vi.fn(async () => ({ ok: false as const, error: 'cancelled' as const }));
+    const writeSettings = vi.fn(async () => true);
+    mount({ pickPath, writeSettings });
+    await flush();
+    await act(async () => { (container.querySelector('.wss-pick-dir') as HTMLButtonElement).click(); });
+    await flush();
+    expect(writeSettings).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('已取消');
+  });
+
+  it('选到的路径里没有支持的媒体 → 明确说没扫到（而不是静默成功）', async () => {
+    const pickPath = vi.fn(async () => ({ ok: true as const, path: 'E:/empty' }));
+    const fetchWallpapers = vi.fn(async () => [] as any);
+    mount({ pickPath, fetchWallpapers });
+    await flush();
+    await act(async () => { (container.querySelector('.wss-pick-dir') as HTMLButtonElement).click(); });
+    await flush();
+    expect(container.textContent).toContain('没扫描到');
+  });
+});

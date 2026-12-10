@@ -3045,6 +3045,13 @@ body[data-ds-dark-theme] .wss-details{background:var(--we-surface);border-color:
 .wss-thumb-actions .wss-reveal{display:flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:7px;background:var(--wp-badge-bg);color:var(--wp-badge-fg);font:inherit;font-size:12px;line-height:1;cursor:pointer;backdrop-filter:blur(6px)}
 .wss-thumb-actions .wss-reveal:hover{filter:brightness(1.25)}
 .wss-thumb-actions .wss-reveal:focus-visible{outline:2px solid var(--wp-accent);outline-offset:2px}
+/* \u58C1\u7EB8\u5E93\u6807\u9898\u680F\u7684\u300C\uFF0B \u6587\u4EF6\u5939 / \uFF0B \u6587\u4EF6\u300D\uFF1A\u5F62\u6001\u5BF9\u9F50 .wss-probe\uFF0C\u4F46\u7528\u72EC\u7ACB\u7C7B\u540D\uFF08\u4E0D\u6C61\u67D3\u65E2\u6709\u9009\u62E9\u5668\uFF09 */
+.wss-pick-actions{display:flex;gap:6px;margin-left:auto}
+.wss-pick-actions button{border:1px solid var(--dsw-alias-border-l2,var(--wp-panel-border));background:transparent;color:var(--dsw-alias-label-primary,var(--wp-text));border-radius:8px;min-height:26px;padding:3px 9px;font:inherit;font-size:11px;font-weight:550;cursor:pointer;transition:background-color .15s ease}
+.wss-pick-actions button:hover{background:rgba(127,127,127,.12)}
+.wss-pick-actions button:active{transform:translateY(1px)}
+.wss-pick-actions button:focus-visible{outline:2px solid var(--wp-accent);outline-offset:2px}
+.wss-pick-actions button:disabled{opacity:.55;cursor:default;transform:none}
 /* \u6821\u9A8C\u8DEF\u5F84\u6309\u94AE\u590D\u7528\u65E2\u6709\u9762\u677F\u6309\u94AE\u89C2\u611F\uFF08\u65B0\u7C7B\u4E0D\u8FDB\u65E2\u6709\u5206\u7EC4\uFF0C\u907F\u514D\u6539\u52A8\u65E2\u6709\u89C4\u5219\u6587\u672C\uFF09 */
 .wss-probe-media{border:1px solid var(--dsw-alias-border-l2,var(--wp-panel-border));background:transparent;color:var(--dsw-alias-label-primary,var(--wp-text));border-radius:8px;min-height:32px;padding:7px 13px;font:inherit;font-size:12px;font-weight:550;cursor:pointer}
 .wss-probe-media:hover{background:rgba(127,127,127,.12)}
@@ -3275,6 +3282,8 @@ var WALLPAPER_ROUTES = {
   local: `${WALLPAPER_PREFIX}/local`,
   /** 打开壁纸所在目录（仅回环；id 查询参数，路径不接受） */
   reveal: `${WALLPAPER_PREFIX}/reveal`,
+  /** 弹系统对话框选路径（仅回环；mode=dir|file） */
+  pick: `${WALLPAPER_PREFIX}/pick`,
   /** prefix */
   scene: `${WALLPAPER_PREFIX}/scene`,
   /** prefix */
@@ -3319,6 +3328,9 @@ function localMediaProbeUrl(path) {
 }
 function wallpaperRevealUrl(id) {
   return `${WALLPAPER_ROUTES.reveal}?id=${enc(id)}`;
+}
+function wallpaperPickUrl(mode) {
+  return `${WALLPAPER_ROUTES.pick}?mode=${enc(mode)}`;
 }
 function resolveWebEntryPath(file) {
   const raw = typeof file === "string" ? file.trim().replace(/\\/g, "/") : "";
@@ -4462,6 +4474,19 @@ async function defaultRevealDir(id) {
     return "failed";
   }
 }
+async function defaultPickPath(mode) {
+  try {
+    const resp = await fetch(wallpaperPickUrl(mode));
+    const body = await resp.json().catch(() => null);
+    if (resp.ok && body?.ok) return { ok: true, path: String(body.path ?? "") };
+    if (resp.status === 501 || body?.error === "unsupported") return { ok: false, error: "unsupported" };
+    if (body?.error === "timeout") return { ok: false, error: "timeout" };
+    if (body?.error === "cancelled") return { ok: false, error: "cancelled" };
+    return { ok: false, error: "failed" };
+  } catch {
+    return { ok: false, error: "failed" };
+  }
+}
 function localProbeText(p) {
   if (p.ok) {
     if (!p.isDir) return `\u5355\u4E2A\u6587\u4EF6 \xB7 ${p.kind === "image" ? "\u56FE\u7247" : "\u89C6\u9891"}\uFF08${p.ext.toUpperCase()}\uFF09`;
@@ -4622,6 +4647,7 @@ function WallpaperSettingsSection(props) {
   const fetchProbe = props.fetchProbe ?? defaultFetchProbe;
   const fetchLocalProbe = props.fetchLocalProbe ?? defaultFetchLocalProbe;
   const revealDir = props.revealDir ?? defaultRevealDir;
+  const pickPathFn = props.pickPath ?? defaultPickPath;
   const fetchProperties = props.fetchProperties ?? fetchWallpaperProperties;
   const onSelect = props.onSelect ?? getPanelBus().get().onSelect ?? (() => {
   });
@@ -4641,6 +4667,7 @@ function WallpaperSettingsSection(props) {
   const customMediaPathRef = (0, import_react.useRef)(customMediaPath);
   const [mediaProbe, setMediaProbe] = (0, import_react.useState)(null);
   const [mediaProbing, setMediaProbing] = (0, import_react.useState)(false);
+  const [picking, setPicking] = (0, import_react.useState)(null);
   const [message, setMessage] = (0, import_react.useState)("");
   const [health, setHealth] = (0, import_react.useState)(props.health ?? null);
   const [mediaFailure, setMediaFailure] = (0, import_react.useState)(getPanelBus().get().media?.get() ?? null);
@@ -4856,6 +4883,36 @@ function WallpaperSettingsSection(props) {
       else setMessage("\u6253\u5F00\u76EE\u5F55\u5931\u8D25");
     });
   }, [revealDir]);
+  const pickAndAdd = (0, import_react.useCallback)((mode) => {
+    if (picking) return;
+    setPicking(mode);
+    setMessage("");
+    void pickPathFn(mode).then(async (r) => {
+      if (!r.ok) {
+        if (r.error === "cancelled") {
+          setMessage("\u5DF2\u53D6\u6D88\u9009\u62E9");
+          return;
+        }
+        setMessage(r.error === "unsupported" ? "\u5F53\u524D\u5E73\u53F0\u4E0D\u652F\u6301\u9009\u62E9\u5BF9\u8BDD\u6846\uFF08\u4EC5 Windows\uFF09" : r.error === "timeout" ? "\u9009\u62E9\u8D85\u65F6\uFF0C\u8BF7\u91CD\u8BD5" : "\u6253\u5F00\u9009\u62E9\u5BF9\u8BDD\u6846\u5931\u8D25");
+        return;
+      }
+      const written = await writeSettings({ customMediaPath: r.path });
+      if (written === false) {
+        setMessage("\u4FDD\u5B58\u5931\u8D25\uFF1A\u8BBE\u7F6E\u672A\u5199\u5165\uFF08\u8BE6\u89C1\u63A7\u5236\u53F0\uFF09");
+        return;
+      }
+      setCustomMediaPath(r.path);
+      setSettings((prev) => prev ? { ...prev, customMediaPath: r.path } : prev);
+      const list = await fetchWallpapers({ refresh: true }).catch(() => null);
+      if (!list) {
+        setMessage("\u8DEF\u5F84\u5DF2\u4FDD\u5B58\uFF0C\u4F46\u5237\u65B0\u58C1\u7EB8\u5217\u8868\u5931\u8D25");
+        return;
+      }
+      setWallpapers(list);
+      const count = list.filter((w) => w.source === "custom").length;
+      setMessage(count > 0 ? `\u5DF2\u6DFB\u52A0\uFF1A${r.path}\uFF08\u627E\u5230 ${count} \u5F20\uFF09` : `\u8DEF\u5F84\u5DF2\u4FDD\u5B58\uFF0C\u4F46\u6CA1\u626B\u63CF\u5230\u652F\u6301\u7684\u56FE\u7247/\u89C6\u9891\uFF1A${r.path}`);
+    }).finally(() => setPicking(null));
+  }, [picking, pickPathFn, writeSettings, fetchWallpapers]);
   const adopt = (0, import_react.useCallback)((path, key) => {
     void writeSettings({ [key]: path }).then((ok) => {
       if (ok === false) {
@@ -4988,6 +5045,30 @@ function WallpaperSettingsSection(props) {
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "wss-section-hint", children: [
             wallpapers.length,
             " \u5F20"
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "wss-pick-actions", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+              "button",
+              {
+                type: "button",
+                className: "wss-pick-dir",
+                onClick: () => pickAndAdd("dir"),
+                disabled: picking !== null,
+                title: "\u9009\u62E9\u4E00\u4E2A\u6587\u4EF6\u5939\uFF08\u53EA\u626B\u63CF\u4E00\u5C42\uFF09",
+                children: picking === "dir" ? "\u7B49\u5F85\u9009\u62E9\u2026" : "\uFF0B \u6587\u4EF6\u5939"
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+              "button",
+              {
+                type: "button",
+                className: "wss-pick-file",
+                onClick: () => pickAndAdd("file"),
+                disabled: picking !== null,
+                title: "\u9009\u62E9\u4E00\u4E2A\u56FE\u7247\u6216\u89C6\u9891\u6587\u4EF6",
+                children: picking === "file" ? "\u7B49\u5F85\u9009\u62E9\u2026" : "\uFF0B \u6587\u4EF6"
+              }
+            )
           ] })
         ] }),
         wallpapers.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wss-library-tools", children: [

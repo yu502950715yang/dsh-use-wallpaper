@@ -1,6 +1,7 @@
 import { type MediaSessionService } from './media-session.js';
 import { PkgReader } from './pkg-reader.js';
 import { type RevealResult } from './reveal.js';
+import { type PickMode, type PickResult } from './pick.js';
 export interface WallpaperRoutesOptions {
     /** 兼容旧调用：静态 wallpaperDir（无 state 时使用） */
     wallpaperDir?: string;
@@ -27,6 +28,8 @@ export interface WallpaperRoutesOptions {
     mediaSession?: MediaSessionService;
     /** 测试注入「打开目录」执行器（缺省 explorer.exe；单测绝不能真弹窗口）。 */
     reveal?: (dir: string) => RevealResult;
+    /** 测试注入「选择路径」执行器（缺省弹 PowerShell 对话框；单测绝不能真弹窗）。 */
+    pick?: (mode: PickMode) => Promise<PickResult>;
 }
 export declare const STREAM_ASSET_BYTES: number;
 export declare function createPkgReaderCache(opts?: {

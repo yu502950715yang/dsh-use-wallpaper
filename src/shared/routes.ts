@@ -11,6 +11,8 @@ export const WALLPAPER_ROUTES = {
   local: `${WALLPAPER_PREFIX}/local`,
   /** 打开壁纸所在目录（仅回环；id 查询参数，路径不接受） */
   reveal: `${WALLPAPER_PREFIX}/reveal`,
+  /** 弹系统对话框选路径（仅回环；mode=dir|file） */
+  pick: `${WALLPAPER_PREFIX}/pick`,
   /** prefix */
   scene: `${WALLPAPER_PREFIX}/scene`,
   /** prefix */
@@ -76,6 +78,11 @@ export function localMediaProbeUrl(path: string): string {
 /** 打开壁纸所在目录（只传 id，路径由 host 侧解析）。 */
 export function wallpaperRevealUrl(id: string): string {
   return `${WALLPAPER_ROUTES.reveal}?id=${enc(id)}`;
+}
+
+/** 弹系统对话框选路径（dir = 文件夹，file = 单个媒体文件）。 */
+export function wallpaperPickUrl(mode: 'dir' | 'file'): string {
+  return `${WALLPAPER_ROUTES.pick}?mode=${enc(mode)}`;
 }
 
 /**

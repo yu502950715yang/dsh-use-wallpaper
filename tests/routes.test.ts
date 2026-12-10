@@ -120,6 +120,7 @@ describe('registerWallpaperRoutes', () => {
     expect(captured).toEqual([
       { kind: 'prefix', path: '/wallpapers/local' },
       { kind: 'exact', path: '/wallpapers/reveal' },
+      { kind: 'exact', path: '/wallpapers/pick' },
       { kind: 'exact', path: '/wallpapers/list' },
       { kind: 'prefix', path: '/wallpapers/media' },
       { kind: 'exact', path: '/wallpapers/boot/local-video' },
@@ -1840,5 +1841,78 @@ describe('/wallpapers/reveal', () => {
     await routes.get('exact /wallpapers/reveal')!(loopbackReq('/wallpapers/reveal?id=w3'), res);
     expect(res.statusCode).toBe(500);
     expect(JSON.parse(String(res.body))).toEqual({ ok: false, error: 'failed' });
+  });
+});
+// ── /wallpapers/pick：弹系统对话框选路径 ──────────────────────────────────────────
+// 浏览器拿不到绝对路径，只能由 host 弹；执行器注入（单测不弹窗），取消/超时按 200+body 回。
+describe('/wallpapers/pick', () => {
+  function loopbackReq(url: string) {
+    return { url, socket: { remoteAddress: '127.0.0.1' }, headers: { host: '127.0.0.1:58769' } };
+  }
+  function mountPick(impl: (mode: string) => Promise<any>) {
+    const modes: string[] = [];
+    registerWallpaperRoutes(makeCtx(), {
+      state: { wallpaperDir: dir, weAssetsDir: '', customMediaPath: '' },
+      pick: (mode: string) => { modes.push(mode); return impl(mode); },
+    } as any);
+    return modes;
+  }
+
+  it('dir 模式返回选中路径', async () => {
+    const modes = mountPick(async () => ({ ok: true, path: 'E:/Pictures/Wallpapers' }));
+    const res = makeRes();
+    await routes.get('exact /wallpapers/pick')!(loopbackReq('/wallpapers/pick?mode=dir'), res);
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(String(res.body))).toEqual({ ok: true, path: 'E:/Pictures/Wallpapers' });
+    expect(modes).toEqual(['dir']);
+  });
+
+  it('file 模式透传到执行器', async () => {
+    const modes = mountPick(async () => ({ ok: true, path: 'E:/clips/a.mp4' }));
+    const res = makeRes();
+    await routes.get('exact /wallpapers/pick')!(loopbackReq('/wallpapers/pick?mode=file'), res);
+    expect(modes).toEqual(['file']);
+    expect(JSON.parse(String(res.body)).path).toBe('E:/clips/a.mp4');
+  });
+
+  it('mode 缺失或非法 → 按 dir 处理（默认值明确）', async () => {
+    const modes = mountPick(async () => ({ ok: false, error: 'cancelled' }));
+    const res = makeRes();
+    await routes.get('exact /wallpapers/pick')!(loopbackReq('/wallpapers/pick?mode=weird'), res);
+    expect(modes).toEqual(['dir']);
+  });
+
+  it('取消 → 200 + cancelled（不是错误码，面板按 body 给文案）', async () => {
+    mountPick(async () => ({ ok: false, error: 'cancelled' }));
+    const res = makeRes();
+    await routes.get('exact /wallpapers/pick')!(loopbackReq('/wallpapers/pick?mode=dir'), res);
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(String(res.body))).toEqual({ ok: false, error: 'cancelled' });
+  });
+
+  it('平台不支持 → 501', async () => {
+    mountPick(async () => ({ ok: false, error: 'unsupported' }));
+    const res = makeRes();
+    await routes.get('exact /wallpapers/pick')!(loopbackReq('/wallpapers/pick?mode=dir'), res);
+    expect(res.statusCode).toBe(501);
+  });
+
+  it('执行失败 → 500', async () => {
+    mountPick(async () => ({ ok: false, error: 'failed' }));
+    const res = makeRes();
+    await routes.get('exact /wallpapers/pick')!(loopbackReq('/wallpapers/pick?mode=dir'), res);
+    expect(res.statusCode).toBe(500);
+  });
+
+  it('非回环来源 → 403，且不弹对话框', async () => {
+    const modes = mountPick(async () => ({ ok: true, path: 'E:/x' }));
+    const res = makeRes();
+    await routes.get('exact /wallpapers/pick')!({
+      url: '/wallpapers/pick?mode=dir',
+      socket: { remoteAddress: '192.168.1.9' },
+      headers: { host: '127.0.0.1:58769' },
+    }, res);
+    expect(res.statusCode).toBe(403);
+    expect(modes).toEqual([]);
   });
 });

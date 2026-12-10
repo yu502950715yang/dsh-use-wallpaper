@@ -27,7 +27,7 @@ import { ROTATION_INTERVAL_OPTIONS, buildRotationPool, formatRotationInterval, n
 import { PLUGIN_VERSION } from './version.js';
 import { buildDiagnosticsText, copyText } from './diagnostics.js';
 import { checkEnvironment, detectWebGL2 } from './env-check.js';
-import { WALLPAPER_ROUTES, wallpaperListUrl, localMediaProbeUrl, wallpaperRevealUrl } from '../shared/routes.js';
+import { WALLPAPER_ROUTES, wallpaperListUrl, localMediaProbeUrl, wallpaperRevealUrl, wallpaperPickUrl } from '../shared/routes.js';
 
 export interface WallpaperSettingsSectionProps {
   /** 读取当前设置（默认 RPC settings.describe） */
@@ -42,6 +42,8 @@ export interface WallpaperSettingsSectionProps {
   fetchLocalProbe?: (path: string) => Promise<LocalMediaProbe>;
   /** 打开壁纸所在目录（默认 GET /wallpapers/reveal?id=）；返回结果用于面板提示 */
   revealDir?: (id: string) => Promise<RevealOutcome>;
+  /** 弹系统对话框选路径（默认 GET /wallpapers/pick?mode=）；取消/超时按结果码返回 */
+  pickPath?: (mode: 'dir' | 'file') => Promise<PickOutcome>;
   /** 拉取当前 scene 壁纸的用户属性（默认 GET /wallpapers/properties） */
   fetchProperties?: (id: string) => Promise<WallpaperPropertiesResponse>;
   /** 切换/取消壁纸（index.ts 注入 controller.select，空 id = 取消） */
@@ -83,6 +85,25 @@ async function defaultRevealDir(id: string): Promise<RevealOutcome> {
     return 'failed';
   } catch {
     return 'failed';
+  }
+}
+
+/** 「选择路径」的结果：取消/超时是正常动作，要和失败区分开。 */
+export type PickOutcome =
+  | { ok: true; path: string }
+  | { ok: false; error: 'cancelled' | 'unsupported' | 'timeout' | 'failed' };
+
+async function defaultPickPath(mode: 'dir' | 'file'): Promise<PickOutcome> {
+  try {
+    const resp = await fetch(wallpaperPickUrl(mode));
+    const body: any = await resp.json().catch(() => null);
+    if (resp.ok && body?.ok) return { ok: true, path: String(body.path ?? '') };
+    if (resp.status === 501 || body?.error === 'unsupported') return { ok: false, error: 'unsupported' };
+    if (body?.error === 'timeout') return { ok: false, error: 'timeout' };
+    if (body?.error === 'cancelled') return { ok: false, error: 'cancelled' };
+    return { ok: false, error: 'failed' };
+  } catch {
+    return { ok: false, error: 'failed' };
   }
 }
 
@@ -270,6 +291,7 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
   const fetchProbe = props.fetchProbe ?? defaultFetchProbe;
   const fetchLocalProbe = props.fetchLocalProbe ?? defaultFetchLocalProbe;
   const revealDir = props.revealDir ?? defaultRevealDir;
+  const pickPathFn = props.pickPath ?? defaultPickPath;
   const fetchProperties = props.fetchProperties ?? fetchWallpaperProperties;
   const onSelect = props.onSelect ?? getPanelBus().get().onSelect ?? (() => {});
   const onReselect = props.onReselect ?? getPanelBus().get().onReselect ?? (() => {});
@@ -289,6 +311,8 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
   const customMediaPathRef = useRef(customMediaPath);
   const [mediaProbe, setMediaProbe] = useState<LocalMediaProbe | null>(null);
   const [mediaProbing, setMediaProbing] = useState(false);
+  // 正在等待哪一个系统对话框（'dir' | 'file' | null）：对话框可能开很久，按钮要进等待态。
+  const [picking, setPicking] = useState<'dir' | 'file' | null>(null);
   const [message, setMessage] = useState('');
   const [health, setHealth] = useState<HealthSnapshot | null>(props.health ?? null);
   // 媒体失败（视频解码）：handler 由 index.ts 注册，提示条在其卡片下方显示。
@@ -560,6 +584,36 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
     });
   }, [revealDir]);
 
+  // 壁纸库里的「＋ 文件夹 / ＋ 文件」：选到路径后写入配置并强制刷新列表（不自动切壁纸）。
+  const pickAndAdd = useCallback((mode: 'dir' | 'file') => {
+    if (picking) return;
+    setPicking(mode);
+    setMessage('');
+    void pickPathFn(mode)
+      .then(async (r) => {
+        if (!r.ok) {
+          if (r.error === 'cancelled') { setMessage('已取消选择'); return; }
+          setMessage(r.error === 'unsupported' ? '当前平台不支持选择对话框（仅 Windows）'
+            : r.error === 'timeout' ? '选择超时，请重试'
+              : '打开选择对话框失败');
+          return;
+        }
+        const written = await writeSettings({ customMediaPath: r.path });
+        if (written === false) { setMessage('保存失败：设置未写入（详见控制台）'); return; }
+        // 同步输入框与 settings：hint 与「素材目录」卡立即跟上，不必再手填一次。
+        setCustomMediaPath(r.path);
+        setSettings((prev) => (prev ? { ...prev, customMediaPath: r.path } : prev));
+        const list = await fetchWallpapers({ refresh: true }).catch(() => null);
+        if (!list) { setMessage('路径已保存，但刷新壁纸列表失败'); return; }
+        setWallpapers(list);
+        const count = list.filter((w) => w.source === 'custom').length;
+        setMessage(count > 0
+          ? `已添加：${r.path}（找到 ${count} 张）`
+          : `路径已保存，但没扫描到支持的图片/视频：${r.path}`);
+      })
+      .finally(() => setPicking(null));
+  }, [picking, pickPathFn, writeSettings, fetchWallpapers]);
+
   const adopt = useCallback((path: string, key: 'wallpaperDir' | 'weAssetsDir') => {
     void writeSettings({ [key]: path } as Partial<ClientSettings>)
       .then((ok) => {
@@ -741,6 +795,27 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
         <header className="wss-section-head">
           <h4 className="wss-section-title">壁纸库</h4>
           <span className="wss-section-hint">{wallpapers.length} 张</span>
+          {/* 选壁纸的地方直接加素材：host 弹系统对话框（浏览器拿不到绝对路径）。 */}
+          <span className="wss-pick-actions">
+            <button
+              type="button"
+              className="wss-pick-dir"
+              onClick={() => pickAndAdd('dir')}
+              disabled={picking !== null}
+              title="选择一个文件夹（只扫描一层）"
+            >
+              {picking === 'dir' ? '等待选择…' : '＋ 文件夹'}
+            </button>
+            <button
+              type="button"
+              className="wss-pick-file"
+              onClick={() => pickAndAdd('file')}
+              disabled={picking !== null}
+              title="选择一个图片或视频文件"
+            >
+              {picking === 'file' ? '等待选择…' : '＋ 文件'}
+            </button>
+          </span>
         </header>
         {/* 壁纸库为空时工具栏（搜索/筛选）没有可操作对象，直接隐藏，把首屏留给素材目录卡 */}
         {wallpapers.length > 0 && (

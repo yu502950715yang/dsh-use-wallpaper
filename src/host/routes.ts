@@ -11,6 +11,7 @@ import { framesDirOf } from './data-dir.js';
 import { createSceneFrameStore, DEFAULT_MAX_FRAME_BYTES } from './scene-frame-store.js';
 import { createLocalMediaIndex, probeLocalMedia } from './local-media.js';
 import { revealInExplorer, type RevealResult } from './reveal.js';
+import { pickPath, type PickMode, type PickResult } from './pick.js';
 import { readFileLimited, MAX_METADATA_BYTES, MAX_PREVIEW_BYTES, MAX_WEB_ASSET_BYTES } from './file-limits.js';
 import { extractEmbeddedMp4, probeEmbeddedMp4 } from './scene-media-probe.js';
 import { collectUserProperties } from './user-props.js';
@@ -38,6 +39,8 @@ export interface WallpaperRoutesOptions {
   mediaSession?: MediaSessionService;
   /** 测试注入「打开目录」执行器（缺省 explorer.exe；单测绝不能真弹窗口）。 */
   reveal?: (dir: string) => RevealResult;
+  /** 测试注入「选择路径」执行器（缺省弹 PowerShell 对话框；单测绝不能真弹窗）。 */
+  pick?: (mode: PickMode) => Promise<PickResult>;
 }
 
 // 场景素材流式阈值：≥8MB 或音视频改用 createReadStream，避免 132MB 音频整块驻留
@@ -510,6 +513,20 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
         }
         const result = (opts.reveal ?? revealInExplorer)(target);
         const code = result.ok ? 200 : result.error === 'unsupported' ? 501 : result.error === 'not-found' ? 404 : 500;
+        json(res, code, result);
+      },
+    });
+
+    // 弹系统对话框选路径：浏览器拿不到绝对路径，只能由 host 弹。同样只回环（弹窗是 UI 骚扰面）。
+    // 取消/超时按 200 + body 返回，让面板给出不同文案（不必让 client 同时看 status 与 body）。
+    server.register({
+      kind: 'exact', path: WALLPAPER_ROUTES.pick,
+      handler: async (req: any, res: any) => {
+        if (!isLoopbackRequest(req)) return json(res, 403, { ok: false, error: 'forbidden' });
+        const { search } = parseUrl(req);
+        const mode: PickMode = search.get('mode') === 'file' ? 'file' : 'dir';
+        const result = await (opts.pick ? opts.pick(mode) : pickPath(mode));
+        const code = result.ok ? 200 : result.error === 'unsupported' ? 501 : result.error === 'failed' ? 500 : 200;
         json(res, code, result);
       },
     });
