@@ -141,3 +141,73 @@ describe('createWallpaperListCache', () => {
     expect(again.list.map((w) => w.title)).toEqual(['改动后']);
   });
 });
+
+describe('自定义媒体来源（customMediaPath）', () => {
+  function makeMediaDir(files: string[]): string {
+    const dir = mkdtempSync(join(tmpdir(), 'wp-media-src-'));
+    roots.push(dir);
+    for (const name of files) writeFileSync(join(dir, name), 'x');
+    return dir;
+  }
+
+  it('自定义条目追加在 workshop 之后', async () => {
+    const root = makeRoot();
+    makeWallpaper(root, '1', 'WE 壁纸');
+    touchDir(root, FIXED);
+    const media = makeMediaDir(['a.png']);
+    const cache = createWallpaperListCache();
+    const { list } = await cache.get(root, { customMediaPath: media });
+    expect(list.map((w) => w.title)).toEqual(['WE 壁纸', 'a']);
+    expect(list[1]!.source).toBe('custom');
+  });
+
+  it('未配置自定义路径时列表与不带该参数完全一致', async () => {
+    const root = makeRoot();
+    makeWallpaper(root, '1', 'WE 壁纸');
+    touchDir(root, FIXED);
+    const cache = createWallpaperListCache();
+    const a = await cache.get(root);
+    const b = await cache.get(root, { customMediaPath: '' });
+    expect(b.list).toEqual(a.list);
+    expect(b.etag).toBe(a.etag);
+  });
+
+  it('workshop 目录不变、自定义目录 mtime 变化 → 必须重扫', async () => {
+    const root = makeRoot();
+    makeWallpaper(root, '1', 'WE 壁纸');
+    touchDir(root, FIXED);
+    const media = makeMediaDir(['a.png']);
+    const cache = createWallpaperListCache();
+    await cache.get(root, { customMediaPath: media });
+    writeFileSync(join(media, 'b.png'), 'x');
+    utimesSync(media, LATER, LATER);
+    const second = await cache.get(root, { customMediaPath: media });
+    expect(second.list.map((w) => w.title)).toEqual(['WE 壁纸', 'a', 'b']);
+  });
+
+  it('换成另一个自定义路径 → 不命中上一个的缓存', async () => {
+    const root = makeRoot();
+    makeWallpaper(root, '1', 'WE 壁纸');
+    touchDir(root, FIXED);
+    const mediaA = makeMediaDir(['a.png']);
+    const mediaB = makeMediaDir(['b.png']);
+    touchDir(mediaA, FIXED);
+    touchDir(mediaB, FIXED); // 两个目录 mtime 相同：只能靠缓存键区分
+    const cache = createWallpaperListCache();
+    await cache.get(root, { customMediaPath: mediaA });
+    const second = await cache.get(root, { customMediaPath: mediaB });
+    expect(second.list.map((w) => w.title)).toEqual(['WE 壁纸', 'b']);
+  });
+
+  it('ETag 随自定义内容变化', async () => {
+    const root = makeRoot();
+    makeWallpaper(root, '1', 'WE 壁纸');
+    touchDir(root, FIXED);
+    const media = makeMediaDir(['a.png']);
+    const cache = createWallpaperListCache();
+    const first = await cache.get(root, { customMediaPath: media });
+    writeFileSync(join(media, 'b.png'), 'x');
+    const second = await cache.get(root, { customMediaPath: media, refresh: true });
+    expect(second.etag).not.toBe(first.etag);
+  });
+});

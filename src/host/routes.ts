@@ -492,7 +492,10 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
       handler: async (_req: any, res: any) => {
         // WebRoute 不区分 HTTP 方法（浏览器仅用 GET），此处不校验方法
         const { search } = parseUrl(_req);
-        const { list, etag } = await listCache.get(dir(), { refresh: search.get('refresh') === '1' });
+        const { list, etag } = await listCache.get(dir(), {
+          refresh: search.get('refresh') === '1',
+          customMediaPath: opts.state?.customMediaPath ?? '',
+        });
         const headers = { ETag: etag, 'Cache-Control': 'no-cache' };
         // 弱比较：命中即 304，只回 ETag 头、无 body
         const inm = String(_req.headers?.['if-none-match'] ?? '').trim();
