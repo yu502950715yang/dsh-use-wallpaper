@@ -1820,13 +1820,36 @@ describe('自定义媒体路径', () => {
       fetchWallpapers: async () => [
         { id: 'local-a', title: '我的图', type: 'image', source: 'custom', fileUrl: '/x', previewUrl: '/x', hasScene: false, hasPreviewGif: false },
         { id: 'local-b', title: '我的视频', type: 'video', source: 'custom', fileUrl: '/y', previewUrl: '', hasScene: false, hasPreviewGif: false },
+        { id: 'we-1', title: 'WE 视频', type: 'video', previewUrl: '', hasScene: false, hasPreviewGif: false },
       ] as any,
     });
     await flush();
+    // 三张卡里只有两张 custom ⇒ 无条件渲染本地标会变 3，这条才有判别力
     expect(container.querySelectorAll('.wss-local-tag')).toHaveLength(2);
+    expect(container.querySelector('[data-id="local-a"] .wss-local-tag')).not.toBeNull();
+    expect(container.querySelector('[data-id="local-b"] .wss-local-tag')).not.toBeNull();
+    expect(container.querySelector('[data-id="we-1"] .wss-local-tag')).toBeNull();
     const videoCard = container.querySelector('[data-id="local-b"]')!;
     expect(videoCard.querySelector('.wss-no-preview')!.textContent).toBe('视频');
-    const weCardPlaceholder = container.querySelector('[data-id="1"] .wss-no-preview');
-    expect(weCardPlaceholder).toBeNull(); // workshop 卡片仍走 preview 图
+    // workshop 视频无预览时仍是「无预览」（占位只在 custom 上改写）
+    expect(container.querySelector('[data-id="we-1"] .wss-no-preview')!.textContent).toBe('无预览');
+  });
+
+  it('改动路径后旧的校验结论消失（不给已保存路径背书）', async () => {
+    const fetchLocalProbe = vi.fn(async () => ({ ok: true, isDir: true, imageCount: 12, videoCount: 3, total: 15 }));
+    mount({ fetchLocalProbe });
+    await flush();
+    await act(async () => { (container.querySelector('.wss-probe-media') as HTMLButtonElement).click(); });
+    await flush();
+    expect(container.querySelector('.wss-media-probe-result')).not.toBeNull();
+    const input = container.querySelector('.wss-dir-media') as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    await act(async () => {
+      setter.call(input, 'E:/Pictures/B');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await flush();
+    // 旧结论对应的是 A，输入变 B 后必须撤掉，否则「校验通过」会替另一条路径背书
+    expect(container.querySelector('.wss-media-probe-result')).toBeNull();
   });
 });

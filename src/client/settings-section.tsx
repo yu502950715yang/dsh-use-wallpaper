@@ -884,7 +884,10 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
               className="wss-dir-media"
               value={customMediaPath}
               placeholder="例如 E:/Pictures/Wallpapers（文件夹或单个视频文件）"
-              onChange={(e) => setCustomMediaPath(e.target.value)}
+              onChange={(e) => {
+                setCustomMediaPath(e.target.value);
+                setMediaProbe(null); // 路径已变：旧校验结论对应的是另一条路径，立即撤掉
+              }}
             />
             <span className="wss-field-hint">
               本机绝对路径；文件夹只扫描一层，里面的每个图片/视频各算一张壁纸（不复制文件）
