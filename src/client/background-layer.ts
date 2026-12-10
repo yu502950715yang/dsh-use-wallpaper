@@ -12,9 +12,15 @@ export function resolveBackground(info: WallpaperInfo): BackgroundPlan {
   if ((info.type === 'scene' || info.type === 'preset' || info.type === 'unknown') && info.hasScene) {
     return { kind: 'scene', wallpaperId: info.id, sceneEntry: info.sceneEntry ?? 'scene.json' };
   }
-  if (info.type === 'video' && info.file) {
+  if (info.type === 'video' && (info.file || info.fileUrl)) {
     // hasAudio 由 host 扫描时探测（false = 素材无音轨，面板提示且不解锁声音）。
-    return { kind: 'video', url: mediaFileUrl(info.id), hasAudio: info.hasAudio };
+    // fileUrl 由来源提供（自定义媒体走 /local）；缺省仍按 id 拼 /media（workshop 行为不变）。
+    return { kind: 'video', url: info.fileUrl ?? mediaFileUrl(info.id), hasAudio: info.hasAudio };
+  }
+  // 自定义图片：直接用原图铺满。workshop 的 image 壁纸没有 fileUrl ⇒ 仍走下方 previewUrl（零回归）。
+  // kenBurns 跟随全局开关（showImage 内与 kenBurnsEnabled 相与），与既有图片壁纸一致。
+  if (info.type === 'image' && info.fileUrl) {
+    return { kind: 'image', url: info.fileUrl, kenBurns: true };
   }
   // web 壁纸：iframe 加载网页（入口来自 project.json.file，相对资源经 /wallpapers/web 静态服务）
   if (info.type === 'web') {

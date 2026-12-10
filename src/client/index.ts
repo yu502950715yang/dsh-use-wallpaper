@@ -39,7 +39,7 @@ let bootstrapLogged = false;
 
 // show() 只拿到视频 URL：失败提示需要归属 id（解析不到也不影响面板文案）。
 function videoWallpaperId(url: string): string {
-  const m = /\/wallpapers\/media\/([^/]+)\/file/.exec(url);
+  const m = /\/wallpapers\/(?:media|local)\/([^/]+)\/file/.exec(url);
   if (!m) return url;
   try { return decodeURIComponent(m[1]!); } catch { return m[1]!; } // 非法百分号编码不抛
 }

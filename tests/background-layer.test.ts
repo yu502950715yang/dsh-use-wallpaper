@@ -60,6 +60,39 @@ describe('resolveBackground', () => {
   it('none plan when no preview url', () => {
     expect(resolveBackground({ ...base, id: '7', type: 'unknown', previewUrl: '' }).kind).toBe('none');
   });
+  it('自定义图片用原图铺满（不退回 preview 缩略图）', () => {
+    const plan = resolveBackground({
+      ...base, id: 'local-aaa', type: 'image', source: 'custom',
+      fileUrl: '/wallpapers/local/local-aaa/file', previewUrl: '/wallpapers/local/local-aaa/file',
+    } as any);
+    expect(plan).toEqual({ kind: 'image', url: '/wallpapers/local/local-aaa/file', kenBurns: true });
+  });
+
+  it('自定义图片优先原图（preview 与之不同时仍用 fileUrl）', () => {
+    const plan = resolveBackground({
+      ...base, id: 'local-ccc', type: 'image', source: 'custom',
+      fileUrl: '/wallpapers/local/local-ccc/file', previewUrl: '/wallpapers/local/local-ccc/preview',
+    } as any);
+    expect(plan).toEqual({ kind: 'image', url: '/wallpapers/local/local-ccc/file', kenBurns: true });
+  });
+
+  it('自定义视频用 fileUrl（不再按 id 拼 /media）', () => {
+    const plan = resolveBackground({
+      ...base, id: 'local-bbb', type: 'video', file: 'clip.mp4', source: 'custom',
+      fileUrl: '/wallpapers/local/local-bbb/file', previewUrl: '',
+    } as any);
+    expect(plan).toEqual({ kind: 'video', url: '/wallpapers/local/local-bbb/file' });
+  });
+
+  it('workshop 视频（无 fileUrl）仍拼 /media/<id>/file —— 零回归', () => {
+    const plan = resolveBackground({ ...base, id: '2', type: 'video', file: 'scene.mp4' } as any);
+    expect(plan).toEqual({ kind: 'video', url: '/wallpapers/media/2/file' });
+  });
+
+  it('workshop 的 image 类型（无 fileUrl）仍走 previewUrl —— 零回归', () => {
+    const plan = resolveBackground({ ...base, id: '3', type: 'image', previewUrl: '/p3.png' } as any);
+    expect(plan).toEqual({ kind: 'image', url: '/p3.png', kenBurns: true });
+  });
 });
 
 describe('alternateLoopbackOrigin', () => {
