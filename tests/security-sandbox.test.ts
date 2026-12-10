@@ -278,3 +278,32 @@ describe('S3：未配置 wallpaperDir 时不读相对路径', () => {
     expect(res.statusCode).toBe(404);
   });
 });
+
+describe('本地媒体路由的安全边界（S1 同款）', () => {
+  function registerLocal(customMediaPath: string): void {
+    routes = new Map();
+    registerWallpaperRoutes(makeCtx(), {
+      staticDir: join(dir, 'static'),
+      state: { wallpaperDir: dir, weAssetsDir: '', customMediaPath },
+    });
+  }
+
+  it('probe 非回环来源 → 403', async () => {
+    registerLocal('');
+    const res = makeRes();
+    await routes.get('/wallpapers/local')!(
+      makeReq('/wallpapers/local/probe?path=' + encodeURIComponent(dir), {}, '192.168.1.9'), res,
+    );
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('file 动作忽略 ?path=：只按 id 查映射表', async () => {
+    registerLocal(''); // 未配置自定义路径
+    const res = makeRes();
+    await routes.get('/wallpapers/local')!(
+      makeReq('/wallpapers/local/local-aaaaaaaaaaaa/file?path=' + encodeURIComponent(dir)), res,
+    );
+    // 即使 query 给了真实存在的目录，也不存在「按路径读文件」的通路
+    expect(res.statusCode).toBe(404);
+  });
+});

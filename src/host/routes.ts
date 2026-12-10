@@ -468,6 +468,21 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
           const probe = probeLocalMedia(search.get('path') ?? '');
           return json(res, probe.ok ? 200 : 400, probe);
         }
+        if (segs.length >= 4 && segs[3] === 'file') {
+          const id = segs[2];
+          if (!isSafeToken(id)) return json(res, 400, { error: 'bad id' });
+          // 路径只来自扫描映射表：请求里的任何 path 参数都不参与（同 boot 本地视频的 S1 加固）。
+          const filePath = localMedia.resolve(opts.state?.customMediaPath ?? '', id);
+          if (!filePath) return json(res, 404, { error: 'not found' });
+          let size = 0;
+          try { size = statSync(filePath).size; } catch { return json(res, 404, { error: 'not found' }); }
+          // 复用场景素材管线：<video> 拖动进度条依赖 Range/206/HEAD；no-store 让替换同名文件立刻生效。
+          return sendSceneAsset(req, res, basename(filePath), {
+            size,
+            readAll: () => readFileSync(filePath),
+            openRange: (start, end) => createReadStream(filePath, { start, end }),
+          }, opts.streamAssetBytes ?? STREAM_ASSET_BYTES);
+        }
         json(res, 404, { error: 'no such action' });
       },
     });

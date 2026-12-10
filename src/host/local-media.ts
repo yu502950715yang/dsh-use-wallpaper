@@ -127,6 +127,8 @@ export function createLocalMediaIndex(): LocalMediaIndex {
   let cached: { key: string; byId: Map<string, string> } | null = null;
   function build(customPath: string): Map<string, string> {
     const raw = String(customPath ?? '').trim();
+    // UNC / 网络路径在 stat 之前就拒绝：statSync 会发起 SMB/NTLM 连接并阻塞事件循环，且不入缓存。
+    if (!isLocalAbsolutePath(raw)) return new Map();
     let key = `${raw}\u0000missing`;
     try { key = `${raw}\u0000${statSync(raw).mtimeMs}`; } catch { /* 缺失/不可读保持 missing */ }
     if (cached && cached.key === key) return cached.byId;

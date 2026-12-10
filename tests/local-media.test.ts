@@ -168,6 +168,10 @@ describe('createLocalMediaIndex', () => {
   it('未配置路径时 resolve 恒 null', () => {
     expect(createLocalMediaIndex().resolve('', 'local-x')).toBeNull();
   });
+
+  it('UNC / 网络路径不 stat 即回 null（不抛、不发起 SMB 连接）', () => {
+    expect(createLocalMediaIndex().resolve('\\\\host\\share', 'local-aaaaaaaaaaaa')).toBeNull();
+  });
 });
 
 describe('MEDIA_EXT_KIND', () => {

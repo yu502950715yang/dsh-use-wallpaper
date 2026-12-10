@@ -8,6 +8,7 @@ import { registerWallpaperRoutes, getPkgReader } from '../src/host/routes.js';
 import { DEFAULT_MAX_FRAME_BYTES } from '../src/host/scene-frame-store.js';
 import { MAX_METADATA_BYTES } from '../src/host/file-limits.js';
 import { resolveWallpaperSceneSource } from '../src/host/scene-source.js';
+import { scanLocalMedia } from '../src/host/local-media.js';
 import type { MediaSessionService } from '../src/host/media-session.js';
 import { emptyMediaSnapshot } from '../src/shared/media.js';
 import { makePkg } from './fixtures/make-pkg.js';
@@ -1614,5 +1615,80 @@ describe('/wallpapers/local/probe', () => {
     const res = makeRes();
     await handler({ url: `/wallpapers/local/probe?path=${encodeURIComponent(dir)}` }, res);
     expect(res.statusCode).toBe(403);
+  });
+});
+
+describe('/wallpapers/local/<id>/file', () => {
+  // 每个用例单独注册：自定义路径来自 state.customMediaPath（静态 wallpaperDir 参数没有这个字段）。
+  function mountWithMedia(mediaPath: string): void {
+    registerWallpaperRoutes(makeCtx(), {
+      state: { wallpaperDir: '', weAssetsDir: '', customMediaPath: mediaPath },
+    } as any);
+  }
+  function withMedia(): { dir: string; id: string } {
+    const mediaDir = mkdtempSync(join(tmpdir(), 'wp-local-file-'));
+    writeFileSync(join(mediaDir, 'clip.gif'), 'GIFDATA');
+    const list = scanLocalMedia(mediaDir);
+    return { dir: mediaDir, id: list[0]!.id };
+  }
+
+  it('命中返回字节与 no-store', async () => {
+    const { dir: mediaDir, id } = withMedia();
+    mountWithMedia(mediaDir);
+    const handler = routes.get('prefix /wallpapers/local')!;
+    const res = makeStreamRes();
+    const done = res.done;
+    await handler(makeBodyReq(`/wallpapers/local/${id}/file`), res);
+    await done;
+    expect(res.statusCode).toBe(200);
+    expect(String(res.body)).toBe('GIFDATA');
+    // sendSceneAsset 的头部 key 是原样大写（makeStreamRes 用 Object.assign 保留大小写）
+    expect(res.headers['Cache-Control']).toBe('no-store');
+    expect(res.headers['Content-Type']).toBe('image/gif');
+    rmSync(mediaDir, { recursive: true, force: true });
+  });
+
+  it('Range 请求回 206 + Content-Range', async () => {
+    const { dir: mediaDir, id } = withMedia();
+    mountWithMedia(mediaDir);
+    const handler = routes.get('prefix /wallpapers/local')!;
+    const res = makeStreamRes();
+    const done = res.done;
+    await handler(makeBodyReq(`/wallpapers/local/${id}/file`, { headers: { range: 'bytes=0-2' } }), res);
+    await done;
+    expect(res.statusCode).toBe(206);
+    expect(res.headers['Content-Range']).toBe('bytes 0-2/7');
+    expect(String(res.body)).toBe('GIF');
+    rmSync(mediaDir, { recursive: true, force: true });
+  });
+
+  it('HEAD 只回头不回体', async () => {
+    const { dir: mediaDir, id } = withMedia();
+    mountWithMedia(mediaDir);
+    const handler = routes.get('prefix /wallpapers/local')!;
+    const res = makeStreamRes();
+    const done = res.done;
+    await handler(makeBodyReq(`/wallpapers/local/${id}/file`, { method: 'HEAD' }), res);
+    await done;
+    expect(res.statusCode).toBe(200);
+    expect(String(res.body)).toBe('');
+    rmSync(mediaDir, { recursive: true, force: true });
+  });
+
+  it('未配置路径 / 未知 id → 404', async () => {
+    mountWithMedia('');
+    const handler = routes.get('prefix /wallpapers/local')!;
+    const res = makeRes();
+    await handler({ url: '/wallpapers/local/local-aaaaaaaaaaaa/file' }, res);
+    expect(res.statusCode).toBe(404);
+    expect(JSON.parse(String(res.body))).toEqual({ error: 'not found' });
+  });
+
+  it('id 含 .. → 400（isSafeToken 拦截）', async () => {
+    mountWithMedia('');
+    const handler = routes.get('prefix /wallpapers/local')!;
+    const res = makeRes();
+    await handler({ url: '/wallpapers/local/..%2F..%2Fetc/file' }, res);
+    expect(res.statusCode).toBe(400);
   });
 });
