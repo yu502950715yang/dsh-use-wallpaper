@@ -27,15 +27,31 @@ const FILE_FILTER = '*.jpg;*.jpeg;*.png;*.webp;*.gif;*.avif;*.mp4;*.webm;*.mov;*
 
 function scriptFor(mode: PickMode): string {
   const head = 'Add-Type -AssemblyName System.Windows.Forms | Out-Null;';
-  // -STA 是 WinForms 对话框的前提（PowerShell 7 默认 MTA）；输出走 stdout，取消时不输出。
+  // 路径用 base64(UTF-8) 回传：中文 Windows 控制台是 GBK，直接输出中文到 stdout 会被 Node
+  // 按 UTF-8 解码成乱码（实测「我的壁纸」→ ?????）。base64 是纯 ASCII，与控制台代码页无关。
+  const emit = (expr: string): string =>
+    `if ($d.ShowDialog() -eq 'OK') { [Console]::Out.Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(${expr}))) }`;
+  // -STA 是 WinForms 对话框的前提（PowerShell 7 默认 MTA）；取消时不输出任何内容。
   if (mode === 'dir') {
     return `${head} $d = New-Object System.Windows.Forms.FolderBrowserDialog; `
       + `$d.Description = '选择自定义壁纸文件夹'; `
-      + `if ($d.ShowDialog() -eq 'OK') { [Console]::Out.Write($d.SelectedPath) }`;
+      + emit('$d.SelectedPath');
   }
   return `${head} $d = New-Object System.Windows.Forms.OpenFileDialog; `
     + `$d.Filter = '图片与视频|${FILE_FILTER}'; `
-    + `if ($d.ShowDialog() -eq 'OK') { [Console]::Out.Write($d.FileName) }`;
+    + emit('$d.FileName');
+}
+
+/** 解 PowerShell 的 base64(UTF-8) 输出；空/无法解码 → null（= 取消）。 */
+export function decodePickOutput(stdout: string): string | null {
+  const raw = String(stdout ?? '').trim();
+  if (!raw) return null;
+  try {
+    const decoded = Buffer.from(raw, 'base64').toString('utf8').trim();
+    return decoded ? decoded : null;
+  } catch {
+    return null;
+  }
 }
 
 const defaultRun: PickRunner = (mode, timeoutMs) => new Promise<PickOutcome>((resolve) => {
@@ -49,8 +65,7 @@ const defaultRun: PickRunner = (mode, timeoutMs) => new Promise<PickOutcome>((re
         resolve({ path: null, timedOut: (error as { killed?: boolean }).killed === true });
         return;
       }
-      const picked = String(stdout ?? '').trim();
-      resolve({ path: picked ? picked : null });
+      resolve({ path: decodePickOutput(stdout) });
     },
   );
 });
