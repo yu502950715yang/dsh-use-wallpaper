@@ -64,7 +64,7 @@
 
 **Interfaces:**
 - Consumes: 无
-- Produces: `WallpaperInfo.source?: 'custom'`、`WallpaperInfo.fileUrl?: string`、`LocalMediaProbe`（4 个变体）、`ClientSettings.customMediaPath: string`、`WallpaperRuntimeState.customMediaPath: string`
+- Produces: `WallpaperInfo.source?: 'custom'`、`WallpaperInfo.fileUrl?: string`、`LocalMediaProbe`（3 个联合成员：目录 / 单文件 / 失败）、`ClientSettings.customMediaPath: string`、`WallpaperRuntimeState.customMediaPath: string`
 
 - [ ] **Step 1: 写失败测试（默认值与类型契约）**
 
