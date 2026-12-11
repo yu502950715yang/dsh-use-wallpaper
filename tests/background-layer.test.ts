@@ -65,7 +65,7 @@ describe('resolveBackground', () => {
       ...base, id: 'local-aaa', type: 'image', source: 'custom',
       fileUrl: '/wallpapers/local/local-aaa/file', previewUrl: '/wallpapers/local/local-aaa/file',
     } as any);
-    expect(plan).toEqual({ kind: 'image', url: '/wallpapers/local/local-aaa/file', kenBurns: true });
+    expect(plan).toEqual({ kind: 'image', url: '/wallpapers/local/local-aaa/file', kenBurns: false });
   });
 
   it('自定义图片优先原图（preview 与之不同时仍用 fileUrl）', () => {
@@ -73,7 +73,7 @@ describe('resolveBackground', () => {
       ...base, id: 'local-ccc', type: 'image', source: 'custom',
       fileUrl: '/wallpapers/local/local-ccc/file', previewUrl: '/wallpapers/local/local-ccc/preview',
     } as any);
-    expect(plan).toEqual({ kind: 'image', url: '/wallpapers/local/local-ccc/file', kenBurns: true });
+    expect(plan).toEqual({ kind: 'image', url: '/wallpapers/local/local-ccc/file', kenBurns: false });
   });
 
   it('自定义视频用 fileUrl（不再按 id 拼 /media）', () => {

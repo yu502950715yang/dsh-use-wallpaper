@@ -6884,7 +6884,7 @@ function resolveBackground(info) {
     return { kind: "video", url: info.fileUrl ?? mediaFileUrl(info.id), hasAudio: info.hasAudio };
   }
   if (info.type === "image" && info.fileUrl) {
-    return { kind: "image", url: info.fileUrl, kenBurns: true };
+    return { kind: "image", url: info.fileUrl, kenBurns: false };
   }
   if (info.type === "web") {
     return { kind: "web", url: webWallpaperUrl(info.id, info.file) };

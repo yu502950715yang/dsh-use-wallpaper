@@ -107,7 +107,7 @@ customMediaPath: z.string().default(''),   // 一条路径：文件或文件夹�
 | 4 | 列表合并顺序 | workshop 在前，自定义追加尾部 | 既有壁纸位置不变（`library-view.ts` 默认排序保持入参顺序）；两边 id 空间互斥，无需去重 |
 | 5 | 列表缓存怎么失效 | `get(dir, opts)` 的 `opts` 增加 `customMediaPath`；缓存 key 与 mtime 签名都含它 | 保 `list-cache.test.ts` 现有 7 个用例不改；「换了自定义文件夹但 workshop mtime 没变」必须能重扫 |
 | 6 | ETag | 沿用内容指纹 `etagOf(list)` | 自定义条目自动计入，`If-None-Match` 语义不动 |
-| 7 | 图片播放 | `resolveBackground` 新增 `type==='image' && fileUrl` → `{kind:'image', url:fileUrl, kenBurns:true}` | 现状 `image` 壁纸实际显示的是 preview 缩略图；自定义图片要用原图。`kenBurns:true` 跟随既有全局开关，与其它图片壁纸一致 |
+| 7 | 图片播放 | `resolveBackground` 新增 `type==='image' && fileUrl` → `{kind:'image', url:fileUrl, kenBurns:false}` | 现状 `image` 壁纸实际显示的是 preview 缩略图；自定义图片要用原图。**`kenBurns:false`（2026-12-11 订正）**：Ken Burns 是给低分辨率 preview 的补偿动效，原图全分辨率再缩放只会发糊 + 持续晃动；最初写成 `true` 是错的一致性判断 |
 | 8 | 视频播放 | `url: info.fileUrl ?? mediaFileUrl(info.id)` | workshop 无 `fileUrl` ⇒ 拼法不变，零回归 |
 | 9 | 本地文件缓存头 | 复用 `sendSceneAsset`，其已带 `Cache-Control: no-store` + `X-Content-Type-Options: nosniff` | 替换同名文件后刷新即见新图（对齐 §5.8「场景资源禁止浏览器缓存」）；本机回环重复读取可接受 |
 | 10 | 目录变更检测 | 目录 mtime（增删/改名会更新） | 仅**修改**同名文件内容不更新目录 mtime，但那种情况 id 与文件名都不变，列表无需重扫（内容经 `no-store` 生效） |

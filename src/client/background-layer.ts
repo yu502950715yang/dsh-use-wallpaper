@@ -18,9 +18,9 @@ export function resolveBackground(info: WallpaperInfo): BackgroundPlan {
     return { kind: 'video', url: info.fileUrl ?? mediaFileUrl(info.id), hasAudio: info.hasAudio };
   }
   // 自定义图片：直接用原图铺满。workshop 的 image 壁纸没有 fileUrl ⇒ 仍走下方 previewUrl（零回归）。
-  // kenBurns 跟随全局开关（showImage 内与 kenBurnsEnabled 相与），与既有图片壁纸一致。
+  // kenBurns=false：Ken Burns 是给 preview 缩略图的补偿动效，原图全分辨率再缩放只会糊 + 晃。
   if (info.type === 'image' && info.fileUrl) {
-    return { kind: 'image', url: info.fileUrl, kenBurns: true };
+    return { kind: 'image', url: info.fileUrl, kenBurns: false };
   }
   // web 壁纸：iframe 加载网页（入口来自 project.json.file，相对资源经 /wallpapers/web 静态服务）
   if (info.type === 'web') {
