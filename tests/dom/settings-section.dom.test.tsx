@@ -1950,3 +1950,43 @@ describe('本地视频首帧预览', () => {
     expect(container.querySelector('.wss-no-preview')!.textContent).toBe('无预览');
   });
 });
+
+describe('筛选：仅本地', () => {
+  const MIXED = [
+    { id: '1', title: 'WE 一', type: 'scene', hasScene: true, hasPreviewGif: false, previewUrl: '/p1' },
+    { id: '2', title: 'WE 二', type: 'video', hasScene: false, hasPreviewGif: false, previewUrl: '/p2' },
+    { id: 'local-a', title: '我的图', type: 'image', source: 'custom', hasScene: false, hasPreviewGif: false, previewUrl: '/x', fileUrl: '/x' },
+  ];
+
+  it('勾选后只剩自定义来源的卡片，再取消恢复全部', async () => {
+    mount({ fetchWallpapers: async () => MIXED as any });
+    await flush();
+    expect(container.querySelectorAll('.wss-thumb')).toHaveLength(3);
+
+    const cb = container.querySelector('.wss-custom-only') as HTMLInputElement;
+    await act(async () => { cb.click(); });
+    await flush();
+    expect(container.querySelectorAll('.wss-thumb')).toHaveLength(1);
+    expect(container.querySelector('.wss-thumb')!.getAttribute('data-id')).toBe('local-a');
+
+    await act(async () => { (container.querySelector('.wss-custom-only') as HTMLInputElement).click(); });
+    await flush();
+    expect(container.querySelectorAll('.wss-thumb')).toHaveLength(3);
+  });
+
+  it('与「仅收藏」同时勾选时取交集（AND）', async () => {
+    mount({ fetchWallpapers: async () => MIXED as any });
+    await flush();
+    // 收藏一张 workshop 卡片 → 再勾「仅本地」→ 交集为空
+    await act(async () => {
+      (container.querySelector('.wss-fav[data-id="1"]') as HTMLButtonElement).click();
+    });
+    await flush();
+    await act(async () => { (container.querySelector('.wss-custom-only') as HTMLInputElement).click(); });
+    await flush();
+    await act(async () => { (container.querySelector('.wss-fav-only') as HTMLInputElement).click(); });
+    await flush();
+    expect(container.querySelectorAll('.wss-thumb')).toHaveLength(0);
+    expect(container.textContent).toContain('没有匹配的壁纸');
+  });
+});

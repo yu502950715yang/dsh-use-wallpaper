@@ -20,7 +20,7 @@ const state = (over: Partial<LibraryState> = {}): LibraryState => ({
 });
 
 const filter = (over: Partial<LibraryFilter> = {}): LibraryFilter => ({
-  query: '', types: [], favoritesOnly: false, showHidden: false, sort: 'default', ...over,
+  query: '', types: [], favoritesOnly: false, customOnly: false, showHidden: false, sort: 'default', ...over,
 });
 
 const ids = (out: WallpaperInfo[]): string[] => out.map((w) => w.id);
@@ -159,5 +159,30 @@ describe('library state（localStorage 读写）', () => {
     expect(JSON.parse(store.getItem(STORAGE_KEYS.favorites)!)).toEqual(['1']);
     expect(JSON.parse(store.getItem(STORAGE_KEYS.hidden)!)).toEqual(['2']);
     expect(JSON.parse(store.getItem(STORAGE_KEYS.recent)!)).toEqual({ '3': 7 });
+  });
+});
+
+describe('customOnly（仅显示本地资源）', () => {
+  const mixed: WallpaperInfo[] = [
+    { id: 'w1', title: 'WE 视频', type: 'video', hasPreviewGif: false, hasScene: false, previewUrl: '' },
+    { id: 'c1', title: '我的图', type: 'image', source: 'custom', hasPreviewGif: false, hasScene: false, previewUrl: '' },
+    { id: 'c2', title: '我的视频', type: 'video', source: 'custom', hasPreviewGif: false, hasScene: false, previewUrl: '' },
+  ];
+
+  it('只留 source=custom 的条目', () => {
+    expect(ids(filterLibrary(mixed, filter({ customOnly: true }), state()))).toEqual(['c1', 'c2']);
+    expect(ids(filterLibrary(mixed, filter({ customOnly: false }), state()))).toEqual(['w1', 'c1', 'c2']);
+  });
+
+  it('与类型筛选 / 搜索 AND 生效', () => {
+    expect(ids(filterLibrary(mixed, filter({ customOnly: true, types: ['video'] }), state()))).toEqual(['c2']);
+    expect(ids(filterLibrary(mixed, filter({ customOnly: true, query: '我的图' }), state()))).toEqual(['c1']);
+  });
+
+  it('自定义条目的 source 不是 custom 时不会被误留（例如缺字段）', () => {
+    const noSource: WallpaperInfo[] = [
+      { id: 'x', title: 'X', type: 'image', hasPreviewGif: false, hasScene: false, previewUrl: '' },
+    ];
+    expect(ids(filterLibrary(noSource, filter({ customOnly: true }), state()))).toEqual([]);
   });
 });

@@ -345,7 +345,7 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
   const commitTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const commitPending = useRef(new Map<string, UserPropertyValue>());
   const [filter, setFilter] = useState<LibraryFilter>({
-    query: '', types: [], favoritesOnly: false, showHidden: false, sort: 'default',
+    query: '', types: [], favoritesOnly: false, customOnly: false, showHidden: false, sort: 'default',
   });
   const visibleWallpapers = filterLibrary(wallpapers, filter, libState);
   const dirsConfigured = !!(settings?.wallpaperDir || settings?.weAssetsDir);
@@ -899,6 +899,15 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
                 onChange={(e) => setFilter((f) => ({ ...f, favoritesOnly: e.target.checked }))}
               />
               仅收藏
+            </label>
+            <label className="wss-tool" title="只显示自己添加的图片/视频">
+              <input
+                type="checkbox"
+                className="wss-custom-only"
+                checked={filter.customOnly}
+                onChange={(e) => setFilter((f) => ({ ...f, customOnly: e.target.checked }))}
+              />
+              仅本地
             </label>
             <label className="wss-tool">
               <input

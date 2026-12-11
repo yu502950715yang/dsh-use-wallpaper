@@ -13,6 +13,8 @@ export interface LibraryFilter {
   query: string;
   types: ReadonlyArray<WallpaperKind>;
   favoritesOnly: boolean;
+  /** 只看本地资源（WallpaperInfo.source === 'custom'）。 */
+  customOnly: boolean;
   showHidden: boolean;
   sort: 'default' | 'recent' | 'title';
 }
@@ -73,6 +75,7 @@ export function filterLibrary(list: WallpaperInfo[], f: LibraryFilter, s: Librar
   let out = list.filter((w) => {
     if (!f.showHidden && s.hidden.has(w.id)) return false;
     if (f.favoritesOnly && !s.favorites.has(w.id)) return false;
+    if (f.customOnly && w.source !== 'custom') return false;
     if (f.types.length > 0 && !f.types.includes(w.type)) return false;
     return q === '' || w.title.toLowerCase().includes(q);
   });

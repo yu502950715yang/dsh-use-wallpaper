@@ -8,6 +8,8 @@ export interface LibraryFilter {
     query: string;
     types: ReadonlyArray<WallpaperKind>;
     favoritesOnly: boolean;
+    /** 只看本地资源（WallpaperInfo.source === 'custom'）。 */
+    customOnly: boolean;
     showHidden: boolean;
     sort: 'default' | 'recent' | 'title';
 }

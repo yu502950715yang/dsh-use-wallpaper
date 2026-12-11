@@ -4196,6 +4196,7 @@ function filterLibrary(list, f, s) {
   let out = list.filter((w) => {
     if (!f.showHidden && s.hidden.has(w.id)) return false;
     if (f.favoritesOnly && !s.favorites.has(w.id)) return false;
+    if (f.customOnly && w.source !== "custom") return false;
     if (f.types.length > 0 && !f.types.includes(w.type)) return false;
     return q === "" || w.title.toLowerCase().includes(q);
   });
@@ -4696,6 +4697,7 @@ function WallpaperSettingsSection(props) {
     query: "",
     types: [],
     favoritesOnly: false,
+    customOnly: false,
     showHidden: false,
     sort: "default"
   });
@@ -5165,6 +5167,18 @@ function WallpaperSettingsSection(props) {
                 }
               ),
               "\u4EC5\u6536\u85CF"
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { className: "wss-tool", title: "\u53EA\u663E\u793A\u81EA\u5DF1\u6DFB\u52A0\u7684\u56FE\u7247/\u89C6\u9891", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+                "input",
+                {
+                  type: "checkbox",
+                  className: "wss-custom-only",
+                  checked: filter.customOnly,
+                  onChange: (e) => setFilter((f) => ({ ...f, customOnly: e.target.checked }))
+                }
+              ),
+              "\u4EC5\u672C\u5730"
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { className: "wss-tool", children: [
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
