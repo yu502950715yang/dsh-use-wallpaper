@@ -1,27 +1,12 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { readClientSettings, writeClientSettings, getUserPropertyValue, setSettingsCtx, DEFAULTS } from '../src/client/settings.js';
+import { SETTINGS_SPEC } from '../src/shared/settings-spec.js';
 
 // DSH 0.1.2-rc.1：设置走 ctx.remote.settings（Typert 远程方法），
 // describe() 读取、update(ns, patch) 深合并写入。插件经 setSettingsCtx(ctx) 注入 ctx。
 
-const FULL_DEFAULTS = {
-  selectedWallpaperId: '', wallpaperDir: '', weAssetsDir: '', customMediaPath: '',
-  overlayOpacity: 0.35, blurEnabled: false, blurRadius: 12,
-  chatGlassEnabled: true, chatGlassStrength: 20, kenBurns: true,
-  glowEnabled: true, glowThreshold: 0.65, glowStrength: 0.35,
-  paused: false, pauseOnHidden: true, qualityScale: 1, soundEnabled: true, soundVolume: 1,
-  mediaIntegrationEnabled: true,
-  textColorMode: 'auto', textColor: '#ffffff', textOutline: 0,
-  fitMode: 'cover', rotationEnabled: false, rotationIntervalMs: 300000,
-  rotationOrder: 'sequential', frameCacheEnabled: true,
-  bootAnimationEnabled: false, bootAnimationSource: 'we',
-  bootAnimationWallpaperId: '', bootAnimationWallpaperKind: '',
-  bootAnimationLocalPath: '', bootAnimationFitMode: 'cover',
-  bootAnimationMaxDurationMs: 6000, bootAnimationSoundEnabled: true, bootAnimationVolume: 1,
-  // S3 纹理解压预算（1.0，profile config 可调）
-  texMaxMipBytes: 512 * 1024 * 1024, texMaxTextureBytes: 1024 * 1024 * 1024,
-  texMaxMipCount: 4096, texMaxDimension: 16384,
-};
+// 默认值只在 shared/settings-spec.ts 写一次：这里断言回退值确实是 DEFAULTS，
+// 字段完整性由「DEFAULTS 字段集合 == SETTINGS_SPEC」与 settings.test.ts 的 schema 对拍守住。
 
 afterEach(() => { vi.unstubAllGlobals(); setSettingsCtx(null); });
 
@@ -56,20 +41,20 @@ describe('readClientSettings (ctx.remote.settings.describe)', () => {
     stubRemote({ describe });
     const s = await readClientSettings();
     // 命名空间未给的字段由 DEFAULTS 补齐（含 Glow 三字段）
-    expect(s).toEqual({ ...FULL_DEFAULTS, selectedWallpaperId: '42', wallpaperDir: 'D:/Steam/w', weAssetsDir: 'D:/WE', overlayOpacity: 0.5, blurEnabled: true, blurRadius: 20, kenBurns: false });
+    expect(s).toEqual({ ...DEFAULTS, selectedWallpaperId: '42', wallpaperDir: 'D:/Steam/w', weAssetsDir: 'D:/WE', overlayOpacity: 0.5, blurEnabled: true, blurRadius: 20, kenBurns: false });
     expect(describe).toHaveBeenCalledTimes(1);
   });
   it('命名空间缺失 → 回退默认值', async () => {
     stubRemote({ describe: vi.fn(async () => ({ ok: true, value: { writable: true, hasDocument: true, namespaces: [] } })) });
-    expect(await readClientSettings()).toEqual(FULL_DEFAULTS);
+    expect(await readClientSettings()).toEqual(DEFAULTS);
   });
   it('describe ok:false → 回退默认值（尚无成功读取可沿用）', async () => {
     stubRemote({ describe: vi.fn(async () => ({ ok: false, error: { message: 'nope' } })) });
-    expect(await readClientSettings()).toEqual(FULL_DEFAULTS);
+    expect(await readClientSettings()).toEqual(DEFAULTS);
   });
   it('describe 抛异常 → 回退默认值（尚无成功读取可沿用）', async () => {
     stubRemote({ describe: vi.fn(async () => { throw new Error('net'); }) });
-    expect(await readClientSettings()).toEqual(FULL_DEFAULTS);
+    expect(await readClientSettings()).toEqual(DEFAULTS);
   });
   it('成功读取后再失败 → 返回**上次成功值**，不回 DEFAULTS（否则会悄悄重开用户关掉的 Glow）', async () => {
     const describe = vi.fn(async () => describeValue({ glowEnabled: false, glowStrength: 0.5 }));
@@ -87,7 +72,7 @@ describe('readClientSettings (ctx.remote.settings.describe)', () => {
   });
   it('无 ctx.remote.settings → 回退默认值（node/SSR 防御）', async () => {
     setSettingsCtx(null);
-    expect(await readClientSettings()).toEqual(FULL_DEFAULTS);
+    expect(await readClientSettings()).toEqual(DEFAULTS);
   });
 });
 

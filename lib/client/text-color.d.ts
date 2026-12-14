@@ -6,7 +6,7 @@ export declare const MANUAL_WHITE = "#ffffff";
 /** 手动「黑色」：纯黑。 */
 export declare const MANUAL_BLACK = "#000000";
 /** 描边档位上限（0 = 关；1-3 递增）。 */
-export declare const TEXT_OUTLINE_MAX = 3;
+export declare const TEXT_OUTLINE_MAX: 3;
 /** 文字色亮度达到此值时配深色描边（亮字配暗边），否则配浅色描边。 */
 export declare const OUTLINE_FLIP_LUMA = 140;
 /** 归一化任意输入为合法模式（未知/缺省 → auto，即保持既有行为）。 */

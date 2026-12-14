@@ -8,7 +8,7 @@ export declare const ROTATION_INTERVAL_OPTIONS: ReadonlyArray<{
 }>;
 /** 轮播顺序归一：只认 random，其余（含旧值/非法值）回 sequential。 */
 export declare function normalizeRotationOrder(raw: unknown): RotationOrder;
-/** 间隔文案（分钟）：非法值回退 5 分钟（= DEFAULTS.rotationIntervalMs）。 */
+/** 间隔文案（分钟）：非法值回退默认间隔（5 分钟）。 */
 export declare function formatRotationInterval(ms: unknown): string;
 /** 轮播池：收藏 ≥2 张时只用收藏（收藏即轻量播放列表）；否则全部非隐藏且可渲染的壁纸。 */
 export declare function buildRotationPool(list: WallpaperInfo[], state: LibraryState): WallpaperInfo[];

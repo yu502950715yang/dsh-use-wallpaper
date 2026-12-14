@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Config, WallpaperSettingsSchema } from '../src/host/settings.js';
+import { DEFAULTS } from '../src/client/settings.js';
 
 describe('wallpaper settings schema', () => {
+  // 单一来源守卫：host schema 与 client DEFAULTS 都派生自 shared/settings-spec.ts，
+  // 任何一边漏改/漂移都会在这里红。
+  it('schema 默认值与 client DEFAULTS 逐字段一致', () => {
+    expect(WallpaperSettingsSchema({})).toEqual({ ...DEFAULTS });
+  });
   it('applies defaults', () => {
     // schemastery 3.18 schema 为可调用形式：schema(input) 校验并返回默认值
     const value = WallpaperSettingsSchema({});

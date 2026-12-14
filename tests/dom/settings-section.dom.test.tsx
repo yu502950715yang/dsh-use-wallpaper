@@ -878,7 +878,7 @@ describe('WallpaperSettingsSection', () => {
     expect(onRuntimeSettings).toHaveBeenCalledWith({ blurRadius: 0, blurEnabled: false });
   });
 
-  it('毛玻璃联动：强度 ≤5% 自动关闭；关闭态开启自动补 45', async () => {
+  it('毛玻璃联动：强度 ≤5% 自动关闭；关闭态开启补默认强度（DEFAULTS，20）', async () => {
     const writeSettings = vi.fn(async () => {});
     const onRuntimeSettings = vi.fn();
     mount({
@@ -898,7 +898,7 @@ describe('WallpaperSettingsSection', () => {
 
     (container.querySelector('.wss-chat-glass') as HTMLInputElement).click();
     await flush();
-    expect(onRuntimeSettings).toHaveBeenCalledWith({ chatGlassEnabled: true, chatGlassStrength: 45 });
+    expect(onRuntimeSettings).toHaveBeenCalledWith({ chatGlassEnabled: true, chatGlassStrength: 20 });
   });
 
   // v0.8 壁纸库：搜索 / 收藏 / 隐藏与恢复（localStorage 持久化；隐藏不打断播放）。

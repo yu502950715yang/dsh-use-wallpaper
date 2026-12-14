@@ -4,6 +4,7 @@ import { createBootOverlay } from './boot-overlay.js';
 import type { BootAsset, BootFitMode, BootOverlay, BootResult } from './boot-overlay.js';
 import type { ClientSettings } from './types.js';
 import { bootLocalVideoUrl, mediaFileUrl, mediaPreviewUrl } from '../shared/routes.js';
+import { SETTINGS_DEFAULTS } from '../shared/settings-spec.js';
 
 export const BOOT_PLAYED_KEY = 'we:boot-played';
 
@@ -98,7 +99,7 @@ export function createBootPlayer(opts: {
       result = await overlay.play(asset, fit, settings.bootAnimationMaxDurationMs, {
         // 开机动画声音默认开；浏览器冷启动无手势时 overlay 内保持静音（自动播放策略）。
         soundEnabled: settings.bootAnimationSoundEnabled !== false,
-        volume: settings.bootAnimationVolume ?? 1,
+        volume: settings.bootAnimationVolume ?? SETTINGS_DEFAULTS.bootAnimationVolume,
       });
     } catch {
       result = 'failed';

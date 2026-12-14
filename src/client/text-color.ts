@@ -3,6 +3,8 @@
 // 并可选文字描边（对立色阴影）——描边与背景无关，是亮暗差异大的壁纸上最有效的一层。
 // 「自动」= 沿用既有 preview 图亮度测量（见 luma.ts），故本模块只管手动档与描边值生成。
 
+import { SETTINGS_SPEC } from '../shared/settings-spec.js';
+
 /** 文字颜色模式：auto = 跟随壁纸亮度测量；其余为手动固定。 */
 export type TextColorMode = 'auto' | 'white' | 'black' | 'custom';
 
@@ -14,7 +16,7 @@ export const MANUAL_WHITE = '#ffffff';
 export const MANUAL_BLACK = '#000000';
 
 /** 描边档位上限（0 = 关；1-3 递增）。 */
-export const TEXT_OUTLINE_MAX = 3;
+export const TEXT_OUTLINE_MAX = SETTINGS_SPEC.textOutline.max;
 /** 文字色亮度达到此值时配深色描边（亮字配暗边），否则配浅色描边。 */
 export const OUTLINE_FLIP_LUMA = 140;
 

@@ -55,6 +55,7 @@ import type { HardFailureKind, HealthSnapshot, RenderHealthStore, SoftFailureKin
 import { createPointerTracker } from './pointer-input.js';
 import { effectPointerUniforms } from './parallax.js';
 import { nowPlayingThumbnailUrl, sceneAssetUrl } from '../shared/routes.js';
+import { SETTINGS_DEFAULTS } from '../shared/settings-spec.js';
 
 // wasm `CpuParticleSim` 的构造器形态（wasm-bindgen 静态 `new`；`ParticleSim` 接口见 threejs-player.ts）。
 type CpuParticleSimLike = {
@@ -916,10 +917,10 @@ export function createThreeSceneRenderer(opts?: {
         const settings = await readClientSettings();
         // 设置读取之后要建渲染状态（画质档位/音频/glow），丢失则不再往下走。
         if (abortIfStale(gen)) return false;
-        qualityScale = settings.qualityScale ?? 1;
+        qualityScale = settings.qualityScale ?? SETTINGS_DEFAULTS.qualityScale;
         // 壁纸音效：sound 对象默认播放（对齐桌面 WE，可用面板关掉）。关掉时**不创建** AudioContext。
         lastAudioSpec = desc.sounds && desc.sounds.length > 0 ? { id, sounds: desc.sounds } : null;
-        soundVolumeFromSettings = settings.soundVolume ?? 1;
+        soundVolumeFromSettings = settings.soundVolume ?? SETTINGS_DEFAULTS.soundVolume;
         startAudio(
           id,
           desc.sounds ?? [],

@@ -5,6 +5,7 @@
 import type { WallpaperInfo } from '../shared/types.js';
 import type { RotationOrder } from './types.js';
 import type { LibraryState } from './library-view.js';
+import { SETTINGS_DEFAULTS } from '../shared/settings-spec.js';
 
 /** 设置面板可选的轮播间隔（与 host schema 的 1–30 分钟钳制一致）。 */
 export const ROTATION_INTERVAL_OPTIONS: ReadonlyArray<{ ms: number; label: string }> = [
@@ -19,9 +20,9 @@ export function normalizeRotationOrder(raw: unknown): RotationOrder {
   return raw === 'random' ? 'random' : 'sequential';
 }
 
-/** 间隔文案（分钟）：非法值回退 5 分钟（= DEFAULTS.rotationIntervalMs）。 */
+/** 间隔文案（分钟）：非法值回退默认间隔（5 分钟）。 */
 export function formatRotationInterval(ms: unknown): string {
-  const value = typeof ms === 'number' && Number.isFinite(ms) && ms > 0 ? ms : 300000;
+  const value = typeof ms === 'number' && Number.isFinite(ms) && ms > 0 ? ms : SETTINGS_DEFAULTS.rotationIntervalMs;
   return `${Math.max(1, Math.round(value / 60000))} 分钟`;
 }
 

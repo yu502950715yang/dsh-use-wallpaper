@@ -28,6 +28,7 @@ import { PLUGIN_VERSION } from './version.js';
 import { buildDiagnosticsText, copyText } from './diagnostics.js';
 import { checkEnvironment, detectWebGL2 } from './env-check.js';
 import { WALLPAPER_ROUTES, wallpaperListUrl, wallpaperRevealUrl, wallpaperPickUrl, customMediaRevealUrl } from '../shared/routes.js';
+import { SETTINGS_DEFAULTS, SETTINGS_SPEC } from '../shared/settings-spec.js';
 
 export interface WallpaperSettingsSectionProps {
   /** 读取当前设置（默认 RPC settings.describe） */
@@ -1262,8 +1263,8 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
                 <input
                   type="range"
                   className="wss-overlay-opacity"
-                  min={0}
-                  max={1}
+                  min={SETTINGS_SPEC.overlayOpacity.min}
+                  max={SETTINGS_SPEC.overlayOpacity.max}
                   step={0.01}
                   value={settings.overlayOpacity}
                   onChange={(e) => applyRuntime({ overlayOpacity: Number(e.target.value) })}
@@ -1277,7 +1278,7 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
                   onChange={(e) => {
                     const on = e.target.checked;
                     // 半径 0 时打开没有视觉效果：补默认 12（2026-11-17）
-                    if (on && settings.blurRadius < 1) applyRuntime({ blurEnabled: true, blurRadius: 12 });
+                    if (on && settings.blurRadius < 1) applyRuntime({ blurEnabled: true, blurRadius: SETTINGS_DEFAULTS.blurRadius });
                     else applyRuntime({ blurEnabled: on });
                   }}
                 />
@@ -1291,8 +1292,8 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
                 <input
                   type="range"
                   className="wss-blur-radius"
-                  min={0}
-                  max={64}
+                  min={SETTINGS_SPEC.blurRadius.min}
+                  max={SETTINGS_SPEC.blurRadius.max}
                   step={1}
                   value={settings.blurRadius}
                   disabled={!settings.blurEnabled}
@@ -1342,7 +1343,7 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
                   onChange={(e) => {
                     const on = e.target.checked;
                     // 强度 ≤5% 几乎不可见：打开时补默认 45（2026-11-17）
-                    if (on && settings.chatGlassStrength <= 5) applyRuntime({ chatGlassEnabled: true, chatGlassStrength: 45 });
+                    if (on && settings.chatGlassStrength <= 5) applyRuntime({ chatGlassEnabled: true, chatGlassStrength: SETTINGS_DEFAULTS.chatGlassStrength });
                     else applyRuntime({ chatGlassEnabled: on });
                   }}
                 />
@@ -1356,8 +1357,8 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
                 <input
                   type="range"
                   className="wss-chat-glass-strength"
-                  min={0}
-                  max={100}
+                  min={SETTINGS_SPEC.chatGlassStrength.min}
+                  max={SETTINGS_SPEC.chatGlassStrength.max}
                   step={1}
                   value={settings.chatGlassStrength}
                   disabled={!settings.chatGlassEnabled}
@@ -1413,8 +1414,8 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
               <input
                 type="range"
                 className="wss-glow-threshold"
-                min={0}
-                max={0.99}
+                min={SETTINGS_SPEC.glowThreshold.min}
+                max={SETTINGS_SPEC.glowThreshold.max}
                 step={0.01}
                 value={settings.glowThreshold}
                 onChange={(e) => applyRuntime({ glowThreshold: Number(e.target.value) })}
@@ -1428,8 +1429,8 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
               <input
                 type="range"
                 className="wss-glow-strength"
-                min={0}
-                max={4}
+                min={SETTINGS_SPEC.glowStrength.min}
+                max={SETTINGS_SPEC.glowStrength.max}
                 step={0.05}
                 value={settings.glowStrength}
                 onChange={(e) => applyRuntime({ glowStrength: Number(e.target.value) })}
@@ -1542,15 +1543,15 @@ export function WallpaperSettingsSection(props: WallpaperSettingsSectionProps): 
           <label className="wss-slider">
             <span className="wss-slider-head">
               <span>音量</span>
-              <span className="wss-effect-value">{Math.round((settings.soundVolume ?? 1) * 100)}%</span>
+              <span className="wss-effect-value">{Math.round((settings.soundVolume ?? SETTINGS_DEFAULTS.soundVolume) * 100)}%</span>
             </span>
             <input
               type="range"
               className="wss-sound-volume"
-              min={0}
-              max={1}
+              min={SETTINGS_SPEC.soundVolume.min}
+              max={SETTINGS_SPEC.soundVolume.max}
               step={0.05}
-              value={settings.soundVolume ?? 1}
+              value={settings.soundVolume ?? SETTINGS_DEFAULTS.soundVolume}
               onChange={(e) => applyRuntime({ soundVolume: Number(e.target.value) })}
             />
           </label>

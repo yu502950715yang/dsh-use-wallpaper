@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import LZ4 from 'lz4js';
 import { fetchWithRetry } from './fetch-util.js';
+import { SETTINGS_DEFAULTS } from '../shared/settings-spec.js';
 
 // Wallpaper Engine .tex 容器（TEXV0005）解析器：
 //   "TEXV0005\0" + "TEXI0001\0" + 28B 头（Format/Flags/TextureW/TextureH/ImageW/ImageH/UnkInt0）
@@ -111,10 +112,10 @@ export interface TexBudget {
 }
 
 export const DEFAULT_TEX_BUDGET: Readonly<TexBudget> = Object.freeze({
-  maxMipBytes: 512 * 1024 * 1024,
-  maxTextureBytes: 1024 * 1024 * 1024,
-  maxMipCount: 4096,
-  maxDimension: 16384,
+  maxMipBytes: SETTINGS_DEFAULTS.texMaxMipBytes,
+  maxTextureBytes: SETTINGS_DEFAULTS.texMaxTextureBytes,
+  maxMipCount: SETTINGS_DEFAULTS.texMaxMipCount,
+  maxDimension: SETTINGS_DEFAULTS.texMaxDimension,
 });
 
 let texBudget: TexBudget = { ...DEFAULT_TEX_BUDGET };

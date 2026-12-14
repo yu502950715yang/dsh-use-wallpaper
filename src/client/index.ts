@@ -468,7 +468,7 @@ export function bootstrap(ctx?: any): void {
           break;
       }
       if (opts?.opacity !== undefined) layer.setOverlayOpacity(opts.opacity);
-      if (opts?.blur !== undefined) layer.setBlur(opts.blur, opts.blurRadius ?? 12);
+      if (opts?.blur !== undefined) layer.setBlur(opts.blur, opts.blurRadius ?? DEFAULTS.blurRadius);
       // 非 scene 分支已解绑选中项 ⇒ 补推一次（与 selectWallpaper 同款）：面板立刻刷新，
       // 不留上一张 scene 的旧文案（panelHealth 此时读到的已是 null）。
       if (plan.kind !== 'scene') notifyWallpaperHealth(panelHealth());

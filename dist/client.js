@@ -3400,6 +3400,57 @@ function staticUrl(file) {
   return `${WALLPAPER_ROUTES.static}/${STATIC_FILES[file]}`;
 }
 
+// src/shared/settings-spec.ts
+var SETTINGS_SPEC = {
+  selectedWallpaperId: { default: "" },
+  wallpaperDir: { default: "" },
+  weAssetsDir: { default: "" },
+  customMediaPath: { default: "" },
+  overlayOpacity: { default: 0.35, min: 0, max: 1 },
+  blurEnabled: { default: false },
+  blurRadius: { default: 12, min: 0, max: 64 },
+  // 内容区毛玻璃（2026-12-14 起默认开、强度 20）：20 档 = 32% 底 + 6px 模糊。
+  chatGlassEnabled: { default: true },
+  chatGlassStrength: { default: 20, min: 0, max: 100 },
+  kenBurns: { default: true },
+  // 光晕默认值 = 2026-09-21 用户真机定档（低阈值保留光晕、低强度压住过曝）。
+  // 2026-11-17 起 bright-pass 按 WE 口径（saturate(max-t)）：同值比旧版淡约 2.9 倍，0.35 现在是「清淡档」。
+  glowEnabled: { default: true },
+  glowThreshold: { default: 0.65, min: 0, max: 0.99 },
+  glowStrength: { default: 0.35, min: 0, max: 4 },
+  paused: { default: false },
+  pauseOnHidden: { default: true },
+  qualityScale: { default: 1, min: 0.5, max: 1 },
+  soundEnabled: { default: true },
+  soundVolume: { default: 1, min: 0, max: 1 },
+  mediaIntegrationEnabled: { default: true },
+  textColorMode: { default: "auto" },
+  textColor: { default: "#ffffff" },
+  textOutline: { default: 0, min: 0, max: 3 },
+  fitMode: { default: "cover" },
+  rotationEnabled: { default: false },
+  rotationIntervalMs: { default: 3e5, min: 6e4, max: 18e5 },
+  rotationOrder: { default: "sequential" },
+  frameCacheEnabled: { default: true },
+  bootAnimationEnabled: { default: false },
+  bootAnimationSource: { default: "we" },
+  bootAnimationWallpaperId: { default: "" },
+  bootAnimationWallpaperKind: { default: "" },
+  bootAnimationLocalPath: { default: "" },
+  bootAnimationFitMode: { default: "cover" },
+  bootAnimationMaxDurationMs: { default: 6e3, min: 0, max: 3e4 },
+  bootAnimationSoundEnabled: { default: true },
+  bootAnimationVolume: { default: 1, min: 0, max: 1 },
+  // 纹理解压预算（1.0 S3）：正常素材用不到，供「合法纹理被预算误伤」时按需调大。
+  texMaxMipBytes: { default: 512 * 1024 ** 2, min: 1, max: 8 * 1024 ** 3 },
+  texMaxTextureBytes: { default: 1024 * 1024 ** 2, min: 1, max: 16 * 1024 ** 3 },
+  texMaxMipCount: { default: 4096, min: 1, max: 1 << 20 },
+  texMaxDimension: { default: 16384, min: 1, max: 1 << 20 }
+};
+var SETTINGS_DEFAULTS = Object.fromEntries(
+  Object.entries(SETTINGS_SPEC).map(([key, entry]) => [key, entry.default])
+);
+
 // src/client/boot-player.ts
 var BOOT_PLAYED_KEY = "we:boot-played";
 var FIT_MODES = /* @__PURE__ */ new Set(["tile", "contain", "stretch", "cover"]);
@@ -3483,7 +3534,7 @@ function createBootPlayer(opts) {
       result = await overlay.play(asset, fit, settings.bootAnimationMaxDurationMs, {
         // 开机动画声音默认开；浏览器冷启动无手势时 overlay 内保持静音（自动播放策略）。
         soundEnabled: settings.bootAnimationSoundEnabled !== false,
-        volume: settings.bootAnimationVolume ?? 1
+        volume: settings.bootAnimationVolume ?? SETTINGS_DEFAULTS.bootAnimationVolume
       });
     } catch {
       result = "failed";
@@ -3521,58 +3572,8 @@ var import_react = require("react");
 // src/client/settings.ts
 var SETTINGS_NS = "dsh-wallpaper-engine";
 var DEFAULTS = {
-  selectedWallpaperId: "",
-  wallpaperDir: "",
-  weAssetsDir: "",
-  customMediaPath: "",
-  overlayOpacity: 0.35,
-  blurEnabled: false,
-  blurRadius: 12,
-  // 内容区毛玻璃（2026-11-16；2026-11-23 起含面板页内容列）：2026-12-14 起默认开；20 档 = 不透明度 32% + 模糊 6px，面板页下限 45% / 8px，壁纸不压暗。
-  chatGlassEnabled: true,
-  chatGlassStrength: 20,
-  kenBurns: true,
-  // 光晕默认值 = 2026-09-21 用户在真机面板上定档（低阈值保留光晕、低强度压住过曝）。
-  // ⚠️ 2026-11-17 起 bright-pass 改成 WE 口径（saturate(max-t)，不除 (1-t)）：同一组数比旧版
-  // 淡约 1/(1-t) 倍（0.65 阈值 → 2.86×），0.35 现在是「清淡档」，想要旧观感调到 ≈1.0。
-  glowEnabled: true,
-  glowThreshold: 0.65,
-  glowStrength: 0.35,
-  paused: false,
-  pauseOnHidden: true,
-  qualityScale: 1,
-  // 壁纸音效（sound 对象 + 频谱驱动效果）：默认开启，与桌面 WE 一致；面板可关。
-  soundEnabled: true,
-  // 壁纸声音音量（scene sound 对象 + 视频壁纸共用）：默认 1，不改变既有听感。
-  soundVolume: 1,
-  // 媒体集成（Windows SMTC 只读，默认开启；数据仅内存、不落盘、不上传）。
-  mediaIntegrationEnabled: true,
-  // 文字可读性（2026-10-01）：默认 auto + 无描边 = 与加此功能前的老用户观感一致（零回归）。
-  textColorMode: "auto",
-  textColor: "#ffffff",
-  textOutline: 0,
-  // v0.8 显示/轮播：默认 cover / 关闭轮播 / 5 分钟 / 顺序 / 开帧缓存。
-  fitMode: "cover",
-  rotationEnabled: false,
-  rotationIntervalMs: 3e5,
-  rotationOrder: "sequential",
-  frameCacheEnabled: true,
-  bootAnimationEnabled: false,
-  bootAnimationSource: "we",
-  bootAnimationWallpaperId: "",
-  bootAnimationWallpaperKind: "",
-  bootAnimationLocalPath: "",
-  bootAnimationFitMode: "cover",
-  bootAnimationMaxDurationMs: 6e3,
-  // 开机动画声音（2026-11-04）：默认开；桌面壳直接出声，浏览器无手势时保持静音。
-  bootAnimationSoundEnabled: true,
-  // 开机动画音量：默认 1。
-  bootAnimationVolume: 1,
-  // 纹理解压预算（1.0 S3；与 tex-loader.DEFAULT_TEX_BUDGET 保持一致，profile config 可调）
-  texMaxMipBytes: 512 * 1024 * 1024,
-  texMaxTextureBytes: 1024 * 1024 * 1024,
-  texMaxMipCount: 4096,
-  texMaxDimension: 16384
+  // 默认值只在 shared/settings-spec.ts 写一次；这里收窄成 ClientSettings 的形态。
+  ...SETTINGS_DEFAULTS
 };
 var settingsCtx = null;
 var lastGood = null;
@@ -3959,7 +3960,7 @@ function resolveSceneUserBindings(desc, userProps) {
 var TEXT_COLOR_MODES = ["auto", "white", "black", "custom"];
 var MANUAL_WHITE = "#ffffff";
 var MANUAL_BLACK = "#000000";
-var TEXT_OUTLINE_MAX = 3;
+var TEXT_OUTLINE_MAX = SETTINGS_SPEC.textOutline.max;
 var OUTLINE_FLIP_LUMA = 140;
 function normalizeMode(raw) {
   return typeof raw === "string" && TEXT_COLOR_MODES.includes(raw) ? raw : "auto";
@@ -4251,7 +4252,7 @@ function normalizeRotationOrder(raw) {
   return raw === "random" ? "random" : "sequential";
 }
 function formatRotationInterval(ms) {
-  const value = typeof ms === "number" && Number.isFinite(ms) && ms > 0 ? ms : 3e5;
+  const value = typeof ms === "number" && Number.isFinite(ms) && ms > 0 ? ms : SETTINGS_DEFAULTS.rotationIntervalMs;
   return `${Math.max(1, Math.round(value / 6e4))} \u5206\u949F`;
 }
 function buildRotationPool(list, state) {
@@ -5546,8 +5547,8 @@ function WallpaperSettingsSection(props) {
                 {
                   type: "range",
                   className: "wss-overlay-opacity",
-                  min: 0,
-                  max: 1,
+                  min: SETTINGS_SPEC.overlayOpacity.min,
+                  max: SETTINGS_SPEC.overlayOpacity.max,
                   step: 0.01,
                   value: settings.overlayOpacity,
                   onChange: (e) => applyRuntime({ overlayOpacity: Number(e.target.value) })
@@ -5563,7 +5564,7 @@ function WallpaperSettingsSection(props) {
                   checked: settings.blurEnabled,
                   onChange: (e) => {
                     const on = e.target.checked;
-                    if (on && settings.blurRadius < 1) applyRuntime({ blurEnabled: true, blurRadius: 12 });
+                    if (on && settings.blurRadius < 1) applyRuntime({ blurEnabled: true, blurRadius: SETTINGS_DEFAULTS.blurRadius });
                     else applyRuntime({ blurEnabled: on });
                   }
                 }
@@ -5583,8 +5584,8 @@ function WallpaperSettingsSection(props) {
                 {
                   type: "range",
                   className: "wss-blur-radius",
-                  min: 0,
-                  max: 64,
+                  min: SETTINGS_SPEC.blurRadius.min,
+                  max: SETTINGS_SPEC.blurRadius.max,
                   step: 1,
                   value: settings.blurRadius,
                   disabled: !settings.blurEnabled,
@@ -5641,7 +5642,7 @@ function WallpaperSettingsSection(props) {
                   checked: settings.chatGlassEnabled,
                   onChange: (e) => {
                     const on = e.target.checked;
-                    if (on && settings.chatGlassStrength <= 5) applyRuntime({ chatGlassEnabled: true, chatGlassStrength: 45 });
+                    if (on && settings.chatGlassStrength <= 5) applyRuntime({ chatGlassEnabled: true, chatGlassStrength: SETTINGS_DEFAULTS.chatGlassStrength });
                     else applyRuntime({ chatGlassEnabled: on });
                   }
                 }
@@ -5661,8 +5662,8 @@ function WallpaperSettingsSection(props) {
                 {
                   type: "range",
                   className: "wss-chat-glass-strength",
-                  min: 0,
-                  max: 100,
+                  min: SETTINGS_SPEC.chatGlassStrength.min,
+                  max: SETTINGS_SPEC.chatGlassStrength.max,
                   step: 1,
                   value: settings.chatGlassStrength,
                   disabled: !settings.chatGlassEnabled,
@@ -5718,8 +5719,8 @@ function WallpaperSettingsSection(props) {
                 {
                   type: "range",
                   className: "wss-glow-threshold",
-                  min: 0,
-                  max: 0.99,
+                  min: SETTINGS_SPEC.glowThreshold.min,
+                  max: SETTINGS_SPEC.glowThreshold.max,
                   step: 0.01,
                   value: settings.glowThreshold,
                   onChange: (e) => applyRuntime({ glowThreshold: Number(e.target.value) })
@@ -5736,8 +5737,8 @@ function WallpaperSettingsSection(props) {
                 {
                   type: "range",
                   className: "wss-glow-strength",
-                  min: 0,
-                  max: 4,
+                  min: SETTINGS_SPEC.glowStrength.min,
+                  max: SETTINGS_SPEC.glowStrength.max,
                   step: 0.05,
                   value: settings.glowStrength,
                   onChange: (e) => applyRuntime({ glowStrength: Number(e.target.value) })
@@ -5851,7 +5852,7 @@ function WallpaperSettingsSection(props) {
             /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "wss-slider-head", children: [
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "\u97F3\u91CF" }),
               /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "wss-effect-value", children: [
-                Math.round((settings.soundVolume ?? 1) * 100),
+                Math.round((settings.soundVolume ?? SETTINGS_DEFAULTS.soundVolume) * 100),
                 "%"
               ] })
             ] }),
@@ -5860,10 +5861,10 @@ function WallpaperSettingsSection(props) {
               {
                 type: "range",
                 className: "wss-sound-volume",
-                min: 0,
-                max: 1,
+                min: SETTINGS_SPEC.soundVolume.min,
+                max: SETTINGS_SPEC.soundVolume.max,
                 step: 0.05,
-                value: settings.soundVolume ?? 1,
+                value: settings.soundVolume ?? SETTINGS_DEFAULTS.soundVolume,
                 onChange: (e) => applyRuntime({ soundVolume: Number(e.target.value) })
               }
             )
@@ -6407,16 +6408,16 @@ function BootSettingsSection(props) {
             type: "range",
             className: "wbs-boot-volume",
             "aria-label": "\u5F00\u673A\u52A8\u753B\u97F3\u91CF\uFF08\u767E\u5206\u6BD4\uFF09",
-            min: 0,
-            max: 1,
+            min: SETTINGS_SPEC.bootAnimationVolume.min,
+            max: SETTINGS_SPEC.bootAnimationVolume.max,
             step: 0.05,
-            value: settings.bootAnimationVolume ?? 1,
+            value: settings.bootAnimationVolume ?? SETTINGS_DEFAULTS.bootAnimationVolume,
             onChange: (e) => void patch({ bootAnimationVolume: Number(e.target.value) })
           }
         ),
         /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("p", { className: "wbs-desc", children: [
           "\u97F3\u91CF ",
-          Math.round((settings.bootAnimationVolume ?? 1) * 100),
+          Math.round((settings.bootAnimationVolume ?? SETTINGS_DEFAULTS.bootAnimationVolume) * 100),
           "%"
         ] })
       ] }),
@@ -31831,10 +31832,10 @@ function ascii(buf, pos, len) {
 }
 var MIN_LEN = 18 + 28 + 9 + 4 + 4;
 var DEFAULT_TEX_BUDGET = Object.freeze({
-  maxMipBytes: 512 * 1024 * 1024,
-  maxTextureBytes: 1024 * 1024 * 1024,
-  maxMipCount: 4096,
-  maxDimension: 16384
+  maxMipBytes: SETTINGS_DEFAULTS.texMaxMipBytes,
+  maxTextureBytes: SETTINGS_DEFAULTS.texMaxTextureBytes,
+  maxMipCount: SETTINGS_DEFAULTS.texMaxMipCount,
+  maxDimension: SETTINGS_DEFAULTS.texMaxDimension
 });
 var texBudget = { ...DEFAULT_TEX_BUDGET };
 function setTexBudget(patch) {
@@ -34088,7 +34089,7 @@ var ObjectEffectStage = class {
 var SHOULDER_KNEE = 0.9;
 
 // src/client/glow-stage.ts
-var GLOW_DEFAULTS = { threshold: 0.65, strength: 0.35 };
+var GLOW_DEFAULTS = { threshold: SETTINGS_DEFAULTS.glowThreshold, strength: SETTINGS_DEFAULTS.glowStrength };
 var THRESHOLD_MAX = 0.99;
 var STRENGTH_MAX = 4;
 function clamp2(v, lo, hi) {
@@ -39154,9 +39155,9 @@ function createThreeSceneRenderer(opts) {
         const scriptSources = collectScriptSources(desc);
         const settings = await readClientSettings();
         if (abortIfStale(gen)) return false;
-        qualityScale = settings.qualityScale ?? 1;
+        qualityScale = settings.qualityScale ?? SETTINGS_DEFAULTS.qualityScale;
         lastAudioSpec = desc.sounds && desc.sounds.length > 0 ? { id, sounds: desc.sounds } : null;
-        soundVolumeFromSettings = settings.soundVolume ?? 1;
+        soundVolumeFromSettings = settings.soundVolume ?? SETTINGS_DEFAULTS.soundVolume;
         startAudio(
           id,
           desc.sounds ?? [],
@@ -40333,7 +40334,7 @@ function bootstrap(ctx) {
           break;
       }
       if (opts?.opacity !== void 0) layer.setOverlayOpacity(opts.opacity);
-      if (opts?.blur !== void 0) layer.setBlur(opts.blur, opts.blurRadius ?? 12);
+      if (opts?.blur !== void 0) layer.setBlur(opts.blur, opts.blurRadius ?? DEFAULTS.blurRadius);
       if (plan.kind !== "scene") notifyWallpaperHealth(panelHealth());
     }
   };

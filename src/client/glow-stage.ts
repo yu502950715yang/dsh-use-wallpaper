@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { SHOULDER_KNEE } from './glow-math.js';
 import { renderIntoRenderTarget } from './rt-render.js';
+import { SETTINGS_DEFAULTS } from '../shared/settings-spec.js';
 
 export interface GlowOptions {
   threshold?: number;
@@ -18,7 +19,7 @@ export interface GlowOptions {
  * 系数比旧口径小 (1-t) 倍 ⇒ 这组数在观感上比旧版本清淡（t=0.65 时约 1/2.86）。想要旧观感把
  * 强度调到 ≈1.0 即可（面板即时生效）。
  */
-export const GLOW_DEFAULTS = { threshold: 0.65, strength: 0.35 } as const;
+export const GLOW_DEFAULTS = { threshold: SETTINGS_DEFAULTS.glowThreshold, strength: SETTINGS_DEFAULTS.glowStrength } as const;
 
 const THRESHOLD_MAX = 0.99; // 沿用 WE 的 [0, 0.999]：1 = 全部低于阈值（滑杆顶到底，无意义）
 const STRENGTH_MAX = 4;

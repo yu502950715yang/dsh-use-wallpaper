@@ -11,6 +11,7 @@ export type FitMode = 'cover' | 'contain' | 'stretch';
 /** 自动轮播顺序：顺序或随机。 */
 export type RotationOrder = 'sequential' | 'random';
 
+/** 默认值与取值范围只在 shared/settings-spec.ts 写一次；本接口只描述形态，不再重复数字。 */
 export interface ClientSettings {
   selectedWallpaperId: string;
   // 壁纸目录与引擎目录（空 = 未配置，回退 config/缺省）；设置面板可写
@@ -21,16 +22,16 @@ export interface ClientSettings {
   overlayOpacity: number;
   blurEnabled: boolean;
   blurRadius: number;
-  /** 内容区毛玻璃（可选，默认关）：给 DSH 的 920px 消息列与面板页（自动化任务等）内容列加一层玻璃，壁纸其余区域不压暗。 */
+  /** 内容区毛玻璃：给 DSH 的 920px 消息列与面板页（自动化任务等）内容列加一层玻璃，壁纸其余区域不压暗。 */
   chatGlassEnabled: boolean;
-  /** 毛玻璃强度 0-100：同时驱动底色不透明度（20%→82%）与模糊（0→32px），45 = 默认；面板页另有 45% / 8px 下限。 */
+  /** 毛玻璃强度 0-100：同时驱动底色不透明度（20%→82%）与模糊（0→32px）；面板页另有 45% / 8px 下限。 */
   chatGlassStrength: number;
   kenBurns: boolean;
   /** 应用级 Glow（对齐 WE 的 general.user.postprocessing）：整帧亮部发光。 */
   glowEnabled: boolean;
-  /** bright-pass 阈值（sRGB 域），缺省 0.75。 */
+  /** bright-pass 阈值（sRGB 域）。 */
   glowThreshold: number;
-  /** 发光强度，缺省 0.4。 */
+  /** 发光强度。 */
   glowStrength: number;
   /** 手动暂停壁纸渲染（省电；scene 与视频壁纸生效）。 */
   paused: boolean;

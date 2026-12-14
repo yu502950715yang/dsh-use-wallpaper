@@ -5,6 +5,7 @@ import type { ClientSettings } from './types.js';
 import type { WallpaperInfo } from '../shared/types.js';
 import { readClientSettings, writeClientSettings } from './settings.js';
 import { bootProbeUrl, wallpaperListUrl } from '../shared/routes.js';
+import { SETTINGS_DEFAULTS, SETTINGS_SPEC } from '../shared/settings-spec.js';
 
 // 桌面壳（dsh-app://）preload 注入：把 <input type=file> 的 File 换成绝对路径（Electron webUtils）。
 declare global {
@@ -391,10 +392,10 @@ export function BootSettingsSection(props: BootSettingsSectionProps): JSX.Elemen
           <span className="wbs-switch-label">播放声音</span>
         </label>
         <label className="wbs-slider">
-          <input type="range" className="wbs-boot-volume" aria-label="开机动画音量（百分比）" min={0} max={1} step={0.05}
-            value={settings.bootAnimationVolume ?? 1}
+          <input type="range" className="wbs-boot-volume" aria-label="开机动画音量（百分比）" min={SETTINGS_SPEC.bootAnimationVolume.min} max={SETTINGS_SPEC.bootAnimationVolume.max} step={0.05}
+            value={settings.bootAnimationVolume ?? SETTINGS_DEFAULTS.bootAnimationVolume}
             onChange={(e) => void patch({ bootAnimationVolume: Number(e.target.value) })} />
-          <p className="wbs-desc">音量 {Math.round((settings.bootAnimationVolume ?? 1) * 100)}%</p>
+          <p className="wbs-desc">音量 {Math.round((settings.bootAnimationVolume ?? SETTINGS_DEFAULTS.bootAnimationVolume) * 100)}%</p>
         </label>
         <p className="wbs-desc">桌面版直接出声；浏览器里页面刚打开时还没有用户交互，自动播放策略会先静音。</p>
       </section>
