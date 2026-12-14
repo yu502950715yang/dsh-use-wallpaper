@@ -88,6 +88,24 @@ describe('styles 主题适配', () => {
     // 未挂 data-we-glass 时不得命中面板页（关闭态零回归）。
     expect(WALLPAPER_CSS).not.toMatch(/body\[data-we-wallpaper\]\s*\[class\*="mainPanel"\]\[data-global-panel\]/);
   });
+  it('会话面板（右上「环境」卡）毛玻璃（2026-12-14）：默认半透明玻璃，开对话区玻璃后与对话列同源加模糊', () => {
+    // 锚点是 DSH session-panel 的稳定属性，不依赖 CSS module 哈希类名。
+    const base = /body\[data-we-wallpaper\]\s*\[data-session-panel\]\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
+    expect(base).toMatch(/background-color:var\(--wp-panel-glass-bg\)/);
+    expect(base).toMatch(/background-image:var\(--wp-panel-glass-sheen\)/);
+    // 默认态不加 backdrop-filter（与输入框同口径，见 2026-10-08 记录）。
+    expect(base).not.toMatch(/backdrop-filter/);
+    // 面板自带 border-right:2px 透明留白（滚动条位置），本覆盖不得动它。
+    expect(base).toMatch(/border-bottom:1px solid var\(--wp-panel-glass-border\)/);
+    expect(base).not.toMatch(/border-right/);
+    // 开「对话区毛玻璃」后读同一组强度/模糊变量。
+    expect(WALLPAPER_CSS).toMatch(/body\[data-we-wallpaper\]\[data-we-glass\]\s*\[data-session-panel\]\{[^}]*--wp-panel-glass-alpha:var\(--wp-glass-alpha/);
+    expect(WALLPAPER_CSS).toMatch(/--wp-panel-glass-blur:var\(--wp-glass-blur/);
+    expect(WALLPAPER_CSS).toMatch(/\[data-session-panel\]\{[^}]*backdrop-filter:blur\(var\(--wp-panel-glass-blur\)/);
+    // 浅/深两套底色。
+    expect(WALLPAPER_CSS).toMatch(/--wp-panel-glass-bg:rgba\(252,\s*253,\s*254,\s*var\(--wp-panel-glass-alpha/);
+    expect(WALLPAPER_CSS).toMatch(/--wp-panel-glass-bg:rgba\(48,\s*49,\s*54,\s*var\(--wp-panel-glass-alpha/);
+  });
   it('侧边栏无 blur（对话框 portal 在下面会塌陷）；填充用 --dsw-specific-sidebar-fill 半透明（壁纸透出）', () => {
     expect(WALLPAPER_CSS).not.toMatch(/\[class\*="sidebarCol"\]\s*\{[^}]*backdrop-filter/);
     // 侧边栏根（hHd-Xa_root）与列都用 --dsw-specific-sidebar-fill，半透明让壁纸透出

@@ -2396,6 +2396,38 @@ body[data-ds-dark-theme][data-we-wallpaper][data-we-glass] [data-conversation-sc
   --wp-glass-border:rgba(255,255,255,.15);
   --wp-glass-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 14px 36px rgba(0,0,0,.42);
 }
+/* \u2500\u2500 \u4F1A\u8BDD\u9762\u677F\uFF08\u5BF9\u8BDD\u533A\u53F3\u4E0A\u300C\u73AF\u5883\u300D\u5361\uFF09\u6BDB\u73BB\u7483\uFF082026-12-14\uFF09 \u2500\u2500
+   \u9ED8\u8BA4\u5BF9\u9F50\u5E95\u90E8\u8F93\u5165\u6846\uFF1A\u534A\u900F\u660E\u5E95 + \u6E10\u53D8\u5185\u9AD8\u5149\u3001\u4E0D\u7528 backdrop-filter\uFF08\u539F\u56E0\u89C1\u4E0A\u65B9 2026-10-08\uFF09\uFF1B
+   \u5F00\u300C\u5BF9\u8BDD\u533A\u6BDB\u73BB\u7483\u300D\u540E\u6539\u8BFB --wp-glass-alpha / --wp-glass-blur\uFF0C\u4E0E\u5BF9\u8BDD\u5217\u540C\u6E90\u540C\u5F3A\u5EA6\u3002
+   \u9762\u677F\u81EA\u5E26 border-right:2px \u900F\u660E\uFF08\u6EDA\u52A8\u6761\u7559\u767D\uFF09\uFF0C\u6545\u53EA\u8865\u5176\u4F59\u4E09\u8FB9\u3002 */
+body[data-we-wallpaper] [data-session-panel]{
+  --wp-panel-glass-alpha:.62;
+  --wp-panel-glass-blur:0px;
+  border-top:1px solid var(--wp-panel-glass-border);
+  border-left:1px solid var(--wp-panel-glass-border);
+  border-bottom:1px solid var(--wp-panel-glass-border);
+  background-color:var(--wp-panel-glass-bg);
+  background-image:var(--wp-panel-glass-sheen);
+  box-shadow:var(--wp-panel-glass-shadow);
+}
+body[data-we-wallpaper][data-we-glass] [data-session-panel]{
+  --wp-panel-glass-alpha:var(--wp-glass-alpha,.48);
+  --wp-panel-glass-blur:var(--wp-glass-blur,14px);
+  backdrop-filter:blur(var(--wp-panel-glass-blur)) saturate(140%);
+  -webkit-backdrop-filter:blur(var(--wp-panel-glass-blur)) saturate(140%);
+}
+body[data-we-wallpaper]:not([data-ds-dark-theme]) [data-session-panel]{
+  --wp-panel-glass-bg:rgba(252,253,254,var(--wp-panel-glass-alpha));
+  --wp-panel-glass-border:rgba(15,17,22,.10);
+  --wp-panel-glass-sheen:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.05) 38%,rgba(255,255,255,.02));
+  --wp-panel-glass-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 14px 36px rgba(15,17,22,.14);
+}
+body[data-ds-dark-theme][data-we-wallpaper] [data-session-panel]{
+  --wp-panel-glass-bg:rgba(48,49,54,var(--wp-panel-glass-alpha));
+  --wp-panel-glass-border:rgba(255,255,255,.15);
+  --wp-panel-glass-sheen:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02) 38%,rgba(255,255,255,.03));
+  --wp-panel-glass-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 14px 36px rgba(0,0,0,.42);
+}
 /* \u2500\u2500 \u975E\u4F1A\u8BDD\u9875\u5185\u5BB9\u5217\u73BB\u7483\uFF08\u5B9E\u9A8C B\uFF0C2026-11-23\uFF09 \u2500\u2500
    \u5168\u5C40\u9762\u677F\uFF08\u81EA\u52A8\u5316\u4EFB\u52A1 / \u63D2\u4EF6\u9875\u7B49\uFF09\u7684 mainPanel \u5E26 [data-global-panel]\uFF0C\u4F1A\u8BDD\u89C6\u56FE\u6CA1\u6709
    \u21D2 \u53EA\u7CCA\u9762\u677F\u9875\u7684\u4E2D\u95F4\u5185\u5BB9\u5217\uFF0C\u804A\u5929\u9875\u7EF4\u6301\u539F\u6837\u3002\u58C1\u7EB8\u5728\u5185\u5BB9\u5217\u4E24\u4FA7\u4ECD\u53EF\u89C1\u3002
