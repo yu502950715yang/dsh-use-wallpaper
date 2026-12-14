@@ -20,6 +20,8 @@ Status: implemented
 
 - **2026-11-23 面板页扩展（实验 B）**：自动化任务、插件页等全局面板原本无底（`--dsw-alias-bg-base` 被全局透明化），白字压壁纸读不清；用户从三种方案（页面底 / 内容列玻璃 / 逐项小底）里选了“内容列玻璃”。实现为 `mainPanel[data-global-panel]` 上的 1048px 居中 `::before` 玻璃带（`z-index:-1` 垫在内容下；**不用 `isolation`**——它会成为 backdrop root，`backdrop-filter` 采不到壁纸），面板页底色/模糊下限 45% / 8px（小字多，聊天列的 17% 等强度不够）。会话视图没有 `data-global-panel`，聊天列行为不变；设置卡「对话区」相应改名「内容区」。
 
+- **2026-12-14 默认值变更**：用户要求默认打开毛玻璃、强度 20。`DEFAULTS.chatGlassEnabled` false→true、`chatGlassStrength` 45→20，host zod schema 与 `setChatGlass` 的非有限数兜底同步改。上文「默认关、零回归」的口径随之作废（新装或未保存过该项的用户启动即带玻璃）；面板页 45% / 8px 下限**未动**，故强度 20 时面板页比消息列更厚；强度 ≤5 仍视为关。
+
 ## Alternatives considered
 
 **整块主区/整个对话框玻璃（含标题栏）**：把壁纸几乎全糊掉，用户明确说"看不清背景"；否决。

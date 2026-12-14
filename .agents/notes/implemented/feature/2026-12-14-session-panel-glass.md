@@ -14,6 +14,8 @@ DSH 新版本在对话区右上多了一块 Session 面板（`[data-session-pane
 - **锚点用 `data-session-panel`**：DSH 给面板挂了稳定属性（值 = `docked` / `overlay`），不依赖 `.panel` 的 CSS module 哈希。
 - **只补三边边框**：面板自带 `border-right: 2px` 透明是滚动条留白（`padding` 按它计算），写 `border` 简写会把它冲掉、滚动条右移 1px。
 
+**同日后续**：用户把「内容区毛玻璃」默认改为开、强度默认 20（见 [2026-11-16 笔记](./2026-11-16-chat-column-glass.md) 的 Errata）。因此面板默认呈现为 32% 底 + 6px 模糊；上文的 62% 无模糊那一档，只在用户手动关掉内容区毛玻璃时才会出现。
+
 ## Alternatives considered
 
 **只挂在 `data-we-glass` 下（严格零回归）**：改动面最小、符合既有「不开设置时零命中」纪律，但用户当前没开对话区玻璃，等于改了看不见——否决。
