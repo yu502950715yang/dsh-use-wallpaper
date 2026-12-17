@@ -6,15 +6,12 @@
 - 单次发布的用户文案（GitHub Release）按 [`.github/RELEASE_NOTES_TEMPLATE.md`](./.github/RELEASE_NOTES_TEMPLATE.md) 写；本文件面向长期回溯，按「破坏性变更 / 新增 / 变更 / 修复 / 移除」归类。
 - 兼容性、已知限制与素材边界的**现状**以 README「使用前请了解」与 [`AGENT.md`](./AGENT.md) §7 为准，本文件不重复维护。
 
-## [2.0.0] - 2026-12-17
-
-### 破坏性变更（Breaking）
-
-- **内容区毛玻璃默认开启，强度默认 20**（原默认关 / 45）：20 档 = 不透明度 32% + 模糊 6px；面板页内容列仍按 45% / 8px 下限计。已保存过这两项设置的用户沿用保存值；想恢复旧外观，在「设置 → 壁纸 → 内容区」关闭「内容区毛玻璃」，或把强度调回 45。
+## [1.2.0] - 2026-12-17
 
 ### 变更（Changed）
 
 - **会话面板（对话区右上「环境」卡）改为毛玻璃**：有壁纸时半透明并透出壁纸，与底部输入框同款（不加背景模糊）；打开「对话区毛玻璃」后与对话消息列同源，强度与模糊一起跟随设置。面板原有的圆角与滚动条留白不变。
+- **内容区毛玻璃默认开启，强度默认 20**（原默认关 / 45）：20 档 = 不透明度 32% + 模糊 6px；面板页内容列仍按 45% / 8px 下限计。已保存过这两项设置的用户沿用保存值；想恢复旧外观，在「设置 → 壁纸 → 内容区」关闭「内容区毛玻璃」，或把强度调回 45。
 
 ### 重构（Refactor）
 
@@ -279,7 +276,7 @@
 - 「恢复默认」不再误删旧全局键；颜色提交防抖。
 - 类型筛选选项统一为 SCENE / VIDEO / WEB / IMAGE / PRESET。
 
-[2.0.0]: https://github.com/yu502950715yang/dsh-use-wallpaper/compare/v1.1.0...v2.0.0
+[1.2.0]: https://github.com/yu502950715yang/dsh-use-wallpaper/compare/v1.1.0...v1.2.0
 [1.0.0]: https://github.com/yu502950715yang/dsh-use-wallpaper/compare/v0.13.1...v1.0.0
 [0.13.1]: https://github.com/yu502950715yang/dsh-use-wallpaper/releases/tag/v0.13.1
 [0.13.0]: https://github.com/yu502950715yang/dsh-use-wallpaper/releases/tag/v0.13.0
