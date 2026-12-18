@@ -2715,6 +2715,11 @@ body[data-we-wallpaper] [class*="flowItem"] [class*="_file"]{
   color:var(--wp-chat-fg,var(--dsw-alias-label-primary,inherit));
   text-shadow:var(--wp-chat-outline,none);
 }
+/* \u2500\u2500 \u4F1A\u8BDD\u6807\u9898\u680F\u5E95\u8272\uFF082026-12-18\uFF09\uFF1A\u900F\u660E\u8D34\u58C1\u7EB8\u5BFC\u81F4\u6807\u9898/\u56FE\u6807\u8BFB\u4E0D\u6E05\uFF0C\u590D\u7528\u4FA7\u680F\u540C\u6B3E\u534A\u900F\u660E\u5E95\uFF08\u65E0 blur\uFF09\u3002
+   \u951A\u70B9\u7528 DSH \u7A33\u5B9A\u5C5E\u6027\uFF1A\u6807\u9898\u884C leading \u69FD + \u975E\u7A7A\u767D\u4F1A\u8BDD\u7684 nav\uFF0C\u4E0D\u4F9D\u8D56 CSS module \u54C8\u5E0C\u7C7B\u540D\u3002 \u2500\u2500 */
+body[data-we-wallpaper] header[data-window-drag]:has(> [data-conversation-header-leading]):has(nav){
+  background-color:var(--dsw-specific-sidebar-fill);
+}
 /* \u804A\u5929\u9876\u90E8 header\uFF08\u4F1A\u8BDD\u6807\u9898\u680F wSkVaW_header / headerActions / headerUtilities\uFF09\uFF1A
    \u80CC\u666F\u900F\u660E\u8D34\u58C1\u7EB8\uFF0C\u6587\u5B57/\u56FE\u6807\u7528\u56FA\u5B9A\u6DF1\u7070 \u2192 \u6697\u58C1\u7EB8\u4E0B\u770B\u4E0D\u6E05\u3002\u8DDF\u968F --wp-chat-fg \u53CD\u8272\u3002
    ChatHeader \u7EC4\u4EF6\u7C7B\uFF08wSkVaW_header \u524D\u7F00\uFF09\uFF0C\u5176\u64CD\u4F5C\u56FE\u6807 fill="currentColor" \u7EE7\u627F\u5BB9\u5668 color\u3002 */

@@ -333,6 +333,8 @@ npx vitest run tests/xxx.test.ts --reporter=basic   # 跑单个文件
     - **运行时**：取消壁纸后不再重试 fg2、stale 成功装配 dispose、renderer `current===result` 时释放 player/sims；resize `setPlan` 不再清纹理槽 + 在途去重（换壁纸 `setChains` 仍清）；`EffectRunner` dispose 幂等、update 每个 await / 每 pass 前检查、晚到纹理跳过 `__shared` 并释放。
     - **判据**：`tests/security-sandbox.test.ts`、`tests/routes.test.ts`、`tests/file-limits.test.ts`、`tests/pkg-reader.test.ts`、`tests/tex-loader-security.test.ts`、`tests/shader-preprocessor.test.ts`、`tests/mdl-parser.test.ts`、`tests/effect-graph.test.ts`、`tests/wallpaper-controller.test.ts`、`tests/effect-runner.test.ts`、`wasm/tests/particle_hardening_test.rs`。完整残余清单见 `SECURITY.md` §5.6。
 
+49. **会话标题栏复用侧栏底色（2026-12-18）**：DSH 0.3.0-rc.4 的 `<header data-window-drag>` 透明贴壁纸，亮壁纸下标题/图标读不清。只给非空白会话的标题栏加底：`body[data-we-wallpaper] header[data-window-drag]:has(> [data-conversation-header-leading]):has(nav){background-color:var(--dsw-specific-sidebar-fill)}` —— 与侧栏同色、不加 blur、不依赖 `data-we-glass`；空白会话、其它带 `data-window-drag` 的页头、无壁纸时不动。旧 `wSkVaW_header` 文案规则在 0.3.0-rc.4 已不命中（保留未改），新锚点不依赖 CSS module 哈希。取舍见[决策笔记](.agents/notes/implemented/feature/2026-12-18-conversation-header-fill.md)。
+
 ## 8. 历史归档
 
 | 位置 | 内容 |

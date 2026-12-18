@@ -186,6 +186,12 @@ describe('styles 主题适配', () => {
     // 规则体：header（含 header * 通配）都设 --wp-chat-fg
     expect(WALLPAPER_CSS).toMatch(/\[class\*="wSkVaW_header"\]\s*\*\s*\{[^}]*color:var\(--wp-chat-fg,/);
   });
+  it('会话标题栏复用侧栏同款半透明底（2026-12-18），不加模糊', () => {
+    // 锚点用 DSH 0.3 的稳定 DOM 属性（标题行 leading 槽 + 非空白会话才有 nav），不依赖 CSS module 哈希类名。
+    const rule = /body\[data-we-wallpaper\]\s+header\[data-window-drag\]:has\(>\s*\[data-conversation-header-leading\]\):has\(nav\)\s*\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
+    expect(rule).toContain('background-color:var(--dsw-specific-sidebar-fill)');
+    expect(rule).not.toContain('backdrop-filter');
+  });
   it('插件管理页（DSH 0.1.6 新增）卡片补底：两类稳定锚点都覆盖，且不碰共用中间列', () => {
     // 2026-09-18：该页容器与卡片原本全透明（--dsw-alias-bg-base 被插件置 transparent），
     // 文字直接压在壁纸上读不清。卡片有两类锚点：data-plugin-package（已安装的包）
