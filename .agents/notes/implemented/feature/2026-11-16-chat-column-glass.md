@@ -22,7 +22,7 @@ Status: implemented
 
 - **2026-12-14 默认值变更**：用户要求默认打开毛玻璃、强度 20。`DEFAULTS.chatGlassEnabled` false→true、`chatGlassStrength` 45→20，host zod schema 与 `setChatGlass` 的非有限数兜底同步改。上文「默认关、零回归」的口径随之作废（新装或未保存过该项的用户启动即带玻璃）；面板页 45% / 8px 下限**未动**，故强度 20 时面板页比消息列更厚；强度 ≤5 仍视为关。
 
-- **2026-12-21 全局面板固定顶栏**：插件页滚动后的 sticky 顶栏原本用 `--dsw-alias-bg-base` 遮滚动内容，壁纸模式把它置透明后列表会透出。现在 `[data-plugin-body] > [data-plugin-bar][data-natural][data-scrolled]::before` 按内容列 1048px 居中补两层 `--wp-page-glass-bg` + 同源 blur。详见[这篇](../bug-fix/2026-12-21-plugin-page-sticky-header-glass.md)。
+- **2026-12-21 全局面板顶栏**：插件页的 `.pageBar[data-natural]::before` 原本用 `--dsw-alias-bg-base` 遮滚动内容，壁纸模式把它置透明后列表会透出。现在 `[data-plugin-body] > [data-plugin-bar][data-natural]::before` 整行用三层 `--dsw-specific-sidebar-fill` + 同源 blur（与聊天页标题栏同色；只在内容列盖 1048px 玻璃的初版被否）。详见[这篇](../bug-fix/2026-12-21-plugin-page-sticky-header-glass.md)。
 
 ## Alternatives considered
 

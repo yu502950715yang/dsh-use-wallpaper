@@ -1,4 +1,4 @@
-# Agent Note: 插件页固定顶栏补玻璃底
+# Agent Note: 插件页顶栏整行复用侧栏底色
 
 Status: implemented
 
@@ -8,31 +8,31 @@ DSH 0.3 的插件管理页在滚动后会把页头收成 sticky 的紧凑顶栏�
 
 ## Decision
 
-- **只补插件页滚动后的 sticky 顶栏**：选择器 `body[data-we-wallpaper][data-we-glass] [data-plugin-body] > [data-plugin-bar][data-natural][data-scrolled]::before`。必须同时有 `data-scrolled`：没滚动时原玻璃带已经提供背景，不需要多一层暗顶栏。非插件页、无壁纸、关闭内容区毛玻璃（`data-we-glass`）时不命中。
-- **宽度与圆角对齐全局面板内容列**：`left:50%; right:auto; width:min(1048px,100%); transform:translateX(-50%); border-radius:20px 20px 0 0`。DSH 原 `::before` 跟 pageBar 一样宽（几乎整个主区）；若直接铺底会变成一条比下面的 1048px 玻璃带更宽的深色横条，压暗两侧壁纸。
-- **沿用全局面板玻璃的参数**：`background: var(--wp-page-glass-bg)`、`blur(var(--wp-page-glass-blur,10px)) saturate(140%)` + `-webkit-backdrop-filter`。这些变量由 `setChatGlass` 写入、继承自 `mainPanel[data-global-panel]`，和内容列同源同强度。
-- **同色叠两层才盖得住**：`mainPanel[data-global-panel]::before` 已经有一层玻璃；顶栏 `::before` 只补一层时，headless 还原页里仍能看到滚动列表的模糊字影（「示例插件 2」）。再加一层同色 `background-image: linear-gradient(var(--wp-page-glass-bg), var(--wp-page-glass-bg))` 后字影消失。主内容列本身不动。
-- **锚点不依赖 CSS module 哈希**：用 `data-plugin-body` / `data-plugin-bar` / `data-natural` / `data-scrolled`；header-scroll 的测量克隆会去掉 `data-natural` 且是 `visibility:hidden`，不会受影响。不改 `--dsw-alias-bg-base`，不碰其它全局面板。
-- **验证**：`tests/styles.test.ts` 新增「全局面板滚动后的 sticky 顶栏补玻璃底」用例，先红后绿；用 DSH 0.3.0-rc.4 的真实 AppFrame / PluginManagerPage CSS 与插件 CSS 搭了滚动后的插件页 fixture，在 headless Edge 截图核对：修复前列表文字从顶栏下透出，补一层仍有残影，补两层后表头背景均匀。全部 vitest 与 `verify:arch` / `typecheck:tests` 通过。
+- **整行铺满，不再只盖 1048px 内容列**：选择器 `body[data-we-wallpaper][data-we-glass] [data-plugin-body] > [data-plugin-bar][data-natural]::before`。不设 `width` / `left` / `transform` / `border-radius`，沿用 DSH 原伪元素的 `inset: 0 0 auto` 与 pageBar 全宽 —— 从侧栏边界到窗口右缘是一整条同色顶栏，和聊天页标题栏一样宽。不按 `data-scrolled` 门控：滚动前后都是这一条，仍由 DSH 的 `--plugin-header-paint-height` 控制当前高度（收起来时就是紧凑条）。
+- **用聊天页标题栏的侧栏底色配方（三层 + 模糊）**：`background-color: var(--dsw-specific-sidebar-fill)`，叠两个同色 `background-image: linear-gradient(var(--dsw-specific-sidebar-fill), var(--dsw-specific-sidebar-fill))`，再加 `backdrop-filter: blur(var(--wp-page-glass-blur,10px)) saturate(140%)`（含 `-webkit-`）。层数少了不行：顶栏下面在全局面板里还有 `mainPanel::before` 的居中玻璃带（中间比两侧多一层），滚动内容也在后面；两层侧栏 fill 仍能透出列表文字、且中间比两侧深。三层（等效不透明度约 78%）加模糊后整条基本均匀、字影不再可辨。不新增 token，深浅主题都跟着现有的 `--dsw-specific-sidebar-fill` 与页面玻璃模糊变量走。
+- **只命中插件页顶栏**：锚点用稳定的 `data-plugin-body` / `data-plugin-bar` / `data-natural`，并用子组合符只选 pageBody 的直接子元素；header-scroll 的测量克隆会去掉 `data-natural` 且 `visibility:hidden`，不受影响。无壁纸、关闭内容区毛玻璃（`data-we-glass`）、非插件页都不命中；不改 `--dsw-alias-bg-base`，不碰其它全局面板。
+- **验证**：`tests/styles.test.ts` 的「全局面板顶栏整行用侧栏底色（2026-12-21）」先红后绿；用 DSH 0.3.0-rc.4 的真实 AppFrame / PluginManagerPage CSS + 插件 CSS 在 headless Edge 还原滚动后与未滚动两种插件页，截图核对：修前列表文字透出；初版 1048px 居中玻璃只有中间一块、被用户否决；整行两层侧栏底 + blur 仍有字影且中心偏深；最终整行三层 + blur 在两种状态下都是一整条同色。
 
 ## Alternatives considered
 
-**把 `--dsw-alias-bg-base` 恢复成不透明**：能恢复 DSH 原生表头遮罩，但所有用它的页面/区域都会盖住壁纸，违背整个壁纸插件的前提。否决。
+**只在中间 1048px 内容列上盖页面玻璃（初版做法）**：能遮住滚动内容并沿用全局面板玻璃带，但两侧仍露出明亮壁纸，顶部只是中间一条有色，不是聊天页标题栏那样整行同色；用户直接反馈「应该像聊天区域那样，上面一整行都是一个颜色」。否决。规则全部退掉 width / left / transform / 圆角，玻璃色也换成聊天页顶栏的侧栏 fill。
 
-**不限制宽度，直接给原有 `::before` 上色**：改动最少，但 pageBar 几乎和主区同宽，会多出一条横跨主区的深色带，和 1048px 的居中玻璃列不是同一个形状。否决。
+**只在滚动后补（初版门控 `data-scrolled`）**：没滚动时保持原样，改动面最小；但顶栏时有时无，与聊天页常驻的标题栏不一致。改为 `data-natural`（测量完成后）即生效。
 
-**只补一层玻璃底**：实现最小，但底下的主玻璃已经有一层，单层仍透出可辨的模糊字影；再加一层同色 gradient 才干净。否决。
+**用 `--wp-page-glass-bg` 铺满整行**：颜色和下面内容列的玻璃一致，但少了上面那条玻璃带后两侧和中间仍不同深浅，且和聊天页标题栏的侧栏底色不是一个颜色。否决，改用 `--dsw-specific-sidebar-fill`。
 
-**只用 backdrop-filter 糊掉 / 用不透明纯色块**：前者不能完全隐藏字形，且多一次大面积模糊；后者像黑板一块，浅色主题还要另配颜色，也与玻璃面板不一致。否决。
+**恢复 `--dsw-alias-bg-base` 为不透明 / 用不透明纯色块**：能完全遮住内容并保证一个颜色，但会让所有用该 token 的页面盖住壁纸；纯色块像黑板一块、浅色主题还要另配颜色。否决。
 
-**取消 sticky 让页头随滚动消失**：可以绕开透明，但破坏 DSH 原生的折叠/动画交互（header-scroll.ts），不可取。
+**只靠 `backdrop-filter` 糊掉、不叠色**：字影无法完全隐藏，且与聊天页标题栏的底色不一致。否决。
+
+**取消 sticky 让页头随滚动消失**：可以绕开透明，但破坏 DSH 原生的折叠 / 动画交互（header-scroll.ts）。否决。
 
 ## Consequences
 
-**收益：** 插件页滚动后固定顶栏不再透出列表文字，宽度与圆角和下面的玻璃带对齐，仍保留半透明玻璃质感；没滚动时保持原样，不增加额外暗带。
+**收益：** 插件页顶栏（收起来后的标签 / 操作条，以及未滚动时的页头）从侧栏边界到右缘整行同色，和聊天页的标题栏同一套侧栏底色；滚动内容不再透出，宽度形状也一致。
 
-**代价：** 依赖 DSH 插件页的 `data-plugin-*` / `data-natural` / `data-scrolled` DOM 契约，上游改动会静默失效；该顶栏实际比下方内容列更厚（主玻璃带 + 顶栏两层），亮色壁纸下会更暗，这是完全盖住滚动内容的代价。`backdrop-filter` 与 `mainPanel::before` 的模糊叠加（原全局面板已经有一层）。**既有、本次未修：** `verify-note-anchors.ts` 基线存在历史笔记违规，不能直接用其退出码判断本次笔记。
+**代价：** 依赖 DSH 插件页的 `data-plugin-*` / `data-natural` DOM 契约，上游改动会静默失效。顶栏叠了三层侧栏底色 + `backdrop-filter`，比下方内容列更厚：深色下等效不透明度约 78%，亮色壁纸下中间还会叠到主玻璃带，看起来比别的栏更深、更实；未滚动时插件页也会多一条深色顶区（为了与聊天页一致）。**既有、本次未修：** `verify-note-anchors.ts` 基线存在历史笔记违规，不能直接用其退出码判断本次笔记。
 
 ## Affected repositories
 
-- `dsh-use-wallpaper` 分支 `master` commits `e0c07c9`
+- `dsh-use-wallpaper` 分支 `master` commits `e0c07c9` `22522c3`
