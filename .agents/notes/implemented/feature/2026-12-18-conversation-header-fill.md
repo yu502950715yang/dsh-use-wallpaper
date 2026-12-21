@@ -13,6 +13,7 @@ Status: implemented
 - **不加 `backdrop-filter`**：沿用侧栏与输入框口径（2026-10-08 桌面端模糊会抖），只用半透明底；不改点击/拖拽行为与布局。
 - **锚点不用旧 CSS module 哈希**：DSH 0.3.0-rc.4 的标题栏类名是 `an3WzG_header`，旧的 `[class*="wSkVaW_header"]` 文案规则已不命中（保留不动）。新规则用组件源码里的稳定属性：`<header data-window-drag>` 的直接子元素 `[data-conversation-header-leading]` 标识会话标题栏，`nav` 标识非空白会话（空白首页不铺条）。
 - **不改文字颜色**：默认开启内容毛玻璃时 `setChatGlass` 已清掉 `--wp-chat-fg`，文字/图标走 DSH 主题色；与套上侧栏底的侧栏文字是同一套对比关系。
+- **不是最顶部的 Windows 窗口标题栏**：「应用 / 编辑」菜单那一条由 `AppFrame` 的 `frame::before` 绘制，另见 [Windows 窗口标题栏底色](./2026-12-21-windows-titlebar-fill.md)。
 - **落实与验证**：规则在 `src/client/styles.ts`，样式文本单测在 `tests/styles.test.ts`（先红后绿）；另用 DSH 0.3.0-rc.4 真实主题、AppFrame、SidebarRoot、会话 CSS 与插件 CSS 在 headless Edge 还原同灰底叠层页面，截图像素比较标题栏与侧栏：深色 `(87,87,91)` vs `(87,88,91)`、浅色 `(241,241,241)` 两边一致。单层计算样式场景（深浅主题、关毛玻璃、无壁纸、空白会话、其它 `data-window-drag` 页头、`backdrop-filter:none`）也全部通过。
 
 ## Alternatives considered
