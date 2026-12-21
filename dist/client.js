@@ -2275,6 +2275,9 @@ body[data-we-wallpaper] #root{position:relative;z-index:1;background:transparent
 body[data-we-wallpaper] #root [style*="grid-template-columns"]{background:transparent!important}
 body[data-we-wallpaper]{background:transparent!important}
 body[data-we-wallpaper]{--dsw-alias-bg-base:transparent!important}
+/* \u2500\u2500 \u4E2D\u95F4\u5217\u5DE6\u4E0A\u89D2\uFF082026-12-21\uFF09\uFF1ADSH \u5728 Windows \u4E0B\u7ED9 centerCol 16px \u5706\u89D2 + overflow:hidden\uFF0C\u58C1\u7EB8\u6A21\u5F0F\u80CC\u666F\u900F\u660E\u540E\uFF0C
+   \u804A\u5929\u6807\u9898\u680F / \u63D2\u4EF6\u9875\u9876\u680F\u7684\u77E9\u5F62\u80CC\u666F\u88AB\u88C1\u51FA\u5706\u5F27\u7F3A\u53E3\u9732\u51FA\u58C1\u7EB8\u3002\u6709\u58C1\u7EB8\u65F6\u62C9\u5E73\u8BE5\u89D2\uFF08\u53EA\u52A8\u5706\u89D2\uFF0C\u4E0D\u6539\u5E03\u5C40\uFF09\u3002 \u2500\u2500 */
+body[data-we-wallpaper] [class*="centerCol"]{border-radius:0}
 
 /* \u2500\u2500 \u58C1\u7EB8\u80CC\u666F token\uFF08\u5BF9\u7167 elysia395/dsh-wallpaper-engine \u57FA\u7840\u65B9\u6848\uFF0C2026-08-21\uFF09\uFF1A
    \u4E0D\u505A\u6DB2\u6001\u73BB\u7483\uFF08blur/\u767D\u5E95\u4F1A\u906E\u6321\u80CC\u666F\uFF09\u2014\u2014\u58C1\u7EB8\u6E05\u6670\u53EF\u89C1\uFF0C\u6587\u5B57\u5BF9\u6BD4\u9760

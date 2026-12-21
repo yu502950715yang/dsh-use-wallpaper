@@ -69,6 +69,9 @@ body[data-we-wallpaper] #root{position:relative;z-index:1;background:transparent
 body[data-we-wallpaper] #root [style*="grid-template-columns"]{background:transparent!important}
 body[data-we-wallpaper]{background:transparent!important}
 body[data-we-wallpaper]{--dsw-alias-bg-base:transparent!important}
+/* ── 中间列左上角（2026-12-21）：DSH 在 Windows 下给 centerCol 16px 圆角 + overflow:hidden，壁纸模式背景透明后，
+   聊天标题栏 / 插件页顶栏的矩形背景被裁出圆弧缺口露出壁纸。有壁纸时拉平该角（只动圆角，不改布局）。 ── */
+body[data-we-wallpaper] [class*="centerCol"]{border-radius:0}
 
 /* ── 壁纸背景 token（对照 elysia395/dsh-wallpaper-engine 基础方案，2026-08-21）：
    不做液态玻璃（blur/白底会遮挡背景）——壁纸清晰可见，文字对比靠

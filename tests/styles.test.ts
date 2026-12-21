@@ -215,6 +215,12 @@ describe('styles 主题适配', () => {
     expect(rule).toMatch(/background-image:linear-gradient\(\s*var\(--dsw-specific-sidebar-fill\),\s*var\(--dsw-specific-sidebar-fill\)\s*\)/);
     expect(rule).not.toContain('backdrop-filter');
   });
+  it('壁纸下中间列左上角拉平（2026-12-21）：不露出圆角缺口', () => {
+    // DSH 给 Windows 的 .centerCol 设 border-radius: 16px 0 0 0 + overflow:hidden；壁纸模式背景透明，
+    // 标题栏/插件页顶栏的矩形背景被裁掉左上角一块，露出底下更亮的壁纸。这里有壁纸时直接拉平这一角。
+    const rule = /body\[data-we-wallpaper\]\s+\[class\*="centerCol"\]\s*\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
+    expect(rule).toMatch(/border-radius:0/);
+  });
   it('插件管理页（DSH 0.1.6 新增）卡片补底：两类稳定锚点都覆盖，且不碰共用中间列', () => {
     // 2026-09-18：该页容器与卡片原本全透明（--dsw-alias-bg-base 被插件置 transparent），
     // 文字直接压在壁纸上读不清。卡片有两类锚点：data-plugin-package（已安装的包）
@@ -223,8 +229,9 @@ describe('styles 主题适配', () => {
     // 深浅两套底由 --wp-card-bg 按主题分支给出（深色主题白字配深底、浅色主题黑字配白底）
     expect(WALLPAPER_CSS).toMatch(/body\[data-we-wallpaper\]\s*\[data-plugin-panel\]\s*\{[^}]*--wp-card-bg:rgba\(255,\s*255,\s*255/);
     expect(WALLPAPER_CSS).toMatch(/body\[data-ds-dark-theme\]\[data-we-wallpaper\]\s*\[data-plugin-panel\]\s*\{[^}]*--wp-card-bg:rgba\(16,\s*18,\s*24/);
-    // 挂在插件页专属容器上；挂共用中间列会波及对话页（先剥注释，只查真实选择器）
-    expect(WALLPAPER_CSS.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/centerCol/);
+    // 卡片补底必须挂在插件页专属容器上；挂共用中间列会波及对话页。
+    // （2026-12-21 起 centerCol 上有一条独立的圆角修正规则，所以这里只禁止给它挂补底 / 背景。）
+    expect(WALLPAPER_CSS).not.toMatch(/\[class\*="centerCol"\]\s*\{[^}]*background/);
     // 详情页（同一 [data-plugin-panel] 的下一层）：头部块与「包含的组件」行补同一套底
     expect(WALLPAPER_CSS).toMatch(/\[data-plugin-detail\]\s*\[class\*="detailMain"\]\s*\{[^}]*background:var\(--wp-card-bg\)/);
     expect(WALLPAPER_CSS).toMatch(/li\[data-plugin-row\]\s*\{[^}]*background:var\(--wp-card-bg\)/);

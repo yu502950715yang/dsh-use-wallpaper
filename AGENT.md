@@ -339,6 +339,8 @@ npx vitest run tests/xxx.test.ts --reporter=basic   # 跑单个文件
 
 51. **插件页顶栏滚动后整行复用侧栏底色（2026-12-21）**：DSH 插件页的 `.pageBar[data-natural]::before` 原本靠 `--dsw-alias-bg-base` 遮住滚到表头下的列表；壁纸模式该 token 被插件设成透明 → 列表文字透出。前两版都被否：只在 `data-scrolled` 时按内容列 1048px 居中补 `--wp-page-glass-bg`（顶部只有中间一条有色，不是整行同色），以及不门控就用整行侧栏底色（初始页面不该有顶栏，滚起来才出现）。最终：`body[data-we-wallpaper][data-we-glass] [data-plugin-body] > [data-plugin-bar][data-natural][data-scrolled]::before` 整宽叠侧栏底色三层（`background-color` + 两个同色 `linear-gradient`，均为 `--dsw-specific-sidebar-fill`）+ 同源 `backdrop-filter:blur(...) saturate(140%)`；不限制宽度/圆角，初始（无 `data-scrolled`）不命中、保原玻璃列，滚动后才出现，不改 `--dsw-alias-bg-base`。三层+模糊是为了盖住下方已有主玻璃带和滚动列表（少层会透出字影或中心偏深）；无壁纸、关内容区毛玻璃、非插件页不动。取舍见[决策笔记](.agents/notes/implemented/bug-fix/2026-12-21-plugin-page-sticky-header-glass.md)。
 
+52. **壁纸下中间列左上角拉平（2026-12-21）**：DSH 在 Windows 下给 `centerCol` 设 `border-radius: var(--dsh-windows-content-radius) 0 0 0`（16px）+ `overflow:hidden`；壁纸模式把它的 `--dsw-alias-bg-base` 背景设成透明后，聊天标题栏 / 插件页滚动后的顶栏矩形底被 `overflow:hidden` 裁掉左上角，缺口露出一块更亮的壁纸（看起来像圆弧没盖住）。规则 `body[data-we-wallpaper] [class*="centerCol"]{border-radius:0}`（有壁纸即生效，不依赖 `data-we-glass`；只动圆角不改布局）。旧测试「插件页卡片不挂 centerCol」收窄为「不给 centerCol 挂背景」，允许这条圆角规则。取舍见[决策笔记](.agents/notes/implemented/bug-fix/2026-12-21-center-column-corner-radius.md)。
+
 ## 8. 历史归档
 
 | 位置 | 内容 |
