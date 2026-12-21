@@ -88,15 +88,18 @@ describe('styles 主题适配', () => {
     // 未挂 data-we-glass 时不得命中面板页（关闭态零回归）。
     expect(WALLPAPER_CSS).not.toMatch(/body\[data-we-wallpaper\]\s*\[class\*="mainPanel"\]\[data-global-panel\]/);
   });
-  it('全局面板顶栏整行用侧栏底色（2026-12-21）：铺满 pageBar 宽度，不是中间 1048px 玻璃条', () => {
+  it('全局面板顶栏滚起来才出现，整行铺满侧栏底色（2026-12-21）', () => {
     // DSH 的 .pageBar[data-natural]::before 用 --dsw-alias-bg-base 遮内容；壁纸模式该 token 被置透明，
     // 列表就会从表头下面透出。顶栏要像聊天页标题栏那样整行同色，不能只盖中间内容列，所以不设 width/left/transform/圆角。
-    const rule = /body\[data-we-wallpaper\]\[data-we-glass\]\s+\[data-plugin-body\]\s*>\s*\[data-plugin-bar\]\[data-natural\]::before\s*\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
+    // 只有滚动后（header-scroll.ts 的 data-scrolled）才出现：初始页面保持原玻璃列，不常驻一条深色顶栏。
+    const rule = /body\[data-we-wallpaper\]\[data-we-glass\]\s+\[data-plugin-body\]\s*>\s*\[data-plugin-bar\]\[data-natural\]\[data-scrolled\]::before\s*\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
     expect(rule).toContain('background-color:var(--dsw-specific-sidebar-fill)');
     // 三层同色 fill（background-color + 两个 gradient）+ 同源模糊：主玻璃带在下面还有一层，层数少了会透出列表字影或显出中间深两边浅。
     expect(rule).toMatch(/background-image:linear-gradient\(var\(--dsw-specific-sidebar-fill\),var\(--dsw-specific-sidebar-fill\)\),linear-gradient\(var\(--dsw-specific-sidebar-fill\),var\(--dsw-specific-sidebar-fill\)\)/);
     expect(rule).toMatch(/backdrop-filter:blur\(var\(--wp-page-glass-blur/);
     expect(rule).not.toMatch(/width:min\(1048px|left:50%|transform:translateX|border-radius/);
+    // 没有 data-scrolled 时不得命中（否则初始页面就常驻整行深色顶栏）。
+    expect(WALLPAPER_CSS.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/body\[data-we-wallpaper\]\[data-we-glass\]\s+\[data-plugin-body\]\s*>\s*\[data-plugin-bar\]\[data-natural\]::before/);
   });
   it('会话面板（右上「环境」卡）毛玻璃（2026-12-14）：默认半透明玻璃，开对话区玻璃后与对话列同源加模糊', () => {
     // 锚点是 DSH session-panel 的稳定属性，不依赖 CSS module 哈希类名。
