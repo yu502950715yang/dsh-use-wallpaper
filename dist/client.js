@@ -2464,16 +2464,11 @@ body[data-ds-dark-theme][data-we-wallpaper][data-we-glass] [class*="mainPanel"][
   --wp-page-glass-border:rgba(255,255,255,.15);
   --wp-page-glass-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 14px 36px rgba(0,0,0,.42);
 }
-/* \u2500\u2500 \u5168\u5C40\u9762\u677F\u56FA\u5B9A\u9876\u680F\uFF082026-12-21\uFF09\uFF1A\u63D2\u4EF6\u9875 .pageBar[data-natural]::before \u539F\u7528 --dsw-alias-bg-base \u906E\u6EDA\u52A8\u5185\u5BB9\uFF0C
-   \u58C1\u7EB8\u6A21\u5F0F\u8BE5 token \u900F\u660E \u2192 \u5217\u8868\u4ECE\u8868\u5934\u4E0B\u900F\u51FA\u3002\u6309\u5185\u5BB9\u5217\u540C\u5BBD\u8865\u73BB\u7483\u5E95 + \u540C\u6E90\u6A21\u7CCA\uFF08\u6EDA\u52A8\u540E\u624D\u751F\u6548\uFF09\u3002 \u2500\u2500 */
-body[data-we-wallpaper][data-we-glass] [data-plugin-body] > [data-plugin-bar][data-natural][data-scrolled]::before{
-  left:50%;
-  right:auto;
-  width:min(1048px,100%);
-  transform:translateX(-50%);
-  border-radius:20px 20px 0 0;
-  background:var(--wp-page-glass-bg);
-  background-image:linear-gradient(var(--wp-page-glass-bg),var(--wp-page-glass-bg));
+/* \u2500\u2500 \u5168\u5C40\u9762\u677F\u9876\u680F\uFF082026-12-21\uFF09\uFF1A\u63D2\u4EF6\u9875 .pageBar[data-natural]::before \u539F\u7528 --dsw-alias-bg-base \u906E\u5185\u5BB9\uFF0C\u58C1\u7EB8\u6A21\u5F0F\u8BE5 token \u900F\u660E\u3002
+   \u8981\u50CF\u804A\u5929\u9875\u6807\u9898\u680F\u90A3\u6837\u6574\u884C\u540C\u8272\uFF0C\u4E0D\u80FD\u53EA\u76D6 1048px \u5185\u5BB9\u5217\uFF1B\u7528\u4FA7\u680F\u5E95\u8272\u53E0\u4E09\u5C42\uFF08\u5E95\u8272 + \u4E24\u4E2A\u540C\u8272 gradient\uFF09+ \u540C\u6E90\u6A21\u7CCA\u3002 \u2500\u2500 */
+body[data-we-wallpaper][data-we-glass] [data-plugin-body] > [data-plugin-bar][data-natural]::before{
+  background-color:var(--dsw-specific-sidebar-fill);
+  background-image:linear-gradient(var(--dsw-specific-sidebar-fill),var(--dsw-specific-sidebar-fill)),linear-gradient(var(--dsw-specific-sidebar-fill),var(--dsw-specific-sidebar-fill));
   backdrop-filter:blur(var(--wp-page-glass-blur,10px)) saturate(140%);
   -webkit-backdrop-filter:blur(var(--wp-page-glass-blur,10px)) saturate(140%);
 }
