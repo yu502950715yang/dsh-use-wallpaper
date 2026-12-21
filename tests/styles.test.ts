@@ -194,6 +194,14 @@ describe('styles 主题适配', () => {
     expect(rule).toMatch(/background-image:linear-gradient\(\s*var\(--dsw-specific-sidebar-fill\),\s*var\(--dsw-specific-sidebar-fill\)\s*\)/);
     expect(rule).not.toContain('backdrop-filter');
   });
+  it('Windows 窗口标题栏（frame::before）也叠侧栏同款两层底（2026-12-21）', () => {
+    // DSH 的 Windows 标题栏底色画在带内联 grid-template-columns 的 AppFrame 的 ::before 上；
+    // 插件既有的透明化规则用的是同一个锚点，这里补同色两层（它原来只有一层，比侧栏浅）。
+    const rule = /html\[data-windows-titlebar\]\s+body\[data-we-wallpaper\]\s+#root\s+\[style\*="grid-template-columns"\]::before\s*\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
+    expect(rule).toContain('background-color:var(--dsw-specific-sidebar-fill)');
+    expect(rule).toMatch(/background-image:linear-gradient\(\s*var\(--dsw-specific-sidebar-fill\),\s*var\(--dsw-specific-sidebar-fill\)\s*\)/);
+    expect(rule).not.toContain('backdrop-filter');
+  });
   it('插件管理页（DSH 0.1.6 新增）卡片补底：两类稳定锚点都覆盖，且不碰共用中间列', () => {
     // 2026-09-18：该页容器与卡片原本全透明（--dsw-alias-bg-base 被插件置 transparent），
     // 文字直接压在壁纸上读不清。卡片有两类锚点：data-plugin-package（已安装的包）

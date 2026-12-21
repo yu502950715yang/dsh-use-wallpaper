@@ -335,6 +335,8 @@ npx vitest run tests/xxx.test.ts --reporter=basic   # 跑单个文件
 
 49. **会话标题栏复用侧栏底色（2026-12-18；2026-12-21 订正为两层）**：DSH 0.3.0-rc.4 的 `<header data-window-drag>` 透明贴壁纸，亮壁纸下标题/图标读不清。只给非空白会话的标题栏加底：`body[data-we-wallpaper] header[data-window-drag]:has(> [data-conversation-header-leading]):has(nav){background-color:var(--dsw-specific-sidebar-fill);background-image:linear-gradient(var(--dsw-specific-sidebar-fill),var(--dsw-specific-sidebar-fill))}` —— 侧栏视觉是 `sidebarCol` + `SidebarRoot.root` 两层 fill 叠加（`frame` 的 fill 被插件透明的 grid-template 规则盖掉），标题栏只叠一层会明显偏浅，必须同色两层；不加 blur、不依赖 `data-we-glass`；空白会话、其它带 `data-window-drag` 的页头、无壁纸时不动。旧 `wSkVaW_header` 文案规则在 0.3.0-rc.4 已不命中（保留未改），新锚点不依赖 CSS module 哈希。取舍见[决策笔记](.agents/notes/implemented/feature/2026-12-18-conversation-header-fill.md)。
 
+50. **Windows 窗口标题栏叠侧栏同款两层底（2026-12-21）**：最顶部含「应用 / 编辑」的 Windows 标题栏不是会话标题栏——它是 `AppFrame` 的 `[data-windows-titlebar] .frame::before`，DSH 只画一层 `--dsw-specific-sidebar-fill`，比两层叠出来的侧栏浅。插件用既有透明化规则的同一锚点 `html[data-windows-titlebar] body[data-we-wallpaper] #root [style*="grid-template-columns"]::before` 补 `background-color` + 同色 `linear-gradient` 两层；无 blur、不改 `frame` 本身、不依赖 `data-we-glass`。同灰底 headless 像素实测与侧栏一致（浅色完全一致，深色 1 通道舍入差），见[决策笔记](.agents/notes/implemented/feature/2026-12-21-windows-titlebar-fill.md)。
+
 ## 8. 历史归档
 
 | 位置 | 内容 |

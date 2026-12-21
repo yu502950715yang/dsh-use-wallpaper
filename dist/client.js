@@ -2721,6 +2721,12 @@ body[data-we-wallpaper] header[data-window-drag]:has(> [data-conversation-header
   background-color:var(--dsw-specific-sidebar-fill);
   background-image:linear-gradient(var(--dsw-specific-sidebar-fill),var(--dsw-specific-sidebar-fill));
 }
+/* \u2500\u2500 Windows \u7A97\u53E3\u6807\u9898\u680F\uFF082026-12-21\uFF09\uFF1ADSH \u7684 frame::before \u53EA\u6709\u4E00\u5C42 fill\uFF0C\u6BD4\u4FA7\u680F\u6D45\uFF1B\u590D\u7528\u540C\u6B3E\u4E24\u5C42\u3002
+   \u951A\u70B9\u540C\u65E2\u6709\u900F\u660E\u5316\u89C4\u5219\uFF1A\u5E26\u5185\u8054 grid-template-columns \u7684 AppFrame\u3002 \u2500\u2500 */
+html[data-windows-titlebar] body[data-we-wallpaper] #root [style*="grid-template-columns"]::before{
+  background-color:var(--dsw-specific-sidebar-fill);
+  background-image:linear-gradient(var(--dsw-specific-sidebar-fill),var(--dsw-specific-sidebar-fill));
+}
 /* \u804A\u5929\u9876\u90E8 header\uFF08\u4F1A\u8BDD\u6807\u9898\u680F wSkVaW_header / headerActions / headerUtilities\uFF09\uFF1A
    \u80CC\u666F\u900F\u660E\u8D34\u58C1\u7EB8\uFF0C\u6587\u5B57/\u56FE\u6807\u7528\u56FA\u5B9A\u6DF1\u7070 \u2192 \u6697\u58C1\u7EB8\u4E0B\u770B\u4E0D\u6E05\u3002\u8DDF\u968F --wp-chat-fg \u53CD\u8272\u3002
    ChatHeader \u7EC4\u4EF6\u7C7B\uFF08wSkVaW_header \u524D\u7F00\uFF09\uFF0C\u5176\u64CD\u4F5C\u56FE\u6807 fill="currentColor" \u7EE7\u627F\u5BB9\u5668 color\u3002 */
