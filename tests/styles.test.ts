@@ -199,20 +199,22 @@ describe('styles 主题适配', () => {
     // 规则体：header（含 header * 通配）都设 --wp-chat-fg
     expect(WALLPAPER_CSS).toMatch(/\[class\*="wSkVaW_header"\]\s*\*\s*\{[^}]*color:var\(--wp-chat-fg,/);
   });
-  it('会话标题栏加厚到三层并加模糊（2026-12-21）：亮壁纸字透过来时仍压得住', () => {
+  it('会话标题栏与左侧栏同款两层底（2026-12-21 收回加厚），不加模糊', () => {
     // 锚点用 DSH 0.3 的稳定 DOM 属性（标题行 leading 槽 + 非空白会话才有 nav），不依赖 CSS module 哈希类名。
     const rule = /body\[data-we-wallpaper\]\s+header\[data-window-drag\]:has\(>\s*\[data-conversation-header-leading\]\):has\(nav\)\s*\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
     expect(rule).toContain('background-color:var(--dsw-specific-sidebar-fill)');
-    // 两层侧栏 fill 仍会让亮白壁纸字透出来（标签看不清），且主玻璃带在下面；加到三层同色 fill 再配同源模糊。
-    expect(rule).toMatch(/background-image:linear-gradient\(\s*var\(--dsw-specific-sidebar-fill\),\s*var\(--dsw-specific-sidebar-fill\)\s*\),linear-gradient\(\s*var\(--dsw-specific-sidebar-fill\),\s*var\(--dsw-specific-sidebar-fill\)\s*\)/);
-    expect(rule).toMatch(/backdrop-filter:blur\(var\(--wp-glass-blur/);
-    expect(rule).toMatch(/-webkit-backdrop-filter:blur\(var\(--wp-glass-blur/);
+    // 侧栏是 sidebarCol + SidebarRoot.root 两层 fill；标题栏必须同款：background-color + 单个同色 gradient，不能加 blur。
+    expect(rule).toMatch(/background-image:linear-gradient\(\s*var\(--dsw-specific-sidebar-fill\),\s*var\(--dsw-specific-sidebar-fill\)\s*\)/);
+    expect(rule).not.toMatch(/backdrop-filter|linear-gradient\([^)]*\),linear-gradient/);
   });
-  it('会话视图标签提高文字对比度（2026-12-21）：非选中用 secondary，选中态保留蓝色但混向主文字色', () => {
-    const tab = /body\[data-we-wallpaper\]\s+\[data-conversation-tabs\]\s+\[role="tab"\]\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
-    expect(tab).toContain('color:var(--dsw-alias-label-secondary)');
-    const active = /body\[data-we-wallpaper\]\s+\[data-conversation-tabs\]\s+\[role="tab"\]\[aria-selected="true"\]\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
-    expect(active).toContain('color:color-mix(in srgb,var(--dsw-alias-state-business-primary) 60%,var(--dsw-alias-label-primary))');
+  it('深色壁纸下会话视图标签提亮（2026-12-21）：主文字色 + 浅蓝选中态 + 文字阴影', () => {
+    const tab = /body\[data-ds-dark-theme\]\[data-we-wallpaper\]\s+\[data-conversation-tabs\]\s+\[role="tab"\]\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
+    expect(tab).toContain('color:var(--dsw-alias-label-primary)');
+    expect(tab).toMatch(/text-shadow:0 1px 2px rgba\(0,0,0,\.55\)/);
+    const active = /body\[data-ds-dark-theme\]\[data-we-wallpaper\]\s+\[data-conversation-tabs\]\s+\[role="tab"\]\[aria-selected="true"\]\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
+    expect(active).toContain('color:color-mix(in srgb,var(--dsw-alias-state-business-primary) 12%,var(--dsw-alias-label-primary))');
+    const more = /body\[data-ds-dark-theme\]\[data-we-wallpaper\]\s+\[data-conversation-tabs\]\s*~[^{]*button[^{]*\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
+    expect(more).toContain('color:var(--dsw-alias-label-primary)');
   });
   it('Windows 窗口标题栏（frame::before）也叠侧栏同款两层底（2026-12-21）', () => {
     // DSH 的 Windows 标题栏底色画在带内联 grid-template-columns 的 AppFrame 的 ::before 上；
