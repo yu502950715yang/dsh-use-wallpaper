@@ -2726,11 +2726,21 @@ body[data-we-wallpaper] [class*="flowItem"] [class*="_file"]{
   color:var(--wp-chat-fg,var(--dsw-alias-label-primary,inherit));
   text-shadow:var(--wp-chat-outline,none);
 }
-/* \u2500\u2500 \u4F1A\u8BDD\u6807\u9898\u680F\u5E95\u8272\uFF082026-12-18\uFF09\uFF1A\u900F\u660E\u8D34\u58C1\u7EB8\u5BFC\u81F4\u8BFB\u4E0D\u6E05\uFF1B\u4FA7\u680F\u662F sidebarCol + SidebarRoot \u4E24\u5C42 fill \u53E0\u52A0\u3002
-   \u6807\u9898\u680F\u53E0\u540C\u8272\u4E24\u5C42\uFF08background-color + \u4E00\u5C42 gradient\uFF0C\u65E0 blur\uFF09\u624D\u4E0E\u4FA7\u680F\u89C2\u611F\u4E00\u81F4\uFF1B\u951A\u70B9\u7528 DSH \u7A33\u5B9A\u5C5E\u6027\u3002 \u2500\u2500 */
+/* \u2500\u2500 \u4F1A\u8BDD\u6807\u9898\u680F\u5E95\u8272\uFF082026-12-18\uFF0C2026-12-21 \u52A0\u539A\uFF09\uFF1A\u900F\u660E\u8D34\u58C1\u7EB8\u5BFC\u81F4\u8BFB\u4E0D\u6E05\u3002\u4E24\u5C42 fill \u4ECD\u8BA9\u4EAE\u58C1\u7EB8\u5B57\u900F\u51FA\uFF08\u6807\u7B7E\u770B\u4E0D\u6E05\uFF09\uFF0C
+   \u6539\u4E3A\u4E09\u5C42\u540C\u8272 fill + \u540C\u6E90\u6A21\u7CCA\u538B\u4F4F\u80CC\u540E\u767D\u5B57\uFF1B\u951A\u70B9\u7528 DSH \u7A33\u5B9A\u5C5E\u6027\uFF0C\u4E0D\u4F9D\u8D56\u54C8\u5E0C\u7C7B\u540D\u3002 \u2500\u2500 */
 body[data-we-wallpaper] header[data-window-drag]:has(> [data-conversation-header-leading]):has(nav){
   background-color:var(--dsw-specific-sidebar-fill);
-  background-image:linear-gradient(var(--dsw-specific-sidebar-fill),var(--dsw-specific-sidebar-fill));
+  background-image:linear-gradient(var(--dsw-specific-sidebar-fill),var(--dsw-specific-sidebar-fill)),linear-gradient(var(--dsw-specific-sidebar-fill),var(--dsw-specific-sidebar-fill));
+  backdrop-filter:blur(var(--wp-glass-blur,14px)) saturate(140%);
+  -webkit-backdrop-filter:blur(var(--wp-glass-blur,14px)) saturate(140%);
+}
+/* \u2500\u2500 \u4F1A\u8BDD\u89C6\u56FE\u6807\u7B7E\u53EF\u8BFB\u6027\uFF082026-12-21\uFF09\uFF1A\u6807\u9898\u680F\u538B\u6697\u540E\u6807\u7B7E\u4ECD\u504F\u7070\uFF1B\u975E\u9009\u4E2D\u7528 secondary\uFF0C\u9009\u4E2D\u6001\u4FDD\u7559\u84DD\u8272\u4F46\u6DF7\u5411\u4E3B\u6587\u5B57\u8272\u3002
+   \u53EA\u6539\u6587\u5B57\u8272\uFF0C\u4E0D\u52A8 DSH \u7684\u9009\u4E2D\u4E0B\u5212\u7EBF\u4E0E\u5E03\u5C40\u3002 \u2500\u2500 */
+body[data-we-wallpaper] [data-conversation-tabs] [role="tab"]{
+  color:var(--dsw-alias-label-secondary);
+}
+body[data-we-wallpaper] [data-conversation-tabs] [role="tab"][aria-selected="true"]{
+  color:color-mix(in srgb,var(--dsw-alias-state-business-primary) 60%,var(--dsw-alias-label-primary));
 }
 /* \u2500\u2500 Windows \u7A97\u53E3\u6807\u9898\u680F\uFF082026-12-21\uFF09\uFF1ADSH \u7684 frame::before \u53EA\u6709\u4E00\u5C42 fill\uFF0C\u6BD4\u4FA7\u680F\u6D45\uFF1B\u590D\u7528\u540C\u6B3E\u4E24\u5C42\u3002
    \u951A\u70B9\u540C\u65E2\u6709\u900F\u660E\u5316\u89C4\u5219\uFF1A\u5E26\u5185\u8054 grid-template-columns \u7684 AppFrame\u3002 \u2500\u2500 */

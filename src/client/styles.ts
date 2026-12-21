@@ -520,11 +520,21 @@ body[data-we-wallpaper] [class*="flowItem"] [class*="_file"]{
   color:var(--wp-chat-fg,var(--dsw-alias-label-primary,inherit));
   text-shadow:var(--wp-chat-outline,none);
 }
-/* ── 会话标题栏底色（2026-12-18）：透明贴壁纸导致读不清；侧栏是 sidebarCol + SidebarRoot 两层 fill 叠加。
-   标题栏叠同色两层（background-color + 一层 gradient，无 blur）才与侧栏观感一致；锚点用 DSH 稳定属性。 ── */
+/* ── 会话标题栏底色（2026-12-18，2026-12-21 加厚）：透明贴壁纸导致读不清。两层 fill 仍让亮壁纸字透出（标签看不清），
+   改为三层同色 fill + 同源模糊压住背后白字；锚点用 DSH 稳定属性，不依赖哈希类名。 ── */
 body[data-we-wallpaper] header[data-window-drag]:has(> [data-conversation-header-leading]):has(nav){
   background-color:var(--dsw-specific-sidebar-fill);
-  background-image:linear-gradient(var(--dsw-specific-sidebar-fill),var(--dsw-specific-sidebar-fill));
+  background-image:linear-gradient(var(--dsw-specific-sidebar-fill),var(--dsw-specific-sidebar-fill)),linear-gradient(var(--dsw-specific-sidebar-fill),var(--dsw-specific-sidebar-fill));
+  backdrop-filter:blur(var(--wp-glass-blur,14px)) saturate(140%);
+  -webkit-backdrop-filter:blur(var(--wp-glass-blur,14px)) saturate(140%);
+}
+/* ── 会话视图标签可读性（2026-12-21）：标题栏压暗后标签仍偏灰；非选中用 secondary，选中态保留蓝色但混向主文字色。
+   只改文字色，不动 DSH 的选中下划线与布局。 ── */
+body[data-we-wallpaper] [data-conversation-tabs] [role="tab"]{
+  color:var(--dsw-alias-label-secondary);
+}
+body[data-we-wallpaper] [data-conversation-tabs] [role="tab"][aria-selected="true"]{
+  color:color-mix(in srgb,var(--dsw-alias-state-business-primary) 60%,var(--dsw-alias-label-primary));
 }
 /* ── Windows 窗口标题栏（2026-12-21）：DSH 的 frame::before 只有一层 fill，比侧栏浅；复用同款两层。
    锚点同既有透明化规则：带内联 grid-template-columns 的 AppFrame。 ── */
