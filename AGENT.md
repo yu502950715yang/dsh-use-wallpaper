@@ -337,6 +337,8 @@ npx vitest run tests/xxx.test.ts --reporter=basic   # 跑单个文件
 
 50. **Windows 窗口标题栏叠侧栏同款两层底（2026-12-21）**：最顶部含「应用 / 编辑」的 Windows 标题栏不是会话标题栏——它是 `AppFrame` 的 `[data-windows-titlebar] .frame::before`，DSH 只画一层 `--dsw-specific-sidebar-fill`，比两层叠出来的侧栏浅。插件用既有透明化规则的同一锚点 `html[data-windows-titlebar] body[data-we-wallpaper] #root [style*="grid-template-columns"]::before` 补 `background-color` + 同色 `linear-gradient` 两层；无 blur、不改 `frame` 本身、不依赖 `data-we-glass`。同灰底 headless 像素实测与侧栏一致（浅色完全一致，深色 1 通道舍入差），见[决策笔记](.agents/notes/implemented/feature/2026-12-21-windows-titlebar-fill.md)。
 
+51. **全局面板（插件页）滚动后的 sticky 顶栏补玻璃底（2026-12-21）**：DSH 插件页的 `.pageBar[data-natural]::before` 原本靠 `--dsw-alias-bg-base` 遮住滚到表头下的列表；壁纸模式该 token 被插件设成透明 → 列表文字透出。现在仅在 `body[data-we-wallpaper][data-we-glass]` 下、`[data-plugin-body] > [data-plugin-bar][data-natural][data-scrolled]::before` 上补底：与内容列同宽居中（`width:min(1048px,100%)`、`left:50%`、`translateX(-50%)`、顶部圆角 20px），`--wp-page-glass-bg` 叠两层（`background` + 同色 `linear-gradient`，主内容列本身已有一层玻璃，只补一层还会透出模糊字影）+ 同源 `backdrop-filter:blur(...) saturate(140%)`。只滚动后才生效；无壁纸、关内容区毛玻璃、非插件页不动。锚点全用 `data-plugin-*` / `data-natural` / `data-scrolled` 稳定属性。取舍见[决策笔记](.agents/notes/implemented/bug-fix/2026-12-21-plugin-page-sticky-header-glass.md)。
+
 ## 8. 历史归档
 
 | 位置 | 内容 |

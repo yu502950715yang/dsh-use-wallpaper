@@ -88,6 +88,18 @@ describe('styles 主题适配', () => {
     // 未挂 data-we-glass 时不得命中面板页（关闭态零回归）。
     expect(WALLPAPER_CSS).not.toMatch(/body\[data-we-wallpaper\]\s*\[class\*="mainPanel"\]\[data-global-panel\]/);
   });
+  it('全局面板滚动后的 sticky 顶栏补玻璃底（2026-12-21）：与内容列同宽、同源模糊，遮住透出的列表', () => {
+    // DSH 的 .pageBar[data-natural]::before 用 --dsw-alias-bg-base 遮滚动内容；壁纸模式该 token 被置透明，
+    // 插件页滚动后就从表头下面透出来。这里用插件页的稳定 data-plugin-* 属性，不依赖 CSS module 哈希。
+    const rule = /body\[data-we-wallpaper\]\[data-we-glass\]\s+\[data-plugin-body\]\s*>\s*\[data-plugin-bar\]\[data-natural\]\[data-scrolled\]::before\s*\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
+    expect(rule).toMatch(/left:50%/);
+    expect(rule).toMatch(/width:min\(1048px,100%\)/);
+    expect(rule).toMatch(/transform:translateX\(-50%\)/);
+    expect(rule).toMatch(/background:var\(--wp-page-glass-bg\)/);
+    // 主内容列已有一层玻璃；表头只补一层仍能透出模糊的文字残影，再叠一层同色玻璃才盖得住。
+    expect(rule).toMatch(/background-image:linear-gradient\(var\(--wp-page-glass-bg\),var\(--wp-page-glass-bg\)\)/);
+    expect(rule).toMatch(/backdrop-filter:blur\(var\(--wp-page-glass-blur/);
+  });
   it('会话面板（右上「环境」卡）毛玻璃（2026-12-14）：默认半透明玻璃，开对话区玻璃后与对话列同源加模糊', () => {
     // 锚点是 DSH session-panel 的稳定属性，不依赖 CSS module 哈希类名。
     const base = /body\[data-we-wallpaper\]\s*\[data-session-panel\]\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';

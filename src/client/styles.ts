@@ -258,6 +258,19 @@ body[data-ds-dark-theme][data-we-wallpaper][data-we-glass] [class*="mainPanel"][
   --wp-page-glass-border:rgba(255,255,255,.15);
   --wp-page-glass-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 14px 36px rgba(0,0,0,.42);
 }
+/* ── 全局面板固定顶栏（2026-12-21）：插件页 .pageBar[data-natural]::before 原用 --dsw-alias-bg-base 遮滚动内容，
+   壁纸模式该 token 透明 → 列表从表头下透出。按内容列同宽补玻璃底 + 同源模糊（滚动后才生效）。 ── */
+body[data-we-wallpaper][data-we-glass] [data-plugin-body] > [data-plugin-bar][data-natural][data-scrolled]::before{
+  left:50%;
+  right:auto;
+  width:min(1048px,100%);
+  transform:translateX(-50%);
+  border-radius:20px 20px 0 0;
+  background:var(--wp-page-glass-bg);
+  background-image:linear-gradient(var(--wp-page-glass-bg),var(--wp-page-glass-bg));
+  backdrop-filter:blur(var(--wp-page-glass-blur,10px)) saturate(140%);
+  -webkit-backdrop-filter:blur(var(--wp-page-glass-blur,10px)) saturate(140%);
+}
 
 /* 侧边栏：背景由 --dsw-specific-sidebar-fill 控制（见上方浅/深分支），此处不再覆盖
    sidebarCol——侧边栏根（hHd-Xa_root）填满该列且用同一 fill，透明后壁纸即透出。
