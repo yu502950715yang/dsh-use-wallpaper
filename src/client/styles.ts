@@ -509,10 +509,11 @@ body[data-we-wallpaper] [class*="flowItem"] [class*="_file"]{
   color:var(--wp-chat-fg,var(--dsw-alias-label-primary,inherit));
   text-shadow:var(--wp-chat-outline,none);
 }
-/* ── 会话标题栏底色（2026-12-18）：透明贴壁纸导致标题/图标读不清，复用侧栏同款半透明底（无 blur）。
-   锚点用 DSH 稳定属性：标题行 leading 槽 + 非空白会话的 nav，不依赖 CSS module 哈希类名。 ── */
+/* ── 会话标题栏底色（2026-12-18）：透明贴壁纸导致读不清；侧栏是 sidebarCol + SidebarRoot 两层 fill 叠加。
+   标题栏叠同色两层（background-color + 一层 gradient，无 blur）才与侧栏观感一致；锚点用 DSH 稳定属性。 ── */
 body[data-we-wallpaper] header[data-window-drag]:has(> [data-conversation-header-leading]):has(nav){
   background-color:var(--dsw-specific-sidebar-fill);
+  background-image:linear-gradient(var(--dsw-specific-sidebar-fill),var(--dsw-specific-sidebar-fill));
 }
 /* 聊天顶部 header（会话标题栏 wSkVaW_header / headerActions / headerUtilities）：
    背景透明贴壁纸，文字/图标用固定深灰 → 暗壁纸下看不清。跟随 --wp-chat-fg 反色。
