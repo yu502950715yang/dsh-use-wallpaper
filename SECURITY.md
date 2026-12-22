@@ -78,9 +78,9 @@ scene 壁纸自带的脚本（SceneScript / 文本脚本）在 [QuickJS](https:/
 
 web 壁纸是第三方网页，加载在 **与宿主 GUI 不同源**的 iframe 里：
 
-- 承载 origin 优先级（`background-layer.ts`）：① 桌面壳公布的宿主 HTTP origin（`__DSH_TRANSPORT__.streamBaseUrl`）；② 回环页换**另一个回环主机名**（`127.0.0.1` ↔ `localhost`）并探活；③ 其余（局域网 IP / 隧道）退回 **opaque origin**（`sandbox="allow-scripts"`，无 `allow-same-origin`）。
+- 承载 origin 优先级（`background-layer.ts`）：① 桌面壳：经 DSH 认证的 `/wallpapers/companion-origin` 返回**插件自有回环伴生源**（`127.0.0.1` 随机端口 + 进程级 capability）→ 失败回退旧 `streamBaseUrl` 直连；② 回环页换**另一个回环主机名**（`127.0.0.1` ↔ `localhost`）并探活；③ 不可达或其余（局域网 IP / 隧道）退回 **opaque origin**（`sandbox="allow-scripts"`，无 `allow-same-origin`）。伴生源只读 `type:web` 静态素材，仅 `GET`/`HEAD`、单段 `Range`、无 CORS；正常桌面伴生源 iframe 仍 `sandbox="allow-scripts allow-same-origin"`，只与伴生源同源、与 GUI 跨源（见 `AGENT.md` §5.30）。
 - iframe 与宿主页跨源，因此**拿不到宿主 GUI 的 DOM、localStorage、设置与插件 API 对象**；宿主与 iframe 的交互只有 `postMessage` 的指针坐标与声音开关/音量（只发给可见帧）。
-- **承载 Host 绑定（2026-11-10，2026-11-12 修正桌面壳，2026-12-07 加固）**：`/wallpapers/web/*` 若收到「已知 GUI 页面的 Host」一律 403，否则壁纸 iframe 可以 `location.href` 导航回 GUI origin 的同一路径，拿回「GUI origin + 壁纸自己的 HTML」的组合，借 sandbox 的 `allow-same-origin` 访问 `parent.document`。「已知 GUI Host」只从**浏览器直接发起**的非 `/web` 请求登记（`Sec-Fetch-Site` 是浏览器直连标志）；桌面壳把 `dsh-app://app` 的插件请求经 Electron fetch 代理到宿主，这类请求不带 `Sec-Fetch-Site`、不登记——桌面 iframe 的承载 origin 正是宿主 HTTP origin，登记它会让桌面版全部 web 壁纸 403。承载 Host 是另一回环主机名（dsh web）或宿主 transport origin（桌面壳），与 GUI 页 origin 天然不同源。**2026-12-07**：集合上限 64、**只增不淘汰**（超出忽略）；淘汰会让伪造别名 Host 把真正的 GUI Host 挤出集合、重新打开 403 绕过路径。空集合仍放行（桌面壳兼容），残余见 §5.6。
+- **承载 Host 绑定（2026-11-10，2026-11-12 修正桌面壳，2026-12-07 加固）**：`/wallpapers/web/*` 若收到「已知 GUI 页面的 Host」一律 403，否则壁纸 iframe 可以 `location.href` 导航回 GUI origin 的同一路径，拿回「GUI origin + 壁纸自己的 HTML」的组合，借 sandbox 的 `allow-same-origin` 访问 `parent.document`。「已知 GUI Host」只从**浏览器直接发起**的非 `/web` 请求登记（`Sec-Fetch-Site` 是浏览器直连标志）；桌面壳把 `dsh-app://app` 的插件请求经 Electron fetch 代理到宿主，这类请求不带 `Sec-Fetch-Site`、不登记。**历史与边界**：2026-11-12 修时桌面 iframe 的承载 origin 正是宿主 HTTP origin（`streamBaseUrl`），登记它会让旧桌面路径的 `/wallpapers/web` 恒 403，故桌面代理请求不登记；DSH 0.3 起桌面正常路径改由伴生源承载（上条），**不再经过 `/wallpapers/web` 与 `guiHosts` 判定**，该绑定只约束旧路由与浏览器/回环页路径；旧 `streamBaseUrl` 直连只是控制请求失败的回退。承载 Host 与 GUI 页 origin 不同源（非桌面为另一回环主机名，桌面正常路径为伴生源 origin）。**2026-12-07**：集合上限 64、**只增不淘汰**（超出忽略）；淘汰会让伪造别名 Host 把真正的 GUI Host 挤出集合、重新打开 403 绕过路径。空集合仍放行（既有兼容），残余见 §5.6。
 - 插件向 web 壁纸 HTML 注入的 shim（鼠标跟随、声音控制）是本插件的受控代码，只合成 mouse 事件、设置页内 `<audio>/<video>` 的 `muted/volume`；CSP 禁内联脚本的页面注入会被拦，插件保持网页原样。
 
 ### 4.4 不联网、无遥测、落盘边界
@@ -145,7 +145,7 @@ Windows SMTC 的曲目/歌手/专辑/封面会交给当前 scene 壁纸的脚本
 
 ### 5.7 自定义媒体 probe 的存在性 / 数量泄露（2026-12-10，接受现状）
 
-- **`/wallpapers/local/probe` 是同源可达的存在性 / 数量探针**：桌面壳里 web 壁纸 iframe 的承载 origin 就是宿主 HTTP origin（§4.3），`isLoopbackRequest` 对它恒为真，所以回环闸门挡不住它。攻击者能学到「某条绝对路径是否存在、是文件还是目录、目录内白名单媒体有几张」（**不含文件内容、不含文件名**）；`Z:\…` 这类盘符映射的网络驱动器只绕过 UNC 字面检查，`stat` 仍会触发远端访问。**接受现状**；后续收紧方向：按页面 token 或仅面板上下文放行 probe。
+- **`/wallpapers/local/probe` 是既有「同源可达」的存在性 / 数量探针（接受现状）**：该残余以承载 origin 与 DSH 路由同源为前提；本次未改 `dsh web` 的另一回环主机名路径、旧 `streamBaseUrl` 直连回退路径或 probe 路由本身，这些既有承载路径上的边界不变（`isLoopbackRequest` 只看回环来源地址与 Host 头）。攻击者能学到「某条绝对路径是否存在、是文件还是目录、目录内白名单媒体有几张」（**不含文件内容、不含文件名**）；`Z:\…` 这类盘符映射的网络驱动器只绕过 UNC 字面检查，`stat` 仍会触发远端访问。**桌面伴生源正常路径（DSH 0.3）**：iframe 的 origin 是 `http://127.0.0.1:<随机端口>` 的伴生源，与 DSH 路由不同源，且伴生源无 CORS、只挂 `/w/<capability>/…`；该路径下 iframe 不能再像旧直连那样同源读取 `/wallpapers/local/probe` 的响应。这只收窄桌面正常路径，不代表其它部署或旧直连路径已解决。**接受现状**；后续收紧方向：按页面 token 或仅面板上下文放行 probe。
 
 ## 6. 清理与自检
 
