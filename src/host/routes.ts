@@ -428,7 +428,7 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
       getWallpaperDir: () => opts.state?.wallpaperDir ?? opts.wallpaperDir ?? '',
       maxBytes: opts.maxWebAssetBytes,
     });
-    const disposeWebOrigin = () => { void webOrigin.dispose(); };
+    const disposeWebOrigin = () => webOrigin.dispose();
     if (typeof httpCtx?.effect === 'function') httpCtx.effect(() => disposeWebOrigin, 'wallpaper-engine: web origin');
     else if (typeof httpCtx?.on === 'function') httpCtx.on('dispose', disposeWebOrigin);
 

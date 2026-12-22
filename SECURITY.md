@@ -31,7 +31,7 @@
 | 用户本机 WE 素材（`scene.pkg` / `.tex` / `.mdl` / `scene.json` / 材质 shader） | ❌ **不可信输入** | 解析器只读、容错；设计目标：越界/畸形素材只导致该壁纸降级，不执行其中内容、不影响宿主 |
 | 壁纸自带 SceneScript / 脚本 | ❌ **不可信代码** | 在 QuickJS（wasm）沙箱内执行，见 §4.2 |
 | web 壁纸页面（HTML/JS） | ❌ **不可信第三方网页** | 在跨源 iframe 内加载，见 §4.3 |
-| 设置里的路径（壁纸目录 / WE 目录 / 开机动画本地视频 / 自定义媒体路径） | ❌ 用户输入 | 只读取用户明确配置的路径；开机动画另有回环与网络路径限制；自定义媒体的校验动作只回环（同源页面即可满足，见 §5.2、§5.7） |
+| 设置里的路径（壁纸目录 / WE 目录 / 开机动画本地视频 / 自定义媒体路径） | ❌ 用户输入 | 只读取用户明确配置的路径；开机动画另有回环与网络路径限制；自定义媒体的校验动作只回环（`dsh web`/旧回退的同源页面即可满足，见 §5.2、§5.7） |
 | 局域网 / 隧道访问 GUI 的访问者 | ❌ 不可信 | 本地路由默认按回环场景设计；跨机访问的残余风险见 §5.1 |
 | 系统媒体信息（SMTC 曲目/封面）与系统音频 | 🔒 敏感数据 | 只在内存中供壁纸联动，不落盘、不发网络，见 §4.4 |
 
@@ -45,15 +45,17 @@ host 侧注册的所有 `/wallpapers/*` 路由都是**只读本地文件 / 元�
 |---|---|---|
 | `/wallpapers/boot/local-video`、`/wallpapers/boot/probe` | **只读设置里配置的单个本地视频路径**（profile config 的 `bootAnimationLocalPath`）；query 的 `path` 只能复述同一值，未配置或不一致一律 403 | **仅回环来源**：`remoteAddress` 与 `Host` 头都必须是 `127.0.0.1` / `localhost` / `::1`（防 DNS rebinding）；拒绝 UNC / 网络路径（含 `\\`、`//` 与混合分隔符，防 SMB/NTLM 凭据泄露）；要求绝对路径 + 扩展名白名单（`.mp4`/`.webm`/`.mov`/`.m4v`/`.ogv`）；Range/HEAD 流式 |
 | `/wallpapers/local/<id>/file` | 自定义媒体路径（`customMediaPath`）扫描出的**单个媒体文件**；路径**只能**来自 host 的 id→路径映射表（按当前配置扫描） | id 白名单（`isSafeToken`，禁 `..`）；**query 的 `path` 一概不参与**（映射表之外的路径读不到）；扩展名白名单与 MIME 表对齐；复用场景素材管线（Range/206/416/HEAD、`no-store`，替换同名文件立刻生效） |
-| `/wallpapers/local/probe` | **只列目录条目并按扩展名白名单数名字**，**不读文件内容**；单文件分支只 `stat` 后回类型 / 扩展名 | **仅回环来源**（同 boot：`remoteAddress` + `Host` 头）；只回数量与结论、**不回文件名**；UNC / 网络路径在 `stat` 前拒绝；绝对路径校验。注意：回环闸门拦不住同源页面，probe 实际是「路径存在性 / 数量」探针，见 §5.2、§5.7 |
+| `/wallpapers/local/probe` | **只列目录条目并按扩展名白名单数名字**，**不读文件内容**；单文件分支只 `stat` 后回类型 / 扩展名 | **仅回环来源**（同 boot：`remoteAddress` + `Host` 头）；只回数量与结论、**不回文件名**；UNC / 网络路径在 `stat` 前拒绝；绝对路径校验。注意：回环闸门拦不住 `dsh web`/旧回退路径的同源页面，probe 实际是「路径存在性 / 数量」探针，见 §5.2、§5.7 |
 | `/wallpapers/scene/<id>/…` | 该壁纸目录内 `scene.pkg` 的条目 | id 白名单；资源名白名单且拒绝 `..`；`no-store` |
 | `/wallpapers/media/<id>/…`、`/wallpapers/web/<id>/…` | 该壁纸目录内的 preview / 视频 / 网页静态文件 | id 白名单；逐段拒绝 `..`/绝对路径；结果必须落在壁纸目录内；HTML 只注入本插件的指针/声音 shim |
 | `/wallpapers/particle-texture` | 壁纸 `scene.pkg` 或 `<WE>/assets/materials` 的纹理 | 路径白名单 + 根目录前缀校验；只能是 `.tex` |
 | `/wallpapers/static/<file>` | 插件的构建产物目录（wasm / quickjs） | 单段文件名白名单 + resolve 后前缀校验 |
 | `/wallpapers/frame/<id>` | 插件数据目录内的 `<id>.png` | id 正则（禁 `..`）；POST 仅 `image/png` 且单张 ≤12MB；原子写 |
 | `/wallpapers/list`、`/wallpapers/probe`、`/wallpapers/properties`、`/wallpapers/now-playing*` | 元数据（壁纸列表、自动探测到的 Steam 路径、属性 schema、系统媒体快照） | 只读；不写文件、不执行壁纸内容 |
+| 伴生源监听（非 `/wallpapers/*`；`http://127.0.0.1:<随机端口>/w/<capability>/…`） | 配置壁纸目录内 `project.json` 为 `type:web` 的壁纸静态文件（同一 capability 可读其它 web 壁纸） | 仅 `127.0.0.1` 随机端口且 `Host` 必须匹配当前端口；capability（32 字节随机 base64url，不落盘）常量时间比较；仅 `GET`/`HEAD`、单段 `Range`、无 CORS；只读、无写操作 |
 
-- **不提供任意文件读取**：没有任何路由接受「绝对路径 + 任意扩展名」并直接回文件。开机动画两条路由 1.0 起**只读 profile config 里配置的那一个路径**（`bootAnimationLocalPath`），query 的 `path` 只能复述该值——2026-11-10 加固：此前 `?path=` 允许任意绝对路径，而同源 web 壁纸 iframe 可以调用它把任意本地视频读成字节。**自定义媒体同理**：`/wallpapers/local/<id>/file` 的路径只取自扫描映射表（query 的 `path` 不参与）；`probe` 只列目录条目、数数量，不读文件内容、不回文件名，名义上仅回环来源——但同源页面天然满足回环（见 §5.2、§5.7）。
+- **不提供任意文件读取**：没有任何路由接受「绝对路径 + 任意扩展名」并直接回文件。开机动画两条路由 1.0 起**只读 profile config 里配置的那一个路径**（`bootAnimationLocalPath`），query 的 `path` 只能复述该值——2026-11-10 加固：此前 `?path=` 允许任意绝对路径，而 `dsh web`/旧回退路径的同源 web 壁纸 iframe 可以调用它把任意本地视频读成字节。**自定义媒体同理**：`/wallpapers/local/<id>/file` 的路径只取自扫描映射表（query 的 `path` 不参与）；`probe` 只列目录条目、数数量，不读文件内容、不回文件名，名义上仅回环来源——但 `dsh web`/旧回退路径的同源页面天然满足回环（见 §5.2、§5.7）。
+- **伴生源监听面（2026-12-22，桌面正常路径）**：额外监听 `127.0.0.1` 随机端口，只挂 `/w/<capability>/…` 并只服务配置壁纸目录中 `type:web` 的静态素材。**同一 capability 可读配置内其它 web 壁纸的静态文件**（不限于当前 iframe 的 id），但读不到其它本地文件、非 web 壁纸内容，也读不到 `/wallpapers/*`、DSH API 或设置响应（跨源且无 CORS）。历史 `/wallpapers/web` 的 `guiHosts` 403 结论与 `dsh web`/旧回退路径的同源残余保持不变，见 §4.3、§5.2、§5.7、§5.8。
 - **未配置壁纸目录时 fail-closed（2026-12-07）**：`wallpaperDir` 为空或全空白时，`/wallpapers/media`、`/wallpapers/scene`、`/wallpapers/web`、`/wallpapers/properties` 一律 404（不按进程 CWD 解析相对路径）；`/wallpapers/list` 返回空列表；`/wallpapers/particle-texture` 只跳过 `scene.pkg` 查询，仍可回退到已配置的 WE 引擎目录。
 - **读取上限（2026-12-07）**：磁盘元数据（`project.json` 等）1 MiB；`/web` 静态资产与 `/media/.../preview` 128 MiB，超限 413；扫描器跳过超限 `project.json`（该壁纸不出现在列表 / 属性为空，不升级成 500）。`PkgReader` 单包 ≤512 MiB（构造前 `stat` 预检）、缓存 ≤32 个包且 ≤256 MiB，超过缓存预算的单包不入缓存（每次请求重读，不淘汰既有条目）。**pkg 内入口 `scene.json` 只在 `/properties` 聚合时按 1 MiB 判**（`readEntry` 取出条目后比较长度）；**渲染取场景走 `/scene/<id>/asset`，没有 1 MiB 闸门，只受单包 512 MiB 约束**。
 - **危险后缀一律二进制下载**：`.html` / `.svg` / `.js` / `.xml` 等可由浏览器执行/解析的后缀，在 scene / media 资产下载时强制 `application/octet-stream` + `Content-Disposition: attachment`；所有 `/wallpapers/*` 响应带 `X-Content-Type-Options: nosniff`（防「用户素材 → GUI origin 执行」的同源 XSS）。
@@ -78,14 +80,14 @@ scene 壁纸自带的脚本（SceneScript / 文本脚本）在 [QuickJS](https:/
 
 web 壁纸是第三方网页，加载在 **与宿主 GUI 不同源**的 iframe 里：
 
-- 承载 origin 优先级（`background-layer.ts`）：① 桌面壳：经 DSH 认证的 `/wallpapers/companion-origin` 返回**插件自有回环伴生源**（`127.0.0.1` 随机端口 + 进程级 capability）→ 失败回退旧 `streamBaseUrl` 直连；② 回环页换**另一个回环主机名**（`127.0.0.1` ↔ `localhost`）并探活；③ 不可达或其余（局域网 IP / 隧道）退回 **opaque origin**（`sandbox="allow-scripts"`，无 `allow-same-origin`）。伴生源只读 `type:web` 静态素材，仅 `GET`/`HEAD`、单段 `Range`、无 CORS；正常桌面伴生源 iframe 仍 `sandbox="allow-scripts allow-same-origin"`，只与伴生源同源、与 GUI 跨源（见 `AGENT.md` §5.30）。
+- 承载 origin 优先级（`background-layer.ts`：`planWebFrameOrigin` 只判定 transport / probe / fallback；transport 由 `showWeb` 调用 `fetchCompanionOrigin` + `companionWebFrameSpec` 领取/校验伴生源）：① 桌面壳：经 DSH 认证的 `/wallpapers/companion-origin` 返回**插件自有回环伴生源**（`127.0.0.1` 随机端口 + 进程级 capability）→ 失败回退旧 `streamBaseUrl` 直连；② 回环页换**另一个回环主机名**（`127.0.0.1` ↔ `localhost`）并探活；③ 不可达或其余（局域网 IP / 隧道）退回 **opaque origin**（`sandbox="allow-scripts"`，无 `allow-same-origin`）。伴生源只读 `type:web` 静态素材，仅 `GET`/`HEAD`、单段 `Range`、无 CORS；同一 capability 可读配置内其它 web 壁纸的静态文件，但读不到其它本地文件或 DSH API/设置响应（接受边界见 §4.1、§5.8）。正常桌面伴生源 iframe 仍 `sandbox="allow-scripts allow-same-origin"`，只与伴生源同源、与 GUI 跨源（见 `AGENT.md` §5.30）。
 - iframe 与宿主页跨源，因此**拿不到宿主 GUI 的 DOM、localStorage、设置与插件 API 对象**；宿主与 iframe 的交互只有 `postMessage` 的指针坐标与声音开关/音量（只发给可见帧）。
 - **承载 Host 绑定（2026-11-10，2026-11-12 修正桌面壳，2026-12-07 加固）**：`/wallpapers/web/*` 若收到「已知 GUI 页面的 Host」一律 403，否则壁纸 iframe 可以 `location.href` 导航回 GUI origin 的同一路径，拿回「GUI origin + 壁纸自己的 HTML」的组合，借 sandbox 的 `allow-same-origin` 访问 `parent.document`。「已知 GUI Host」只从**浏览器直接发起**的非 `/web` 请求登记（`Sec-Fetch-Site` 是浏览器直连标志）；桌面壳把 `dsh-app://app` 的插件请求经 Electron fetch 代理到宿主，这类请求不带 `Sec-Fetch-Site`、不登记。**历史与边界**：2026-11-12 修时桌面 iframe 的承载 origin 正是宿主 HTTP origin（`streamBaseUrl`），登记它会让旧桌面路径的 `/wallpapers/web` 恒 403，故桌面代理请求不登记；DSH 0.3 起桌面正常路径改由伴生源承载（上条），**不再经过 `/wallpapers/web` 与 `guiHosts` 判定**，该绑定只约束旧路由与浏览器/回环页路径；旧 `streamBaseUrl` 直连只是控制请求失败的回退。承载 Host 与 GUI 页 origin 不同源（非桌面为另一回环主机名，桌面正常路径为伴生源 origin）。**2026-12-07**：集合上限 64、**只增不淘汰**（超出忽略）；淘汰会让伪造别名 Host 把真正的 GUI Host 挤出集合、重新打开 403 绕过路径。空集合仍放行（既有兼容），残余见 §5.6。
 - 插件向 web 壁纸 HTML 注入的 shim（鼠标跟随、声音控制）是本插件的受控代码，只合成 mouse 事件、设置页内 `<audio>/<video>` 的 `muted/volume`；CSP 禁内联脚本的页面注入会被拦，插件保持网页原样。
 
 ### 4.4 不联网、无遥测、落盘边界
 
-**本插件自身不联网、无遥测、不上传任何数据**（`src/` 内所有请求都是同源 `/wallpapers/*` 路由；host 侧不发起外网请求）。落盘只有两处 + 设置文件：
+**本插件自身不联网、无遥测、不上传任何数据**（`src/` 内仅向本机 DSH 路由 `/wallpapers/*` 与插件自有回环伴生源 `/w/<capability>/…` 发起请求；host 侧不发起外网请求）。落盘只有两处 + 设置文件：
 
 | 数据 | 位置 | 内容与生命周期 |
 |---|---|---|
@@ -116,7 +118,7 @@ web 壁纸是第三方网页，加载在 **与宿主 GUI 不同源**的 iframe �
 
 ### 5.2 第三方 web 壁纸本身就是不可信网页
 
-插件不限制 web 壁纸页面自身的脚本与网络请求（那是网页的固有行为），也无法在跨源 iframe 里审计它。**1.0 起**：它拿不到宿主 GUI 的 DOM / localStorage、不能借 boot 路由读任意本地视频、不能借 `/wallpapers/web` 导航回 GUI origin 取回自身 HTML；但它仍然同源，可以调用 `/wallpapers/list`、`/wallpapers/properties`、`/wallpapers/frame`、`/wallpapers/local/*` 等只读元数据 / 抓帧 / 本地媒体路由。其中 `/wallpapers/local/probe` 是路径**存在性 / 数量**探针（无文件内容、无文件名），回环闸门拦不住同源页面，见 §5.1、§5.7。**只安装来源可信的 web 壁纸**；不需要 web 壁纸时直接选别的类型。
+插件不限制 web 壁纸页面自身的脚本与网络请求（那是网页的固有行为），也无法在跨源 iframe 里审计它。**1.0 起**：它拿不到宿主 GUI 的 DOM / localStorage、不能借 boot 路由读任意本地视频、不能借 `/wallpapers/web` 导航回 GUI origin 取回自身 HTML；在 `dsh web` 与旧回退路径它仍然与 DSH 路由同源，可以调用 `/wallpapers/list`、`/wallpapers/properties`、`/wallpapers/frame`、`/wallpapers/local/*` 等只读元数据 / 抓帧 / 本地媒体路由。其中 `/wallpapers/local/probe` 是路径**存在性 / 数量**探针（无文件内容、无文件名），回环闸门拦不住同源页面，见 §5.1、§5.7。**桌面正常路径（DSH 0.3 起）** 的伴生源 iframe 与 DSH 不同源且无 CORS，读不到这些路由响应；但仍可读配置内其它 web 壁纸的静态文件（同一 capability，见 §4.1、§5.8）。**只安装来源可信的 web 壁纸**；不需要 web 壁纸时直接选别的类型。
 
 ### 5.3 媒体集成会向壁纸暴露系统媒体信息
 
@@ -146,6 +148,10 @@ Windows SMTC 的曲目/歌手/专辑/封面会交给当前 scene 壁纸的脚本
 ### 5.7 自定义媒体 probe 的存在性 / 数量泄露（2026-12-10，接受现状）
 
 - **`/wallpapers/local/probe` 是既有「同源可达」的存在性 / 数量探针（接受现状）**：该残余以承载 origin 与 DSH 路由同源为前提；本次未改 `dsh web` 的另一回环主机名路径、旧 `streamBaseUrl` 直连回退路径或 probe 路由本身，这些既有承载路径上的边界不变（`isLoopbackRequest` 只看回环来源地址与 Host 头）。攻击者能学到「某条绝对路径是否存在、是文件还是目录、目录内白名单媒体有几张」（**不含文件内容、不含文件名**）；`Z:\…` 这类盘符映射的网络驱动器只绕过 UNC 字面检查，`stat` 仍会触发远端访问。**桌面伴生源正常路径（DSH 0.3）**：iframe 的 origin 是 `http://127.0.0.1:<随机端口>` 的伴生源，与 DSH 路由不同源，且伴生源无 CORS、只挂 `/w/<capability>/…`；该路径下 iframe 不能再像旧直连那样同源读取 `/wallpapers/local/probe` 的响应。这只收窄桌面正常路径，不代表其它部署或旧直连路径已解决。**接受现状**；后续收紧方向：按页面 token 或仅面板上下文放行 probe。
+
+### 5.8 伴生源 capability 的读取范围（2026-12-22，接受现状）
+
+- **同一 capability 可读配置内其它 web 壁纸的静态文件**：桌面正常路径的伴生源（`127.0.0.1` 随机端口 + 进程级 capability）在通过 capability 校验后，按请求中的壁纸 id 读取配置壁纸目录内**任意 `type:web` 壁纸**的静态文件，不限于当前 iframe 的 id，也不区分是否正在展示；同一 capability 随插件实例存活，不按页面单独签发。**读不到非 web 壁纸内容、其它本地文件、`/wallpapers/*` 抓帧/本地媒体/元数据响应、DSH API 或设置**（伴生源只挂 `/w/<capability>/…`、仅 `type:web`、无 CORS 且与 DSH 跨源）。capability 不落盘，端口随机且只监听回环；控制路由受 DSH 默认认证保护。**这是为让 web 壁纸资源与自身同源而接受的边界**；`dsh web` 的另一回环主机名路径与旧 `streamBaseUrl` 直连回退路径继续适用 §5.1、§5.2、§5.7 的既有残余。
 
 ## 6. 清理与自检
 

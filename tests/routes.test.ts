@@ -762,37 +762,55 @@ describe('registerWallpaperRoutes', () => {
     expect(starts).toBe(1);
     expect(JSON.parse(r.body.toString('utf8')).baseUrl).toBe(baseUrl);
   });
-  it('companion-origin：注入的实例随 httpCtx 释放（effect / on(dispose) 两种 API）', () => {
+  it('companion-origin：注入的实例随 httpCtx 释放（effect 等待释放完成 / on(dispose) 兼容）', async () => {
     const { service: mediaSession } = makeFakeMediaSession();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let disposeStarted = 0;
     let disposed = 0;
     const origin = {
       ensureStarted: async () => ({ version: 1 as const, baseUrl: 'http://127.0.0.1:41234/w/x' }),
-      dispose: async () => { disposed += 1; },
+      dispose: async () => {
+        disposeStarted += 1;
+        await gate;
+        disposed += 1;
+      },
     };
     const webServer = { register: () => () => {} };
 
-    const effectDisposers: Array<() => void> = [];
+    const effectDisposers: Array<() => unknown> = [];
     const ctxNew = {
       inject: (_svc: string[], fn: (c: any) => void) => fn({
         webServer,
-        effect: (body: () => any) => { effectDisposers.push(body() as () => void); return () => {}; },
+        effect: (body: () => any) => { effectDisposers.push(body() as () => unknown); return () => {}; },
       }),
     };
     registerWallpaperRoutes(ctxNew as any, { wallpaperDir: dir, webOrigin: origin, mediaSession });
     expect(disposed).toBe(0);
     expect(effectDisposers.length).toBeGreaterThanOrEqual(1);
-    effectDisposers.forEach((d) => d());
+    // 模拟 Cordis 4 卸载：逐个 await effect 返回的 disposer，必须等释放真正完成。
+    const cleanup = (async () => {
+      for (const dispose of [...effectDisposers].reverse()) await dispose();
+    })();
+    let cleanupSettled = false;
+    void cleanup.then(() => { cleanupSettled = true; });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(disposeStarted).toBe(1);
+    expect(cleanupSettled).toBe(false);
+    release();
+    await cleanup;
     expect(disposed).toBe(1);
 
-    const onHandlers: Array<() => void> = [];
+    const onHandlers: Array<() => unknown> = [];
     const ctxOld = {
       inject: (_svc: string[], fn: (c: any) => void) => fn({
         webServer,
-        on: (event: string, cb: () => void) => { if (event === 'dispose') onHandlers.push(cb); },
+        on: (event: string, cb: () => unknown) => { if (event === 'dispose') onHandlers.push(cb); },
       }),
     };
     registerWallpaperRoutes(ctxOld as any, { wallpaperDir: dir, webOrigin: origin, mediaSession });
-    onHandlers.forEach((fn) => fn());
+    const legacyResults = onHandlers.map((fn) => fn());
+    await Promise.all(legacyResults);
     expect(disposed).toBe(2);
   });
   it('companion-origin：缺省伴生源首次请求才启动，实时读取 state 并与 httpCtx 同释放', async () => {

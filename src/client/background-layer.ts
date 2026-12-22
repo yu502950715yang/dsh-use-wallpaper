@@ -80,14 +80,13 @@ export function readTransportOrigin(globals: TransportGlobals = globalThis as Tr
 }
 
 export type WebFrameOriginPlan =
-  | { kind: 'transport'; origin: string }   // 桌面壳：宿主 HTTP origin（权威，无需探活）
+  | { kind: 'transport'; origin: string }   // 桌面壳：由 showWeb 领取伴生源，失败回退宿主 HTTP origin
   | { kind: 'probe'; alternate: string }    // 回环页（dsh web）：另一回环主机名，需探活
   | { kind: 'fallback' };                   // 其余：同源 + 纯 allow-scripts（隔离优先，降级）
 
-// 承载 origin 的优先级（AGENT.md §5.30）：
-// ① 桌面壳公布的宿主 HTTP origin —— 否则 dsh-app:// 页面只能落 opaque origin，WebGL 类壁纸空白；
-// ② 页面本身是回环名 → 沿用「另一回环主机名」+ 探活（dsh web 原有行为，不变）；
-// ③ 其余（局域网 IP / 隧道）→ 退回 opaque origin 兜底。
+// 承载分支判定（AGENT.md §5.30）：桌面壳 → transport，由 showWeb 领取/校验伴生源，
+// 失败回退旧宿主 HTTP origin；回环页 → probe（另一回环主机名 + 探活）；
+// 其余（局域网 IP / 隧道）→ fallback（opaque origin 兜底）。
 // 与页面**同源**的 transport origin 不采用：iframe 必须与宿主页跨源，否则隔离失效。
 export function planWebFrameOrigin(loc: WebFrameLocation, transportOrigin: string | null): WebFrameOriginPlan {
   const pageOrigin = `${loc.protocol}//${loc.hostname}${loc.port ? ':' + loc.port : ''}`;
@@ -533,10 +532,11 @@ export function createBackgroundLayer(root: HTMLElement, opts: BackgroundLayerOp
       // 旧背景留到新 iframe 就绪再清，避免控制请求/探活期间白屏
       const token = ++frameToken;
       markActive();
-      [viewW, viewH] = currentViewport(); // 基准视口：重建时判断尺寸是否真的变了
       if (!resizeListening) { window.addEventListener('resize', onWindowResize); resizeListening = true; }
       const commit = (spec: WebFrameSpec) => {
         if (token !== frameToken) return;
+        // 等待控制请求/探活期间的 resize 不能丢：以落地时的视口为后续重建基准。
+        [viewW, viewH] = currentViewport();
         webSpec = spec;
         fill.replaceChildren();
         attachWebFrame(spec);

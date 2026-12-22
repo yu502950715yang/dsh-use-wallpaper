@@ -496,6 +496,49 @@ describe('createBackgroundLayer (DOM)', () => {
       }
     });
 
+    it('控制请求等待中 resize：commit 以落地时视口为基准，之后调回旧尺寸仍重建', async () => {
+      vi.useFakeTimers();
+      document.body.innerHTML = '';
+      const root = document.createElement('div');
+      document.body.appendChild(root);
+      setViewport(1280, 720);
+      const g = globalThis as { __DSH_TRANSPORT__?: unknown };
+      g.__DSH_TRANSPORT__ = { streamBaseUrl: 'http://127.0.0.1:19387' };
+      let release: (value: Response) => void = () => {};
+      const pending = new Promise<Response>((resolve) => { release = resolve; });
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockReturnValue(pending);
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const layer = createBackgroundLayer(root);
+        layer.showWeb('/wallpapers/web/9/index.html');
+        await flush();
+        expect(framesOf(root)).toHaveLength(0);
+
+        // 等待控制请求期间窗口从 1280×720 变成 900×520；此时 webSpec 仍为 null。
+        setViewport(900, 520);
+        window.dispatchEvent(new Event('resize'));
+        release(companionResponse());
+        await flush();
+        const first = framesOf(root);
+        expect(first).toHaveLength(1);
+        expect(first[0].getAttribute('src')).toBe(`${COMPANION_BASE}/9/index.html`);
+
+        // 调回「采样时」的旧尺寸必须被识别为尺寸变化并重建，而不是误判「尺寸没变」。
+        setViewport(1280, 720);
+        window.dispatchEvent(new Event('resize'));
+        await vi.advanceTimersByTimeAsync(WEB_RESIZE_RELOAD_DELAY_MS);
+        const pendingFrames = framesOf(root);
+        expect(pendingFrames).toHaveLength(2);
+        expect(pendingFrames[0]).toBe(first[0]);
+        expect(pendingFrames[1].style.visibility).toBe('hidden');
+        layer.showNone();
+      } finally {
+        warnSpy.mockRestore();
+        delete g.__DSH_TRANSPORT__;
+        fetchSpy.mockRestore(); resetViewport(); vi.useRealTimers();
+      }
+    });
+
     it('非 web 背景（图片/视频）不因 resize 重建', async () => {
       vi.useFakeTimers();
       document.body.innerHTML = '';

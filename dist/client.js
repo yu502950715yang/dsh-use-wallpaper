@@ -7372,13 +7372,13 @@ function createBackgroundLayer(root, opts = {}) {
       stopWebResizeReload();
       const token = ++frameToken;
       markActive();
-      [viewW, viewH] = currentViewport();
       if (!resizeListening) {
         window.addEventListener("resize", onWindowResize);
         resizeListening = true;
       }
       const commit = (spec) => {
         if (token !== frameToken) return;
+        [viewW, viewH] = currentViewport();
         webSpec = spec;
         fill.replaceChildren();
         attachWebFrame(spec);
