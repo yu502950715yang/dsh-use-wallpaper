@@ -6,6 +6,24 @@
 - 单次发布的用户文案（GitHub Release）按 [`.github/RELEASE_NOTES_TEMPLATE.md`](./.github/RELEASE_NOTES_TEMPLATE.md) 写；本文件面向长期回溯，按「破坏性变更 / 新增 / 变更 / 修复 / 移除」归类。
 - 兼容性、已知限制与素材边界的**现状**以 README「使用前请了解」与 [`AGENT.md`](./AGENT.md) §7 为准，本文件不重复维护。
 
+## [1.3.0] - 2026-12-22
+
+### 变更（Changed）
+
+- **DSH 兼容范围扩到 0.3.0-rc.4**：`engines.dsh` 上界从 `<0.3.0` 抬到 `<0.4.0`（下限仍是 `>=0.2.0-rc.1`）。Windows 版 DSH Desktop `0.3.0-rc.4` 已完成真机复验；0.3.0 正式版尚未测试，0.2.x 的既有支持保留。
+- **会话标题栏、Windows 标题栏与侧栏统一底色**：有壁纸时，会话标题栏复用左侧栏的两层半透明底色，最顶部的 Windows 窗口标题栏也补成同款；深色主题下提亮会话视图标签与行尾按钮并加文字阴影，亮色壁纸下仍可读。
+- **插件页滚动顶栏只在滚动后出现**：内容滚到固定顶栏下时，整行使用侧栏底色并加模糊遮罩；未滚动时保持原样，不再多出深色条，也不会透出列表文字。
+- **有壁纸时中间列左上角拉平**：去掉会裁出亮色圆弧缺口的圆角，让会话标题栏与插件页顶栏的底色盖满角部。
+
+### 修复（Fixed）
+
+- **DSH 0.3 桌面版 web 壁纸空白**：DSH 0.3 收紧桌面认证后，旧的自定义协议页面把 web 壁纸 iframe 直接指向宿主 HTTP 地址，被路由认证与跨站来源校验拦下（401/403）。桌面版现在改用插件自有的本机回环只读伴生源，恢复「废墟、飞瀑与佩丽卡」等 web 壁纸的本地资源、视频播放、WebGL 贴图与窗口缩放重建；iframe 仍与 DSH 宿主跨源、与壁纸素材同源，`dsh web` 原有路径不变。
+- **桌面 web 壁纸控制请求失败时的回退**：伴生源地址暂不可用时只告警一次并回退旧承载；等待期间切走壁纸不会复活旧 iframe，窗口缩放也会以 iframe 落地时的视口为基准。
+
+### 安全（Security）
+
+- 桌面 web 壁纸伴生源只监听 `127.0.0.1` 的随机端口，每次插件启动生成独立的访问 capability；只读配置目录内 `type: web` 条目的静态素材，只接受 GET/HEAD，无 CORS，不接触 DSH 私有凭据。
+
 ## [1.2.0] - 2026-12-17
 
 ### 变更（Changed）
@@ -276,6 +294,7 @@
 - 「恢复默认」不再误删旧全局键；颜色提交防抖。
 - 类型筛选选项统一为 SCENE / VIDEO / WEB / IMAGE / PRESET。
 
+[1.3.0]: https://github.com/yu502950715yang/dsh-use-wallpaper/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/yu502950715yang/dsh-use-wallpaper/compare/v1.1.0...v1.2.0
 [1.0.0]: https://github.com/yu502950715yang/dsh-use-wallpaper/compare/v0.13.1...v1.0.0
 [0.13.1]: https://github.com/yu502950715yang/dsh-use-wallpaper/releases/tag/v0.13.1
