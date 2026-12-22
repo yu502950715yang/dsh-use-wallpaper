@@ -17,6 +17,7 @@ import { collectUserProperties } from './user-props.js';
 import type { WallpaperInfo } from '../shared/types.js';
 import { WALLPAPER_ROUTES } from '../shared/routes.js';
 import { MIME, isSafeToken, resolveWebAsset, renderWebAssetBody, webAssetContentType } from './web-assets.js';
+import { createWebOriginServer, type WebOriginServer } from './web-origin.js';
 
 export interface WallpaperRoutesOptions {
   /** 兼容旧调用：静态 wallpaperDir（无 state 时使用） */
@@ -37,6 +38,8 @@ export interface WallpaperRoutesOptions {
   mediaIntegrationEnabled?: () => boolean;
   /** 测试注入；缺省在路由闭包里懒创建。 */
   mediaSession?: MediaSessionService;
+  /** 测试注入；缺省创建并拥有一个惰性回环伴生源。 */
+  webOrigin?: WebOriginServer;
   /** 测试注入「打开目录」执行器（缺省 explorer.exe；单测绝不能真弹窗口）。 */
   reveal?: (dir: string) => RevealResult;
   /** 测试注入「选择路径」执行器（缺省弹 PowerShell 对话框；单测绝不能真弹窗）。 */
@@ -420,6 +423,14 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
     // webServer 销毁时释放 watcher（Cordis 新旧两种清理 API 都兼容，同 client/index.ts）
     if (typeof httpCtx?.effect === 'function') httpCtx.effect(() => disposeMedia, 'wallpaper-engine: media session');
     else if (typeof httpCtx?.on === 'function') httpCtx.on('dispose', disposeMedia);
+
+    const webOrigin = opts.webOrigin ?? createWebOriginServer({
+      getWallpaperDir: () => opts.state?.wallpaperDir ?? opts.wallpaperDir ?? '',
+      maxBytes: opts.maxWebAssetBytes,
+    });
+    const disposeWebOrigin = () => { void webOrigin.dispose(); };
+    if (typeof httpCtx?.effect === 'function') httpCtx.effect(() => disposeWebOrigin, 'wallpaper-engine: web origin');
+    else if (typeof httpCtx?.on === 'function') httpCtx.on('dispose', disposeWebOrigin);
 
     // 自定义媒体（只引用本地路径，不复制文件）。两条动作共用同一 prefix：
     // probe = 设置面板的「校验路径」（只回环），<id>/file = 按映射表读文件（见后）。
@@ -805,6 +816,19 @@ export function registerWallpaperRoutes(ctx: any, opts: WallpaperRoutesOptions):
           res.end(body);
         } catch {
           json(res, 500, { error: 'internal error' });
+        }
+      },
+    });
+
+    server.register({
+      kind: 'exact', path: WALLPAPER_ROUTES.companionOrigin,
+      handler: async (_req: any, res: any) => {
+        try {
+          const info = await webOrigin.ensureStarted();
+          json(res, 200, info, { 'Cache-Control': 'no-store' });
+        } catch {
+          ctx.logger?.warn?.('[wallpaper-engine] web companion origin unavailable');
+          json(res, 503, { error: 'companion origin unavailable' }, { 'Cache-Control': 'no-store' });
         }
       },
     });

@@ -129,6 +129,7 @@ describe('registerWallpaperRoutes', () => {
       { kind: 'prefix', path: '/wallpapers/frame' },
       { kind: 'prefix', path: '/wallpapers/static' },
       { kind: 'prefix', path: '/wallpapers/web' },
+      { kind: 'exact', path: '/wallpapers/companion-origin' },
       { kind: 'exact', path: '/wallpapers/particle-texture' },
       { kind: 'exact', path: '/wallpapers/probe' },
       { kind: 'exact', path: '/wallpapers/now-playing' },
@@ -706,6 +707,149 @@ describe('registerWallpaperRoutes', () => {
     await handler({ url: '/wallpapers/web/w1/..%2Fsecret' }, badPath);
     expect(badPath.statusCode).toBe(400);
     expect(JSON.parse(badPath.body.toString('utf8'))).toEqual({ error: 'bad path' });
+  });
+  it('companion-origin：经已认证路由返回版本与伴生源 baseUrl；启动失败回 503', async () => {
+    mkdirSync(join(dir, 'w1'), { recursive: true });
+    writeFileSync(join(dir, 'w1', 'project.json'), JSON.stringify({ type: 'web' }));
+    const okOrigin = {
+      ensureStarted: async () => ({ version: 1 as const, baseUrl: `http://127.0.0.1:41234/w/${'a'.repeat(43)}` }),
+      dispose: async () => {},
+    };
+    registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir, webOrigin: okOrigin });
+    const h = routes.get('exact /wallpapers/companion-origin')!;
+    const r1 = makeRes();
+    await h({}, r1);
+    expect(r1.statusCode).toBe(200);
+    expect(r1.headers['Cache-Control']).toBe('no-store');
+    expect(r1.headers['Content-Type']).toContain('application/json');
+    expect(JSON.parse(r1.body.toString('utf8'))).toMatchObject({
+      version: 1,
+      baseUrl: `http://127.0.0.1:41234/w/${'a'.repeat(43)}`,
+    });
+
+    const warnings: string[] = [];
+    const ctx = makeCtx();
+    ctx.logger = { warn: (...args: unknown[]) => { warnings.push(args.map(String).join(' ')); } };
+    const badOrigin = {
+      ensureStarted: async () => { throw new Error('listen EADDRINUSE'); },
+      dispose: async () => {},
+    };
+    registerWallpaperRoutes(ctx, { wallpaperDir: dir, webOrigin: badOrigin });
+    const h2 = routes.get('exact /wallpapers/companion-origin')!;
+    const r2 = makeRes();
+    await expect(h2({}, r2)).resolves.toBeUndefined();
+    expect(r2.statusCode).toBe(503);
+    expect(r2.headers['Cache-Control']).toBe('no-store');
+    expect(r2.headers['Content-Type']).toContain('application/json');
+    expect(JSON.parse(r2.body.toString('utf8')).error).toBe('companion origin unavailable');
+    expect(warnings).toEqual(['[wallpaper-engine] web companion origin unavailable']);
+  });
+  it('companion-origin：注册后不启动；注入的 webOrigin 不被默认实现覆盖', async () => {
+    let starts = 0;
+    const baseUrl = `http://127.0.0.1:41234/w/${'b'.repeat(43)}`;
+    const origin = {
+      ensureStarted: async () => {
+        starts += 1;
+        return { version: 1 as const, baseUrl };
+      },
+      dispose: async () => {},
+    };
+    registerWallpaperRoutes(makeCtx(), { wallpaperDir: dir, webOrigin: origin });
+    expect(starts).toBe(0);
+    const h = routes.get('exact /wallpapers/companion-origin')!;
+    const r = makeRes();
+    await h({}, r);
+    expect(starts).toBe(1);
+    expect(JSON.parse(r.body.toString('utf8')).baseUrl).toBe(baseUrl);
+  });
+  it('companion-origin：注入的实例随 httpCtx 释放（effect / on(dispose) 两种 API）', () => {
+    const { service: mediaSession } = makeFakeMediaSession();
+    let disposed = 0;
+    const origin = {
+      ensureStarted: async () => ({ version: 1 as const, baseUrl: 'http://127.0.0.1:41234/w/x' }),
+      dispose: async () => { disposed += 1; },
+    };
+    const webServer = { register: () => () => {} };
+
+    const effectDisposers: Array<() => void> = [];
+    const ctxNew = {
+      inject: (_svc: string[], fn: (c: any) => void) => fn({
+        webServer,
+        effect: (body: () => any) => { effectDisposers.push(body() as () => void); return () => {}; },
+      }),
+    };
+    registerWallpaperRoutes(ctxNew as any, { wallpaperDir: dir, webOrigin: origin, mediaSession });
+    expect(disposed).toBe(0);
+    expect(effectDisposers.length).toBeGreaterThanOrEqual(1);
+    effectDisposers.forEach((d) => d());
+    expect(disposed).toBe(1);
+
+    const onHandlers: Array<() => void> = [];
+    const ctxOld = {
+      inject: (_svc: string[], fn: (c: any) => void) => fn({
+        webServer,
+        on: (event: string, cb: () => void) => { if (event === 'dispose') onHandlers.push(cb); },
+      }),
+    };
+    registerWallpaperRoutes(ctxOld as any, { wallpaperDir: dir, webOrigin: origin, mediaSession });
+    onHandlers.forEach((fn) => fn());
+    expect(disposed).toBe(2);
+  });
+  it('companion-origin：缺省伴生源首次请求才启动，实时读取 state 并与 httpCtx 同释放', async () => {
+    const root1 = join(dir, 'root1');
+    const root2 = join(dir, 'root2');
+    const w1 = join(root1, 'w1');
+    const wBig = join(root1, 'wBig');
+    const w2 = join(root2, 'w2');
+    for (const d of [w1, wBig, w2]) mkdirSync(d, { recursive: true });
+    for (const [id, body] of [['w1', 'one'], ['wBig', 'x'.repeat(32)], ['w2', 'two']] as const) {
+      const d = id === 'w2' ? w2 : join(root1, id);
+      writeFileSync(join(d, 'project.json'), JSON.stringify({ type: 'web' }));
+      writeFileSync(join(d, 'index.html'), body);
+    }
+    const state = { wallpaperDir: root1, weAssetsDir: '' };
+    const webServer = {
+      register: (route: any) => {
+        routes.set(route.kind + ' ' + route.path, route.handler);
+        return () => {};
+      },
+    };
+    const effectDisposers: Array<() => void> = [];
+    const ctx = {
+      inject: (_svc: string[], fn: (c: any) => void) => fn({
+        webServer,
+        effect: (body: () => any) => { effectDisposers.push(body() as () => void); return () => {}; },
+      }),
+    };
+    registerWallpaperRoutes(ctx as any, { state, maxWebAssetBytes: 16 });
+    expect(effectDisposers.length).toBeGreaterThanOrEqual(1);
+
+    const h = routes.get('exact /wallpapers/companion-origin')!;
+    const r = makeRes();
+    await h({}, r);
+    expect(r.statusCode).toBe(200);
+    const { baseUrl } = JSON.parse(r.body.toString('utf8')) as { baseUrl: string };
+    expect(baseUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/w\/[A-Za-z0-9_-]{43}$/);
+    expect(await (await fetch(`${baseUrl}/w1/index.html`)).text()).toBe('one');
+    const big = await fetch(`${baseUrl}/wBig/index.html`);
+    expect(big.status).toBe(413);
+    await big.text();
+
+    // 换目录不重启服务器，下一次请求按新 state 解析
+    state.wallpaperDir = root2;
+    const again = makeRes();
+    await h({}, again);
+    expect(JSON.parse(again.body.toString('utf8')).baseUrl).toBe(baseUrl);
+    expect(await (await fetch(`${baseUrl}/w2/index.html`)).text()).toBe('two');
+    expect((await fetch(`${baseUrl}/w1/index.html`)).status).toBe(404);
+
+    effectDisposers.forEach((d) => d());
+    let refused = false;
+    for (let i = 0; i < 100; i++) {
+      try { await fetch(`${baseUrl}/w2/index.html`); } catch { refused = true; break; }
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    expect(refused).toBe(true);
   });
   it('静态资源路由：服务插件 wasm 产物（.js/.wasm），带正确 MIME 与 no-store', async () => {
     writeFileSync(join(staticDir, 'we_scene_wasm.js'), 'export const WeScene = {};');
@@ -1443,7 +1587,7 @@ describe('媒体集成只读路由（Task 3）', () => {
     };
     registerWallpaperRoutes(ctxNew as any, { wallpaperDir: dir, mediaSession: counted });
     expect(disposed).toBe(0);
-    expect(effectDisposers).toHaveLength(1);
+    expect(effectDisposers).toHaveLength(2);
     effectDisposers[0]!();
     expect(disposed).toBe(1);
 
@@ -1456,7 +1600,7 @@ describe('媒体集成只读路由（Task 3）', () => {
       }),
     };
     registerWallpaperRoutes(ctxOld as any, { wallpaperDir: dir, mediaSession: counted });
-    expect(onHandlers).toHaveLength(1);
+    expect(onHandlers).toHaveLength(2);
     onHandlers[0]!();
     expect(disposed).toBe(2);
   });

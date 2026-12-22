@@ -21,6 +21,8 @@ export const WALLPAPER_ROUTES = {
   static: `${WALLPAPER_PREFIX}/static`,
   /** prefix */
   web: `${WALLPAPER_PREFIX}/web`,
+  /** exact：桌面壳向插件领取 web 壁纸伴生源地址（经 DSH 认证转发）。 */
+  companionOrigin: `${WALLPAPER_PREFIX}/companion-origin`,
   particleTexture: `${WALLPAPER_PREFIX}/particle-texture`,
   probe: `${WALLPAPER_PREFIX}/probe`,
   nowPlaying: `${WALLPAPER_PREFIX}/now-playing`,
@@ -107,6 +109,15 @@ export function resolveWebEntryPath(file: unknown): string {
 /** web 壁纸静态文件（prefix /web）。 */
 export function webWallpaperUrl(id: string, file?: string): string {
   return `${WALLPAPER_ROUTES.web}/${enc(id)}/${resolveWebEntryPath(file)}`;
+}
+
+/** 把当前相对 web 壁纸 URL 映射到伴生源的 `<id>/<entry>` 路径；不认识的 URL 返回 null。 */
+export function companionWebAssetUrl(baseUrl: string, relativeWebUrl: string): string | null {
+  const prefix = `${WALLPAPER_ROUTES.web}/`;
+  if (!relativeWebUrl.startsWith(prefix)) return null;
+  const tail = relativeWebUrl.slice(prefix.length);
+  if (!tail) return null;
+  return `${baseUrl.replace(/\/+$/, '')}/${tail}`;
 }
 
 /** 首帧抓帧缓存（prefix /frame；GET 读、POST 写）。 */

@@ -2,6 +2,7 @@ import { type MediaSessionService } from './media-session.js';
 import { PkgReader } from './pkg-reader.js';
 import { type RevealResult } from './reveal.js';
 import { type PickMode, type PickResult } from './pick.js';
+import { type WebOriginServer } from './web-origin.js';
 export interface WallpaperRoutesOptions {
     /** 兼容旧调用：静态 wallpaperDir（无 state 时使用） */
     wallpaperDir?: string;
@@ -26,6 +27,8 @@ export interface WallpaperRoutesOptions {
     mediaIntegrationEnabled?: () => boolean;
     /** 测试注入；缺省在路由闭包里懒创建。 */
     mediaSession?: MediaSessionService;
+    /** 测试注入；缺省创建并拥有一个惰性回环伴生源。 */
+    webOrigin?: WebOriginServer;
     /** 测试注入「打开目录」执行器（缺省 explorer.exe；单测绝不能真弹窗口）。 */
     reveal?: (dir: string) => RevealResult;
     /** 测试注入「选择路径」执行器（缺省弹 PowerShell 对话框；单测绝不能真弹窗）。 */

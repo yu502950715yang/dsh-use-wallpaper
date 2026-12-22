@@ -17,6 +17,8 @@ export declare const WALLPAPER_ROUTES: {
     readonly static: "/wallpapers/static";
     /** prefix */
     readonly web: "/wallpapers/web";
+    /** exact：桌面壳向插件领取 web 壁纸伴生源地址（经 DSH 认证转发）。 */
+    readonly companionOrigin: "/wallpapers/companion-origin";
     readonly particleTexture: "/wallpapers/particle-texture";
     readonly probe: "/wallpapers/probe";
     readonly nowPlaying: "/wallpapers/now-playing";
@@ -54,6 +56,8 @@ export declare function wallpaperPickUrl(mode: 'dir' | 'file'): string;
 export declare function resolveWebEntryPath(file: unknown): string;
 /** web 壁纸静态文件（prefix /web）。 */
 export declare function webWallpaperUrl(id: string, file?: string): string;
+/** 把当前相对 web 壁纸 URL 映射到伴生源的 `<id>/<entry>` 路径；不认识的 URL 返回 null。 */
+export declare function companionWebAssetUrl(baseUrl: string, relativeWebUrl: string): string | null;
 /** 首帧抓帧缓存（prefix /frame；GET 读、POST 写）。 */
 export declare function frameUrl(id: string): string;
 /** 引擎 assets 纹理（name 可带子目录；可选 id 用于限定壁纸包）。 */

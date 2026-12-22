@@ -85,7 +85,7 @@ afterEach(() => {
 });
 
 describe('apply (host entry)', () => {
-  it('声明设置面板策略并挂载 16 条壁纸路由（含 /wallpapers/properties 与 now-playing）', () => {
+  it('声明设置面板策略并挂载 17 条壁纸路由（含 /wallpapers/properties、now-playing 与 companion-origin）', () => {
     const { ctx, configure } = makeCtx();
     apply(ctx);
     expect(configure).toHaveBeenCalledWith({ auto: false }, ctx.fiber);
@@ -101,6 +101,7 @@ describe('apply (host entry)', () => {
       { kind: 'prefix', path: '/wallpapers/frame' },
       { kind: 'prefix', path: '/wallpapers/static' },
       { kind: 'prefix', path: '/wallpapers/web' },
+      { kind: 'exact', path: '/wallpapers/companion-origin' },
       { kind: 'exact', path: '/wallpapers/particle-texture' },
       { kind: 'exact', path: '/wallpapers/probe' },
       { kind: 'exact', path: '/wallpapers/now-playing' },
@@ -109,12 +110,12 @@ describe('apply (host entry)', () => {
     ]);
   });
   it('数据目录无法创建时不阻断加载：路由仍挂载，抓帧写接口降级 500', async () => {
-    // env 指向一个普通文件 ⇒ mkdirSync 抛错；插件仍须完整加载（路由 16 条），抓帧退化为 500。
+    // env 指向一个普通文件 ⇒ mkdirSync 抛错；插件仍须完整加载（路由 17 条），抓帧退化为 500。
     const blocker = join(dirA, 'not-a-dir');
     writeFileSync(blocker, 'x');
     process.env.DSH_USE_WALLPAPER_DATA_DIR = blocker;
     expect(() => apply(makeCtx().ctx)).not.toThrow();
-    expect(registered).toHaveLength(16);
+    expect(registered).toHaveLength(17);
     const frameRoute = handlers.get('prefix /wallpapers/frame')!;
     const req: any = { method: 'POST', url: '/wallpapers/frame/f1', headers: { 'content-type': 'image/png' } };
     const res = makeRes();
@@ -155,7 +156,7 @@ describe('apply 设置路径（0.1.7 SettingsForms，1.0 单路径）', () => {
     expect(() => apply(ctx)).not.toThrow();
     expect(configure).toHaveBeenCalledWith({ auto: false }, ctx.fiber);
     // 路由仍全部挂载
-    expect(registered).toHaveLength(16);
+    expect(registered).toHaveLength(17);
   });
 
   it('路由读 loader config，且 config 是活引用（apply 之后改值即生效）', async () => {
@@ -195,7 +196,7 @@ describe('apply 设置路径（0.1.7 SettingsForms，1.0 单路径）', () => {
   it('settings 形状不匹配时（无 configure）不抛错，仅降级', () => {
     const { ctx } = makeCtx(undefined, 'none');
     expect(() => apply(ctx)).not.toThrow();
-    expect(registered).toHaveLength(16);
+    expect(registered).toHaveLength(17);
   });
 
   it('settings.configure 抛错时不阻断插件主体（路由仍挂载）', () => {
@@ -205,6 +206,6 @@ describe('apply 设置路径（0.1.7 SettingsForms，1.0 单路径）', () => {
       webServer: { register: (route: any) => { registered.push({ kind: route.kind, path: route.path }); handlers.set(route.kind + ' ' + route.path, route.handler); return () => {}; } },
     });
     expect(() => apply(ctx)).not.toThrow();
-    expect(registered).toHaveLength(16);
+    expect(registered).toHaveLength(17);
   });
 });

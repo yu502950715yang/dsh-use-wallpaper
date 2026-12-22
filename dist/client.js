@@ -3365,6 +3365,8 @@ var WALLPAPER_ROUTES = {
   static: `${WALLPAPER_PREFIX}/static`,
   /** prefix */
   web: `${WALLPAPER_PREFIX}/web`,
+  /** exact：桌面壳向插件领取 web 壁纸伴生源地址（经 DSH 认证转发）。 */
+  companionOrigin: `${WALLPAPER_PREFIX}/companion-origin`,
   particleTexture: `${WALLPAPER_PREFIX}/particle-texture`,
   probe: `${WALLPAPER_PREFIX}/probe`,
   nowPlaying: `${WALLPAPER_PREFIX}/now-playing`,
