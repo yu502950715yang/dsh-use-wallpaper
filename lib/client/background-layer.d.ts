@@ -30,6 +30,11 @@ export type WebFrameOriginPlan = {
 };
 export declare function planWebFrameOrigin(loc: WebFrameLocation, transportOrigin: string | null): WebFrameOriginPlan;
 export declare function webFrameSpec(wallpaperPath: string, loc: WebFrameLocation, altOrigin: string | null): WebFrameSpec;
+export declare const WEB_ORIGIN_FETCH_TIMEOUT_MS = 1500;
+/** 只接受 v1 控制响应的 IPv4 回环伴生源；不接受凭据、query/hash 或额外路径。 */
+export declare function parseCompanionOrigin(value: unknown): string | null;
+/** 由伴生源 baseUrl 组装 iframe 规格；非 web 素材路径返回 null。 */
+export declare function companionWebFrameSpec(baseUrl: string, wallpaperPath: string): WebFrameSpec | null;
 export declare const WEB_RESIZE_RELOAD_DELAY_MS = 300;
 export declare const WEB_RESIZE_RELOAD_TIMEOUT_MS = 8000;
 export declare const VIDEO_LOAD_TIMEOUT_MS = 1500;

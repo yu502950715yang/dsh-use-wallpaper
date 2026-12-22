@@ -5,6 +5,9 @@ import {
   webFrameSpec,
   planWebFrameOrigin,
   readTransportOrigin,
+  parseCompanionOrigin,
+  companionWebFrameSpec,
+  WEB_ORIGIN_FETCH_TIMEOUT_MS,
 } from '../src/client/background-layer.js';
 
 const base = { previewUrl: '/p.png', hasPreviewGif: false, hasScene: false } as any;
@@ -118,6 +121,52 @@ describe('webFrameSpec', () => {
       url: 'http://127.0.0.1:3080/wallpapers/web/9/index.html',
       sandbox: 'allow-scripts',
     });
+  });
+});
+
+describe('companion origin parsing', () => {
+  const origin = `http://127.0.0.1:41234/w/${'a'.repeat(43)}`;
+  it('接受 v1 的回环伴生源地址并原样返回', () => {
+    expect(parseCompanionOrigin({ version: 1, baseUrl: origin })).toBe(origin);
+  });
+  it('拒绝错误版本、非 http/127.0.0.1、缺端口、凭据、query/hash 或短 capability', () => {
+    for (const bad of [
+      null, {}, { version: 2, baseUrl: origin },
+      { version: 1, baseUrl: origin.replace('http:', 'https:') },
+      { version: 1, baseUrl: origin.replace('127.0.0.1', 'localhost') },
+      { version: 1, baseUrl: origin.replace('127.0.0.1', '127.0.0.2') },
+      { version: 1, baseUrl: 'http://127.0.0.1/w/' + 'a'.repeat(43) },
+      { version: 1, baseUrl: origin.replace('127.0.0.1', 'u:p@127.0.0.1') },
+      { version: 1, baseUrl: origin.replace('127.0.0.1', 'u@127.0.0.1') },
+      { version: 1, baseUrl: origin + '?x=1' },
+      { version: 1, baseUrl: origin + '#x' },
+      { version: 1, baseUrl: `http://127.0.0.1:41234/w/${'a'.repeat(42)}` },
+      { version: 1, baseUrl: `http://127.0.0.1:41234/w/${'a'.repeat(44)}` },
+      { version: 1, baseUrl: `http://127.0.0.1:41234/w/${'a'.repeat(42)}!` },
+      { version: 1, baseUrl: origin + '/extra' },
+      { version: 1, baseUrl: origin + '/' },
+      { version: 1, baseUrl: origin.replace('/w/', '/wallpapers/') },
+      { version: 1, baseUrl: 42 },
+      { version: '1', baseUrl: origin },
+      'not-an-object',
+    ]) expect(parseCompanionOrigin(bad)).toBeNull();
+  });
+  it('把同源相对 web URL 映射为绝对伴生源规格，保留 allow-same-origin', () => {
+    expect(companionWebFrameSpec(origin, '/wallpapers/web/9/index.html')).toEqual({
+      url: `${origin}/9/index.html`, sandbox: 'allow-scripts allow-same-origin',
+    });
+    expect(companionWebFrameSpec(`${origin}/`, '/wallpapers/web/9/index.html')).toEqual({
+      url: `${origin}/9/index.html`, sandbox: 'allow-scripts allow-same-origin',
+    });
+    expect(companionWebFrameSpec(origin, '/wallpapers/web/9/sub/page.html')).toEqual({
+      url: `${origin}/9/sub/page.html`, sandbox: 'allow-scripts allow-same-origin',
+    });
+    expect(companionWebFrameSpec(origin, 'https://evil.test/index.html')).toBeNull();
+    expect(companionWebFrameSpec(origin, '/wallpapers/companion-origin')).toBeNull();
+    expect(companionWebFrameSpec(origin, '/wallpapers/web/')).toBeNull();
+  });
+  it('控制请求超时固定为 1500ms', () => {
+    expect(WEB_ORIGIN_FETCH_TIMEOUT_MS).toBe(1500);
   });
 });
 

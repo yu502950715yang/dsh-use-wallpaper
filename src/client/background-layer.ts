@@ -4,7 +4,7 @@ import { outlineShadow } from './text-color.js';
 import { PointerPostBridge } from './pointer-post-bridge.js';
 import { createVideoHealthMonitor, type VideoHealthSnapshot } from './video-health.js';
 import { WEB_SOUND_MESSAGE_TAG } from '../shared/web-audio-shim.js';
-import { mediaFileUrl, webWallpaperUrl } from '../shared/routes.js';
+import { WALLPAPER_ROUTES, companionWebAssetUrl, mediaFileUrl, webWallpaperUrl } from '../shared/routes.js';
 
 export function resolveBackground(info: WallpaperInfo): BackgroundPlan {
   // scene / preset（依赖场景）/ unknown（project.json 无 type 但含场景包）都按场景渲染。
@@ -101,6 +101,27 @@ export function planWebFrameOrigin(loc: WebFrameLocation, transportOrigin: strin
 export function webFrameSpec(wallpaperPath: string, loc: WebFrameLocation, altOrigin: string | null): WebFrameSpec {
   const origin = altOrigin ?? `${loc.protocol}//${loc.hostname}${loc.port ? ':' + loc.port : ''}`;
   return { url: origin + wallpaperPath, sandbox: altOrigin ? 'allow-scripts allow-same-origin' : 'allow-scripts' };
+}
+
+export const WEB_ORIGIN_FETCH_TIMEOUT_MS = 1500;
+
+/** 只接受 v1 控制响应的 IPv4 回环伴生源；不接受凭据、query/hash 或额外路径。 */
+export function parseCompanionOrigin(value: unknown): string | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const v = value as { version?: unknown; baseUrl?: unknown };
+  if (v.version !== 1 || typeof v.baseUrl !== 'string') return null;
+  let url: URL;
+  try { url = new URL(v.baseUrl); } catch { return null; }
+  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !url.port
+      || url.username || url.password || url.search || url.hash) return null;
+  if (!/^\/w\/[A-Za-z0-9_-]{43}$/.test(url.pathname)) return null;
+  return `${url.origin}${url.pathname}`;
+}
+
+/** 由伴生源 baseUrl 组装 iframe 规格；非 web 素材路径返回 null。 */
+export function companionWebFrameSpec(baseUrl: string, wallpaperPath: string): WebFrameSpec | null {
+  const url = companionWebAssetUrl(baseUrl, wallpaperPath);
+  return url === null ? null : { url, sandbox: 'allow-scripts allow-same-origin' };
 }
 
 // web 壁纸 resize 自适应（2026-09-22，用户报告「调整浏览器大小时不跟着自适应」）：
@@ -200,9 +221,8 @@ export function createBackgroundLayer(root: HTMLElement, opts: BackgroundLayerOp
 
   // frameToken：每次背景变更递增，作废尚未落地的 web iframe（另一主机名的探活是异步的）
   let frameToken = 0;
+  // 探活只与另一主机名可达性有关，与路径无关：同一层只探一次，重建帧复用 webSpec。
   let altOriginProbe: Promise<string | null> | null = null;
-  // 探活结果：重建帧时复用（探活只与另一主机名可达性有关，与路径无关）
-  let altOrigin: string | null = null;
   // 指针直传：web 帧可见期间由 bridge 挂 pointermove 并 postMessage 进 iframe。
   const pointerPost = new PointerPostBridge();
 
@@ -230,8 +250,9 @@ export function createBackgroundLayer(root: HTMLElement, opts: BackgroundLayerOp
     el.style.objectFit = fitMode === 'stretch' ? 'fill' : fitMode;
   }
 
-  // web 自适应状态：当前 web URL、已落地的 web 帧、基准视口、debounce 定时器、正在预载的帧
-  let webUrl: string | null = null;
+  // web 自适应状态：最终帧规格（resize 复用）、已落地的 web 帧、基准视口、debounce 定时器、正在预载的帧
+  let webSpec: WebFrameSpec | null = null;
+  let companionOriginWarned = false;
   let liveWebFrame: HTMLIFrameElement | null = null;
   let viewW = 0;
   let viewH = 0;
@@ -246,7 +267,7 @@ export function createBackgroundLayer(root: HTMLElement, opts: BackgroundLayerOp
 
   // 停掉 web 自适应（切到非 web 背景、清空背景、或换下一张 web 时调用）
   function stopWebResizeReload(): void {
-    webUrl = null;
+    webSpec = null;
     liveWebFrame = null;
     pointerPost.detach();
     stopSoundRetry();
@@ -316,6 +337,22 @@ export function createBackgroundLayer(root: HTMLElement, opts: BackgroundLayerOp
       .finally(() => clearTimeout(timer));
   }
 
+  // 每次 showWeb 重新领取；不缓存结果，失败与否由调用方决定是否回退。
+  async function fetchCompanionOrigin(): Promise<string | null> {
+    if (typeof fetch !== 'function') return null;
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), WEB_ORIGIN_FETCH_TIMEOUT_MS);
+    try {
+      const res = await fetch(WALLPAPER_ROUTES.companionOrigin, { cache: 'no-store', signal: ac.signal });
+      if (!res.ok) return null;
+      return parseCompanionOrigin(await res.json());
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   // ⚠️ **切勿在建元素时赋 src**（2026-09-30 真机 bug）：未挂载的 iframe 一旦有 src 就立刻开始加载，
   // 而跨源子帧（OOPIF）冷启动时父帧尚未给它分配盒子尺寸 ⇒ 子帧的 `window.innerWidth/Height` 读到 **0**。
   // 壁纸 `3789244610` 初始化时把画布尺寸快照成视口（且自身无 resize 监听）⇒ 画布永远停在 0×0，
@@ -350,7 +387,7 @@ export function createBackgroundLayer(root: HTMLElement, opts: BackgroundLayerOp
   }
 
   function syncWebSound(): void {
-    if (webUrl && liveWebFrame) postSoundToFrame(liveWebFrame);
+    if (webSpec && liveWebFrame) postSoundToFrame(liveWebFrame);
   }
 
   function stopSoundRetry(): void {
@@ -388,7 +425,7 @@ export function createBackgroundLayer(root: HTMLElement, opts: BackgroundLayerOp
 
   // 尺寸稳定后按新视口重建（见 WEB_RESIZE_RELOAD_DELAY_MS 处说明）。
   function onWindowResize(): void {
-    if (!webUrl) return;
+    if (!webSpec) return;
     const [w, h] = currentViewport();
     if (w === viewW && h === viewH) return; // 尺寸没变（如仅滚动条/dpr 变化）不重建
     viewW = w;
@@ -399,12 +436,11 @@ export function createBackgroundLayer(root: HTMLElement, opts: BackgroundLayerOp
 
   function reloadWebFrame(): void {
     webResizeTimer = null;
-    const url = webUrl;
-    if (!url || !liveWebFrame || !liveWebFrame.isConnected) return;
+    const spec = webSpec;
+    if (!spec || !liveWebFrame || !liveWebFrame.isConnected) return;
     pendingWebFrame?.remove(); // 上一次预载作废（其 settle 靠 isConnected 判定，见下）
     pendingWebFrame = null;
     const token = frameToken;
-    const spec = webFrameSpec(url, window.location, altOrigin);
     const frame = makeWebFrame(spec);
     // 预载期不遮挡旧帧；用 visibility（而非 display）保留布局 ⇒ 壁纸读到的视口尺寸仍正确
     frame.style.visibility = 'hidden';
@@ -416,7 +452,7 @@ export function createBackgroundLayer(root: HTMLElement, opts: BackgroundLayerOp
       if (timer !== null) clearTimeout(timer);
       if (pendingWebFrame === frame) pendingWebFrame = null;
       // 期间已切换/清空（token 变）或帧已被移除 ⇒ 丢弃；预载失败则保留旧帧（宁可尺寸不对也不留白）
-      if (ok && token === frameToken && webUrl === url && frame.isConnected) {
+      if (ok && token === frameToken && webSpec === spec && frame.isConnected) {
         fill.replaceChildren(frame);
         liveWebFrame = frame;
         frame.style.visibility = '';
@@ -492,33 +528,40 @@ export function createBackgroundLayer(root: HTMLElement, opts: BackgroundLayerOp
     },
     showWeb(url) {
       stopWebResizeReload(); // 先停上一轮 web 的 debounce/预载（旧帧留到新帧就绪再撤）
-      // 旧背景留到新 iframe 就绪再清，避免探活期间白屏
+      // 旧背景留到新 iframe 就绪再清，避免控制请求/探活期间白屏
       const token = ++frameToken;
       markActive();
-      webUrl = url;
       [viewW, viewH] = currentViewport(); // 基准视口：重建时判断尺寸是否真的变了
       if (!resizeListening) { window.addEventListener('resize', onWindowResize); resizeListening = true; }
+      const commit = (spec: WebFrameSpec) => {
+        if (token !== frameToken) return;
+        webSpec = spec;
+        fill.replaceChildren();
+        attachWebFrame(spec);
+      };
       const loc = window.location;
       const plan = planWebFrameOrigin(loc, readTransportOrigin());
       if (plan.kind === 'transport') {
-        // 桌面壳：宿主 HTTP origin 由壳保证可达（它自己就用它做流式传输）⇒ 不探活。缓存给重建帧复用。
-        altOrigin = plan.origin;
-        fill.replaceChildren();
-        attachWebFrame(webFrameSpec(url, loc, plan.origin));
+        // 桌面壳：经 DSH 认证转发领取伴生源；失败一次性告警并回退旧直连。
+        void fetchCompanionOrigin().then((baseUrl) => {
+          if (token !== frameToken) return;
+          const spec = baseUrl === null ? null : companionWebFrameSpec(baseUrl, url);
+          if (spec !== null) { commit(spec); return; }
+          if (!companionOriginWarned) {
+            companionOriginWarned = true;
+            console.warn('[wallpaper-engine] web 伴生源不可用，回退桌面旧承载路径');
+          }
+          commit(webFrameSpec(url, loc, plan.origin));
+        });
         return;
       }
       if (plan.kind === 'fallback') {
-        fill.replaceChildren();
-        attachWebFrame(webFrameSpec(url, loc, null));
+        commit(webFrameSpec(url, loc, null));
         return;
       }
       const alt = plan.alternate;
-      altOriginProbe ??= probeAlternateOrigin(alt, url).then((origin) => { altOrigin = origin; return origin; });
-      void altOriginProbe.then((origin) => {
-        if (token !== frameToken) return; // 期间已切换/清空 → 丢弃
-        fill.replaceChildren();
-        attachWebFrame(webFrameSpec(url, loc, origin));
-      });
+      altOriginProbe ??= probeAlternateOrigin(alt, url);
+      void altOriginProbe.then((origin) => commit(webFrameSpec(url, loc, origin)));
     },
     showSceneCanvas(canvas, blurCanvas) {
       clear();

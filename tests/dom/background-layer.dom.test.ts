@@ -1,11 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createBackgroundLayer,
+  WEB_ORIGIN_FETCH_TIMEOUT_MS,
   WEB_RESIZE_RELOAD_DELAY_MS,
   WEB_RESIZE_RELOAD_TIMEOUT_MS,
 } from '../../src/client/background-layer.js';
 
-afterEach(() => { vi.useRealTimers(); });
+const COMPANION_BASE = `http://127.0.0.1:41234/w/${'c'.repeat(43)}`;
+function companionResponse(): Response {
+  return { ok: true, json: async () => ({ version: 1, baseUrl: COMPANION_BASE }) } as unknown as Response;
+}
+async function flushMicrotasks(): Promise<void> {
+  for (let i = 0; i < 16; i += 1) await Promise.resolve();
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  delete (globalThis as { __DSH_TRANSPORT__?: unknown }).__DSH_TRANSPORT__;
+});
 
 describe('createBackgroundLayer (DOM)', () => {
   it('renders image into fill and toggles kenburns class', () => {
@@ -95,6 +108,8 @@ describe('createBackgroundLayer (DOM)', () => {
         'http://127.0.0.1:3000/wallpapers/web/9/index.html',
         expect.objectContaining({ mode: 'no-cors' }),
       );
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy.mock.calls[0][0]).not.toBe('/wallpapers/companion-origin');
     } finally {
       fetchSpy.mockRestore();
     }
@@ -112,21 +127,50 @@ describe('createBackgroundLayer (DOM)', () => {
       const frame = root.querySelector('.wp-bg-fill iframe') as HTMLIFrameElement;
       expect(frame.getAttribute('src')).toBe('http://localhost:3000/wallpapers/web/9/index.html');
       expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy.mock.calls[0][0]).not.toBe('/wallpapers/companion-origin');
     } finally {
       fetchSpy.mockRestore();
     }
   });
 
-  // 桌面壳（DeepSeek Harness 桌面版）用自定义协议 dsh-app://app 承载 GUI：没有可互换的回环主机名，
-  // 但有官方接缝 __DSH_TRANSPORT__.streamBaseUrl（宿主真实 HTTP origin）⇒ 用它承载壁纸，
-  // 壁纸与自身资源同源（WebGL 贴图可用）、与宿主页仍跨源（隔离不降级）。
-  it('showWeb：有 __DSH_TRANSPORT__ 时用宿主 HTTP origin 承载，且不探活', async () => {
+  // 桌面壳由 dsh-app://app 承载：经 DSH 认证转发向插件领取回环伴生源，iframe 不再带 DSH 凭据直连。
+  it('showWeb：桌面壳向控制路由领取伴生源，保留 allow-same-origin 沙箱', async () => {
+    document.body.innerHTML = '';
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    const g = globalThis as { __DSH_TRANSPORT__?: unknown };
+    g.__DSH_TRANSPORT__ = { ownsHost: true, streamBaseUrl: 'http://127.0.0.1:19387' };
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(companionResponse());
+    try {
+      const layer = createBackgroundLayer(root);
+      layer.showWeb('/wallpapers/web/3789244610/index.html');
+      await vi.waitFor(() => expect(root.querySelector('.wp-bg-fill iframe')).not.toBeNull());
+      const frame = root.querySelector('.wp-bg-fill iframe') as HTMLIFrameElement;
+      expect(frame.getAttribute('src')).toBe(`${COMPANION_BASE}/3789244610/index.html`);
+      expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
+      expect(frame.getAttribute('allow')).toBe('autoplay; fullscreen');
+      expect(frame.getAttribute('scrolling')).toBe('no');
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy).toHaveBeenCalledWith('/wallpapers/companion-origin', expect.objectContaining({
+        cache: 'no-store',
+        signal: expect.any(AbortSignal),
+      }));
+      layer.showNone();
+    } finally {
+      fetchSpy.mockRestore();
+      delete g.__DSH_TRANSPORT__;
+    }
+  });
+
+  it('showWeb：控制请求失败回退桌面旧直连，同一层只 warn 一次', async () => {
     document.body.innerHTML = '';
     const root = document.createElement('div');
     document.body.appendChild(root);
     const g = globalThis as { __DSH_TRANSPORT__?: unknown };
     g.__DSH_TRANSPORT__ = { ownsHost: true, streamBaseUrl: 'http://127.0.0.1:19387' };
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('no network in test'));
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       const layer = createBackgroundLayer(root);
       layer.showWeb('/wallpapers/web/3789244610/index.html');
@@ -134,12 +178,140 @@ describe('createBackgroundLayer (DOM)', () => {
       const frame = root.querySelector('.wp-bg-fill iframe') as HTMLIFrameElement;
       expect(frame.getAttribute('src')).toBe('http://127.0.0.1:19387/wallpapers/web/3789244610/index.html');
       expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
-      expect(frame.getAttribute('scrolling')).toBe('no');
-      // transport origin 由桌面壳保证可达（它自己就用它做流式传输）⇒ 不做 no-cors 探活
-      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      // 下一次 showWeb 重新尝试；仍是同层生命周期，不再重复告警。
+      layer.showWeb('/wallpapers/web/3789244610/index.html');
+      await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
+      await flushMicrotasks();
+      expect(root.querySelectorAll('.wp-bg-fill iframe')).toHaveLength(1);
+      expect((root.querySelector('.wp-bg-fill iframe') as HTMLIFrameElement).getAttribute('src'))
+        .toBe('http://127.0.0.1:19387/wallpapers/web/3789244610/index.html');
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      layer.showNone();
     } finally {
-      delete g.__DSH_TRANSPORT__;
+      warnSpy.mockRestore();
       fetchSpy.mockRestore();
+      delete g.__DSH_TRANSPORT__;
+    }
+  });
+
+  const badControlResponses: Array<[string, () => Response]> = [
+    ['非 2xx', () => ({ ok: false, status: 503, json: async () => ({}) }) as unknown as Response],
+    ['非法 JSON', () => ({ ok: true, json: async () => { throw new SyntaxError('bad json'); } }) as unknown as Response],
+    ['错误版本', () => ({ ok: true, json: async () => ({ version: 2, baseUrl: COMPANION_BASE }) }) as unknown as Response],
+    ['非法 baseUrl', () => ({
+      ok: true, json: async () => ({ version: 1, baseUrl: `http://127.0.0.1:41234/w/${'c'.repeat(42)}` }),
+    }) as unknown as Response],
+  ];
+  it.each(badControlResponses)('showWeb：控制响应%s时回退旧直连并只 warn 一次', async (_name, makeResponse) => {
+    document.body.innerHTML = '';
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    const g = globalThis as { __DSH_TRANSPORT__?: unknown };
+    g.__DSH_TRANSPORT__ = { ownsHost: true, streamBaseUrl: 'http://127.0.0.1:19387' };
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(makeResponse());
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const layer = createBackgroundLayer(root);
+      layer.showWeb('/wallpapers/web/9/index.html');
+      await vi.waitFor(() => expect(root.querySelector('.wp-bg-fill iframe')).not.toBeNull());
+      const frame = root.querySelector('.wp-bg-fill iframe') as HTMLIFrameElement;
+      expect(frame.getAttribute('src')).toBe('http://127.0.0.1:19387/wallpapers/web/9/index.html');
+      expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy.mock.calls[0][0]).toBe('/wallpapers/companion-origin');
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      layer.showNone();
+    } finally {
+      warnSpy.mockRestore();
+      fetchSpy.mockRestore();
+      delete g.__DSH_TRANSPORT__;
+    }
+  });
+
+  it('showWeb：控制请求超过 1500ms 未返回时中止并回退旧直连', async () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = '';
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    const g = globalThis as { __DSH_TRANSPORT__?: unknown };
+    g.__DSH_TRANSPORT__ = { ownsHost: true, streamBaseUrl: 'http://127.0.0.1:19387' };
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      }));
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const layer = createBackgroundLayer(root);
+      layer.showWeb('/wallpapers/web/9/index.html');
+      await flushMicrotasks();
+      expect(root.querySelector('.wp-bg-fill iframe')).toBeNull();
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(WEB_ORIGIN_FETCH_TIMEOUT_MS);
+      const frame = root.querySelector('.wp-bg-fill iframe') as HTMLIFrameElement;
+      expect(frame).not.toBeNull();
+      expect(frame.getAttribute('src')).toBe('http://127.0.0.1:19387/wallpapers/web/9/index.html');
+      expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      layer.showNone();
+    } finally {
+      warnSpy.mockRestore();
+      fetchSpy.mockRestore();
+      delete g.__DSH_TRANSPORT__;
+      vi.useRealTimers();
+    }
+  });
+
+  it('showWeb：等待控制响应期间保留旧背景帧，成功后替换', async () => {
+    document.body.innerHTML = '';
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    const g = globalThis as { __DSH_TRANSPORT__?: unknown };
+    g.__DSH_TRANSPORT__ = { ownsHost: true, streamBaseUrl: 'http://127.0.0.1:19387' };
+    let release: (value: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => { release = resolve; });
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockReturnValue(pending);
+    try {
+      const layer = createBackgroundLayer(root);
+      layer.showImage('/old.png', false);
+      layer.showWeb('/wallpapers/web/9/index.html');
+      await flushMicrotasks();
+      expect(root.querySelector('.wp-bg-fill img')).not.toBeNull();
+      expect(root.querySelector('.wp-bg-fill iframe')).toBeNull();
+      release(companionResponse());
+      await flushMicrotasks();
+      expect(root.querySelector('.wp-bg-fill img')).toBeNull();
+      const frame = root.querySelector('.wp-bg-fill iframe') as HTMLIFrameElement;
+      expect(frame.getAttribute('src')).toBe(`${COMPANION_BASE}/9/index.html`);
+      layer.showNone();
+    } finally {
+      fetchSpy.mockRestore();
+      delete g.__DSH_TRANSPORT__;
+    }
+  });
+
+  it('showWeb：等待伴生源响应时切到视频，迟到结果不复活 iframe', async () => {
+    document.body.innerHTML = '';
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    const g = globalThis as { __DSH_TRANSPORT__?: unknown };
+    g.__DSH_TRANSPORT__ = { ownsHost: true, streamBaseUrl: 'http://127.0.0.1:19387' };
+    let release: (value: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => { release = resolve; });
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockReturnValue(pending);
+    try {
+      const layer = createBackgroundLayer(root);
+      layer.showWeb('/wallpapers/web/9/index.html');
+      layer.showVideo('/v.mp4');
+      release(companionResponse());
+      await flushMicrotasks();
+      expect(root.querySelector('.wp-bg-fill iframe')).toBeNull();
+      expect(root.querySelector('.wp-bg-fill video')).not.toBeNull();
+      layer.showNone();
+    } finally {
+      fetchSpy.mockRestore();
+      delete g.__DSH_TRANSPORT__;
     }
   });
 
@@ -155,6 +327,7 @@ describe('createBackgroundLayer (DOM)', () => {
     document.body.appendChild(root);
     const g = globalThis as { __DSH_TRANSPORT__?: unknown };
     g.__DSH_TRANSPORT__ = { ownsHost: true, streamBaseUrl: 'http://127.0.0.1:19387' };
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(companionResponse());
     const seen: Array<{ connected: boolean; src: string | null }> = [];
     const rectSpy = vi.spyOn(HTMLIFrameElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLIFrameElement) {
       if (this.classList.contains('wp-scene-canvas')) {
@@ -170,10 +343,13 @@ describe('createBackgroundLayer (DOM)', () => {
       expect(seen.length).toBeGreaterThan(0);
       expect(seen[0].connected).toBe(true); // 强制布局发生在**挂载之后**
       expect(seen[0].src).toBeNull();       // 且发生在**赋 src 之前**
-      expect(frame.getAttribute('src')).toBe('http://127.0.0.1:19387/wallpapers/web/3789244610/index.html');
+      expect(frame.getAttribute('src')).toBe(`${COMPANION_BASE}/3789244610/index.html`);
       expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      layer.showNone();
     } finally {
       rectSpy.mockRestore();
+      fetchSpy.mockRestore();
       delete g.__DSH_TRANSPORT__;
     }
   });
@@ -238,7 +414,7 @@ describe('createBackgroundLayer (DOM)', () => {
       Reflect.deleteProperty(window, 'innerHeight');
     };
     const framesOf = (root: HTMLElement) => [...root.querySelectorAll('.wp-bg-fill iframe')] as HTMLIFrameElement[];
-    const flush = async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve(); };
+    const flush = flushMicrotasks;
     async function setupWeb(root: HTMLElement, fetchSpy: ReturnType<typeof vi.spyOn>) {
       const layer = createBackgroundLayer(root);
       layer.showWeb('/wallpapers/web/9/index.html');
@@ -276,7 +452,7 @@ describe('createBackgroundLayer (DOM)', () => {
       }
     });
 
-    it('桌面壳：resize 重建复用 transport origin（不探活）', async () => {
+    it('桌面壳：resize 重建复用已解析的伴生源规格（不再次请求控制路由）', async () => {
       vi.useFakeTimers();
       document.body.innerHTML = '';
       const root = document.createElement('div');
@@ -284,18 +460,19 @@ describe('createBackgroundLayer (DOM)', () => {
       setViewport(1280, 720);
       const g = globalThis as { __DSH_TRANSPORT__?: unknown };
       g.__DSH_TRANSPORT__ = { streamBaseUrl: 'http://127.0.0.1:19387' };
-      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('no network in test'));
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(companionResponse());
       try {
         const { frame: old } = await setupWeb(root, fetchSpy);
-        expect(old.getAttribute('src')).toBe('http://127.0.0.1:19387/wallpapers/web/9/index.html');
+        expect(old.getAttribute('src')).toBe(`${COMPANION_BASE}/9/index.html`);
         setViewport(900, 520);
         window.dispatchEvent(new Event('resize'));
         await vi.advanceTimersByTimeAsync(WEB_RESIZE_RELOAD_DELAY_MS);
         const pending = framesOf(root);
         expect(pending).toHaveLength(2); // 旧帧 + 预载帧
-        expect(pending[1].getAttribute('src')).toBe('http://127.0.0.1:19387/wallpapers/web/9/index.html');
+        expect(pending[1].getAttribute('src')).toBe(`${COMPANION_BASE}/9/index.html`);
         expect(pending[1].getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
-        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+        expect(fetchSpy).toHaveBeenCalledWith('/wallpapers/companion-origin', expect.anything());
       } finally {
         delete g.__DSH_TRANSPORT__;
         fetchSpy.mockRestore(); resetViewport(); vi.useRealTimers();
@@ -747,7 +924,7 @@ describe('createBackgroundLayer (DOM)', () => {
   // web 壁纸声音（2026-11-04）：宿主无法访问跨源 iframe 的 DOM ⇒ 通过 postMessage 让 host 注入的
   // shim 控制页内 <audio>/<video> 的 muted/volume（协议见 shared/web-audio-shim.ts）。
   describe('web 壁纸声音下发（__wpSound）', () => {
-    it('showWeb 后下发当前开关/音量；shim 晚到会重发；运行期变更再下发', () => {
+    it('showWeb 后下发当前开关/音量；shim 晚到会重发；运行期变更再下发', async () => {
       vi.useFakeTimers();
       document.body.innerHTML = '';
       const root = document.createElement('div');
@@ -757,9 +934,11 @@ describe('createBackgroundLayer (DOM)', () => {
       const getter = vi.spyOn(HTMLIFrameElement.prototype, 'contentWindow', 'get').mockReturnValue(fakeWin);
       const g = globalThis as { __DSH_TRANSPORT__?: unknown };
       g.__DSH_TRANSPORT__ = { streamBaseUrl: 'http://127.0.0.1:19387' };
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(companionResponse());
       try {
         const layer = createBackgroundLayer(root, { soundEnabled: true, volume: 1, desktopShell: true });
         layer.showWeb('/wallpapers/web/9/index.html');
+        await flushMicrotasks();
         // attach 时的首条消息可能早于 iframe 内 shim 安装而丢失 ⇒ 后续定时重发兜底。
         expect(post).toHaveBeenCalledTimes(1);
         vi.advanceTimersByTime(600);
@@ -772,10 +951,10 @@ describe('createBackgroundLayer (DOM)', () => {
         layer.showNone();
       } finally {
         getter.mockRestore();
+        fetchSpy.mockRestore();
         delete g.__DSH_TRANSPORT__;
         vi.useRealTimers();
       }
     });
   });
 });
-
