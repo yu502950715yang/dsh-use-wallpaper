@@ -110,6 +110,8 @@ export function parseCompanionOrigin(value: unknown): string | null {
   if (typeof value !== 'object' || value === null) return null;
   const v = value as { version?: unknown; baseUrl?: unknown };
   if (v.version !== 1 || typeof v.baseUrl !== 'string') return null;
+  // 裸尾 ? / # 会被 URL 规范化为空 search/hash，必须在原始串上拒绝。
+  if (v.baseUrl.includes('?') || v.baseUrl.includes('#')) return null;
   let url: URL;
   try { url = new URL(v.baseUrl); } catch { return null; }
   if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !url.port

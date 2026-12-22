@@ -7059,6 +7059,7 @@ function parseCompanionOrigin(value) {
   if (typeof value !== "object" || value === null) return null;
   const v = value;
   if (v.version !== 1 || typeof v.baseUrl !== "string") return null;
+  if (v.baseUrl.includes("?") || v.baseUrl.includes("#")) return null;
   let url;
   try {
     url = new URL(v.baseUrl);
