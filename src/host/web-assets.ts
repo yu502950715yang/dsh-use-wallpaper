@@ -52,11 +52,11 @@ export function resolveWebAsset(
   maxBytes: number = MAX_WEB_ASSET_BYTES,
 ): WebAssetResolution {
   const root = rootDir.trim();
-  if (!root) return { ok: false, status: 404, error: 'wallpaper dir not configured' };
   if (!isSafeToken(id)) return { ok: false, status: 400, error: 'bad id' };
   if (rest.some((s) => !s || s === '..' || s.includes('..') || s.includes('/') || s.includes('\\') || s.includes(':') || s.includes('\0'))) {
     return { ok: false, status: 400, error: 'bad path' };
   }
+  if (!root) return { ok: false, status: 404, error: 'wallpaper dir not configured' };
   const base = resolve(root, id);
   const rel = rest.length === 0 ? 'index.html' : rest.join('/');
   const candidate = resolve(base, rel);

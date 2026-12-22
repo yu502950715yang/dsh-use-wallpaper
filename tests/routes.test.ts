@@ -693,6 +693,20 @@ describe('registerWallpaperRoutes', () => {
     await handler({ url: '/wallpapers/web/other/id' }, r4);
     expect(r4.statusCode).toBe(404);
   });
+  it('web 路由：未配置壁纸目录时仍先按非法 id/路径返回 400', async () => {
+    registerWallpaperRoutes(makeCtx(), {});
+    const handler = routes.get('prefix /wallpapers/web')!;
+
+    const badId = makeRes();
+    await handler({ url: '/wallpapers/web/a%20b/index.html' }, badId);
+    expect(badId.statusCode).toBe(400);
+    expect(JSON.parse(badId.body.toString('utf8'))).toEqual({ error: 'bad id' });
+
+    const badPath = makeRes();
+    await handler({ url: '/wallpapers/web/w1/..%2Fsecret' }, badPath);
+    expect(badPath.statusCode).toBe(400);
+    expect(JSON.parse(badPath.body.toString('utf8'))).toEqual({ error: 'bad path' });
+  });
   it('静态资源路由：服务插件 wasm 产物（.js/.wasm），带正确 MIME 与 no-store', async () => {
     writeFileSync(join(staticDir, 'we_scene_wasm.js'), 'export const WeScene = {};');
     writeFileSync(join(staticDir, 'we_scene_wasm_bg.wasm'), Buffer.from([0x00, 0x61, 0x73, 0x6d]));

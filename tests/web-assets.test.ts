@@ -37,6 +37,8 @@ describe('resolveWebAsset', () => {
     expect(resolveWebAsset(root, 'w1', ['missing.html'], 1024)).toMatchObject({ ok: false, status: 404 });
     expect(resolveWebAsset(root, 'w1', ['clip.webm'], 7)).toMatchObject({ ok: false, status: 413 });
     expect(resolveWebAsset('', 'w1', [], 1024)).toMatchObject({ ok: false, status: 404 });
+    expect(resolveWebAsset('', '..', [], 1024)).toMatchObject({ ok: false, status: 400 });
+    expect(resolveWebAsset('', 'w1', ['..', 'x'], 1024)).toMatchObject({ ok: false, status: 400 });
   });
 
   it('拒绝软链接逃出壁纸目录', () => {
