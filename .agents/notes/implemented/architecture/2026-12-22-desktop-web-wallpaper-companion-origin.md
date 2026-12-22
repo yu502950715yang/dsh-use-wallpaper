@@ -21,7 +21,7 @@ DSH Desktop `0.3.0-rc.4` 下，桌面页面的 origin 是 `dsh-app://app`。DSH 
 
 ## Affected repositories
 
-- `dsh-use-wallpaper` 分支 `fix/desktop-web-companion-origin` commits `9ea89ca`
+- `dsh-use-wallpaper` 分支 `master` commits `9ea89ca`
 
 ## Alternatives considered
 
