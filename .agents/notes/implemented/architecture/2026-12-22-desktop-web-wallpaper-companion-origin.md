@@ -37,6 +37,8 @@ DSH Desktop `0.3.0-rc.4` 下，桌面页面的 origin 是 `dsh-app://app`。DSH 
 
 **收益：** 桌面 0.3 下 web 壁纸重新有可用的 HTTP 承载，且不把 DSH 私有凭据交给渲染器或壁纸；iframe 仍与 GUI 跨源、与素材同源，保留 `allow-same-origin` 以支持 WebGL 贴图、视频/音频与 DOM。相比旧桌面路径（壁纸与插件 API 同源），伴生源的读取面收窄为「配置目录内 web 壁纸的静态文件」。`dsh web` 的 alternate-loopback/fallback 与旧路由 Host 绑定不变。
 
+**2026-12-27 补强（DSH 0.4.0 宿主 HMR）：** 桌面 transport 显示 Web 壁纸期间每 2s 复核 `/wallpapers/companion-origin`；宿主插件实例被替换导致端口/capability 变化时自动重建 iframe，复核失败保留现帧重试。实现与取舍见[Web 壁纸伴生源自愈](../bug-fix/2026-12-27-web-companion-origin-recovery.md)。
+
 **代价：** 每个插件实例多一个仅回环的随机端口与进程级 capability（不落盘，重载后重新领取）；需长期维护流式/单段 Range、HTML 注入、路径校验与 Host 绑定等安全边界；capability 在 URL 路径中，只能靠 `Referrer-Policy: no-referrer`、`Cache-Control: no-store` 与 Host 绑定收口；控制请求失败后的旧 `streamBaseUrl` 回退在 DSH 0.3 下仍会 403，不是恢复路径。
 
 **验证边界：** 自动化全量门禁（`pnpm test`、`typecheck:tests` 基线、`verify:arch`、`build`/`build:client`，重建产物与 HEAD 一致）通过；真实打包 DSH `0.3.0-rc.4` 的 web profile 宿主集成（临时 `DSH_HOME`，浏览器注入 `__DSH_TRANSPORT__` 走桌面 transport 分支）通过——控制路由 200、伴生源资源 200/206、视频 `readyState=4` 且 `currentTime` 前进、WebGL/DOM 样本可见、resize 后同 URL/沙箱、无 token 404、错 Host 403、未登录控制路由 401、iframe 读 `parent.document` 抛 `SecurityError`、切 scene 后 iframe 移除。用户重启 DSH Desktop 后确认目标 web 壁纸正常显示（2026-12-22，DSH `0.3.0-rc.4`）；0.3.0 正式版未实测，`README.md` 的 DSH 支持矩阵已列为 `0.2.x / 0.3.0-rc.4`。设计与验收口径见[设计文档](../../../../docs/superpowers/specs/2026-12-22-desktop-web-wallpaper-companion-origin-design.md)。
