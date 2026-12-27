@@ -3,7 +3,8 @@
 // 自起 http server + headless Edge（不依赖 DSH token），用 **DSH 真实样式**（从 app.asar 现场提取的
 // 主题 token CSS + PluginManagerPage / MyPluginsWorkspace / UnifiedPluginDetail 的 CSS module）与
 // **插件真实 CSS**（esbuild 打包 src/client/styles.ts 导出的 WALLPAPER_CSS）渲染新版插件页的真实 DOM 层级：
-//   ?plugin=1&theme=dark|light   有壁纸：工作区大卡有半透明底、sticky 顶栏近实底、紧凑 sticky 条有底
+//   ?plugin=1&theme=dark|light   有壁纸的「我的」工作区：顶栏静止与卡片同底、吸附时近实底、隐藏居中毛玻璃带
+//   ?plugin=1&theme=light&workspace=0  非工作区 tab 对照：保留原毛玻璃带与近实底顶栏
 //   ?plugin=0&theme=light        无壁纸对照：工作区仍透明（插件不改变原生页面）
 // 用法：node e2e/verify/verify-plugin-workspace.mjs [--port=9825] [--cdp-port=9242] [--asar=<path>]
 // 退出码：0 = 全部判据通过；1 = 有判据失败或脚本异常（可作 CI 门禁）。
@@ -112,26 +113,14 @@ writeFileSync(stylesTmp, built.outputFiles[0].text);
 const { WALLPAPER_CSS } = await import(pathToFileURL(stylesTmp).href);
 
 // ── 页面：新版插件页 DOM 层级（类名/属性取自 0.4.0-rc.1 源码，哈希类名从产物实时读取） ──
-const page = ({ plugin, theme, compact = false }) => {
-  const body = [theme === 'dark' ? 'data-ds-dark-theme' : '', plugin ? 'data-we-wallpaper' : ''].filter(Boolean).join(' ');
-  return `<!doctype html><html><head><meta charset="utf-8">
-<style>${themeCss}</style>
-<style>${pageCss}</style>
-<style>${workspaceCss}</style>
-<style>${unifiedCss}</style>
-${plugin ? `<style>${WALLPAPER_CSS}</style>` : ''}
-<style>html,body{margin:0}</style>
-</head>
-<body ${body}>
-<div id="root">
-<section class="${pm.page}" data-plugin-panel>
-  <div class="${pm.pageBody}" data-plugin-body>
-    <div class="${pm.pageBar} ${pm.pageBarWorkspace} ${pm.pageBarWithTabs}" data-plugin-bar>
-      <header class="${pm.pageHead}">
-        <h1 class="${pm.pageTitle}" data-plugin-header-part="title">插件</h1>
-        <div class="${pm.pageTabs}" data-plugin-header-part="tabs">我的 / 发现</div>
-      </header>
-    </div>
+const page = ({ plugin, theme, compact = false, workspace = true, glass }) => {
+  const glassOn = glass ?? plugin;
+  const body = [
+    theme === 'dark' ? 'data-ds-dark-theme' : '',
+    plugin ? 'data-we-wallpaper' : '',
+    glassOn ? 'data-we-glass' : '',
+  ].filter(Boolean).join(' ');
+  const workspaceMarkup = `
     <div class="${mw.workspace} ${pm.myWorkspace}" ${compact ? 'data-compact' : ''}>
       <div class="${mw.navigationShell}" ${compact ? 'data-mobile' : ''}>
         <nav class="${mw.navigation}" ${compact ? 'data-mobile' : ''}>
@@ -173,11 +162,33 @@ ${plugin ? `<style>${WALLPAPER_CSS}</style>` : ''}
               <aside class="${ud.rail}"><section data-plugin-versions>版本信息</section></aside>
             </div>
           </div>
+          <div aria-hidden="true" style="height:1800px"></div>
         </div>
       </div>
+    </div>`;
+  return `<!doctype html><html><head><meta charset="utf-8">
+<style>${themeCss}</style>
+<style>${pageCss}</style>
+<style>${workspaceCss}</style>
+<style>${unifiedCss}</style>
+${plugin ? `<style>${WALLPAPER_CSS}</style>` : ''}
+<style>html,body{margin:0;height:100%}#root,.mainPanel{height:100%}</style>
+</head>
+<body ${body}>
+<div id="root">
+<main class="mainPanel" data-global-panel>
+<section class="${pm.page}" data-plugin-panel>
+  <div class="${pm.pageBody}" data-plugin-body>
+    <div class="${pm.pageBar} ${pm.pageBarWorkspace} ${pm.pageBarWithTabs}" data-plugin-bar>
+      <header class="${pm.pageHead}">
+        <h1 class="${pm.pageTitle}" data-plugin-header-part="title">插件</h1>
+        <div class="${pm.pageTabs}" data-plugin-header-part="tabs">我的 / 发现</div>
+      </header>
     </div>
+    ${workspace ? workspaceMarkup : `<div class="${pm.tabPanel}">发现页内容</div>`}
   </div>
 </section>
+</main>
 </div>
 </body></html>`;
 };
@@ -187,8 +198,9 @@ const server = createServer((req, res) => {
   const plugin = u.searchParams.get('plugin') === '1';
   const theme = u.searchParams.get('theme') === 'dark' ? 'dark' : 'light';
   const compact = u.searchParams.get('compact') === '1';
+  const workspace = u.searchParams.get('workspace') !== '0';
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-  res.end(page({ plugin, theme, compact }));
+  res.end(page({ plugin, theme, compact, workspace }));
 });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -203,12 +215,22 @@ const send = (method, params = {}) => new Promise((res, rej) => {
 const PROBE = `(() => {
   const q = (sel) => document.querySelector(sel);
   const prop = (sel, p) => q(sel) ? getComputedStyle(q(sel))[p] : '(missing)';
+  const pseudo = (sel, p) => q(sel) ? getComputedStyle(q(sel), '::before')[p] : '(missing)';
   const ws = '[data-plugin-panel] [data-plugin-body] > [class*="myWorkspace"]';
   const bar = '[data-plugin-panel] [data-plugin-body] > [data-plugin-bar][class*="pageBarWorkspace"]';
+  const main = '[class*="mainPanel"][data-global-panel]';
+  const body = q('[data-plugin-panel] [data-plugin-body]');
   return JSON.stringify({
     bodyClass: document.body.getAttributeNames().join(','),
+    hasWorkspace: !!q(ws),
+    scrollTop: body ? body.scrollTop : null,
     workspaceBg: prop(ws, 'backgroundColor'),
+    workspaceRadius: prop(ws, 'borderRadius'),
     barBg: prop(bar, 'backgroundColor'),
+    barContainerType: prop(bar, 'containerType'),
+    barContainerName: prop(bar, 'containerName'),
+    barOverlayBg: pseudo(bar, 'backgroundColor'),
+    glassBandDisplay: pseudo(main, 'display'),
     searchHeaderBg: prop('[class*="navigationShell"] [class*="searchHeader"]', 'backgroundColor'),
     mobileBarBg: prop('[data-plugin-panel] [class*="mobileBar"]', 'backgroundColor'),
     entryColor: prop('[data-plugin-package] [class*="entry"]', 'color'),
@@ -223,10 +245,22 @@ const PROBE = `(() => {
 
 async function measure(query) {
   await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/?${query}` });
-  await sleep(400);
-  const r = await send('Runtime.evaluate', { expression: PROBE, returnByValue: true });
-  if (r.exceptionDetails) throw new Error('probe failed: ' + JSON.stringify(r.exceptionDetails).slice(0, 300));
-  return JSON.parse(r.result.value);
+  await sleep(500);
+  const read = async () => {
+    const r = await send('Runtime.evaluate', { expression: PROBE, returnByValue: true });
+    if (r.exceptionDetails) throw new Error('probe failed: ' + JSON.stringify(r.exceptionDetails).slice(0, 300));
+    return JSON.parse(r.result.value);
+  };
+  const rest = await read();
+  if (rest.hasWorkspace) {
+    await send('Runtime.evaluate', { expression: `document.querySelector('[data-plugin-panel] [data-plugin-body]').scrollTop = 320` });
+    await sleep(350);
+    const stuck = await read();
+    rest.stuckScrollTop = stuck.scrollTop;
+    rest.stuckBarBg = stuck.barBg;
+    rest.stuckOverlayBg = stuck.barOverlayBg;
+  }
+  return rest;
 }
 
 try {
@@ -257,20 +291,33 @@ try {
   const light = await measure('plugin=1&theme=light');
   const compact = await measure('plugin=1&theme=light&compact=1');
   const native = await measure('plugin=0&theme=light');
+  const control = await measure('plugin=1&theme=light&workspace=0');
   console.log('\n--- dark (plugin=1) ---', JSON.stringify(dark));
   console.log('\n--- light (plugin=1) ---', JSON.stringify(light));
   console.log('\n--- compact light (plugin=1) ---', JSON.stringify(compact));
   console.log('\n--- native light (plugin=0) ---', JSON.stringify(native));
+  console.log('\n--- control light (plugin=1, 非工作区 tab) ---', JSON.stringify(control));
 
   const checks = [
     ['深色 + 壁纸：工作区大卡用深色半透明底 rgba(16, 18, 24, 0.62)',
       dark.workspaceBg === 'rgba(16, 18, 24, 0.62)'],
-    ['深色 + 壁纸：sticky 顶栏近实底 rgba(24, 26, 30, 0.92)（不再透出滚动内容）',
-      dark.barBg === 'rgba(24, 26, 30, 0.92)'],
+    ['深色 + 壁纸：顶栏静止时与工作区同底同色（rgba(16, 18, 24, 0.62)），overlay 透明',
+      dark.barBg === 'rgba(16, 18, 24, 0.62)' && dark.barOverlayBg === 'rgba(0, 0, 0, 0)'
+      && dark.barContainerType === 'inline-size scroll-state' && dark.barContainerName.includes('plugin-page-bar')],
+    ['深色 + 壁纸：顶栏滚到吸附后叠同色系近实底 rgba(16, 18, 24, 0.92)',
+      dark.stuckScrollTop > 0 && dark.stuckOverlayBg === 'rgba(16, 18, 24, 0.92)' && dark.stuckBarBg === 'rgba(16, 18, 24, 0.62)'],
     ['浅色 + 壁纸：工作区大卡用浅色半透明底 rgba(255, 255, 255, 0.72)',
       light.workspaceBg === 'rgba(255, 255, 255, 0.72)'],
-    ['浅色 + 壁纸：sticky 顶栏近实底 rgba(255, 255, 255, 0.92)',
-      light.barBg === 'rgba(255, 255, 255, 0.92)'],
+    ['浅色 + 壁纸：顶栏静止时与工作区同底同色（rgba(255, 255, 255, 0.72)），overlay 透明',
+      light.barBg === 'rgba(255, 255, 255, 0.72)' && light.barOverlayBg === 'rgba(0, 0, 0, 0)'],
+    ['浅色 + 壁纸：顶栏滚到吸附后叠近实底 rgba(255, 255, 255, 0.92)',
+      light.stuckScrollTop > 0 && light.stuckOverlayBg === 'rgba(255, 255, 255, 0.92)' && light.stuckBarBg === 'rgba(255, 255, 255, 0.72)'],
+    ['工作区卡片与顶栏拼成一张表面（顶部无圆角，底部 14px）',
+      dark.workspaceRadius === '0px 0px 14px 14px' && light.workspaceRadius === '0px 0px 14px 14px'],
+    ['「我的」工作区页隐藏全局面板居中毛玻璃带（深/浅主题）',
+      dark.glassBandDisplay === 'none' && light.glassBandDisplay === 'none'],
+    ['对照：非工作区 tab 保留原毛玻璃带与近实底顶栏（改动只作用于工作区页）',
+      control.hasWorkspace === false && control.glassBandDisplay !== 'none' && control.barBg === 'rgba(255, 255, 255, 0.92)'],
     ['紧凑布局 + 壁纸：sticky 搜索头用卡片底（不读被置透明的 --dsw-alias-bg-base）',
       compact.searchHeaderBg === 'rgba(255, 255, 255, 0.72)'],
     ['紧凑布局 + 壁纸：返回条 mobileBar 用卡片底',
@@ -289,6 +336,7 @@ try {
       !native.bodyClass.includes('data-we-wallpaper') && native.barBg !== 'rgba(255, 255, 255, 0.92)'],
     ['壁纸模式 body 属性正确（深色带 data-ds-dark-theme + data-we-wallpaper）',
       dark.bodyClass.includes('data-ds-dark-theme') && dark.bodyClass.includes('data-we-wallpaper')
+      && dark.bodyClass.includes('data-we-glass') && light.bodyClass.includes('data-we-glass')
       && light.bodyClass.includes('data-we-wallpaper') && !light.bodyClass.includes('data-ds-dark-theme')],
   ];
 

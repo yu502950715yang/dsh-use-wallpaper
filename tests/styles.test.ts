@@ -251,14 +251,23 @@ describe('styles 主题适配', () => {
     // 页头不再加 text-shadow：会连 DSH 原生「＋ 添加插件」按钮的文字一起弄脏
     expect(WALLPAPER_CSS).not.toMatch(/pageHead[^{]*\{[^}]*text-shadow/);
   });
-  it('DSH 0.4.0-rc.1 插件页改版：myWorkspace 大卡与实底顶栏补底（旧 li/detailMain 锚点已失配）', () => {
+  it('DSH 0.4.0-rc.1 插件页改版：工作区统一表面，顶栏静止同底/吸附近实底，中间不叠毛玻璃', () => {
     // 2026-12-27：0.4.0 把插件页重构为两栏工作区（MyPluginsWorkspace + UnifiedPluginDetail）。
     // 旧锚点 li[data-plugin-package] / detailMain 等新版已不渲染，页面只靠 --dsw-alias-bg-base
     // 铺底（壁纸模式 transparent）⇒ 顶栏、左列导航、右列统一详情整片透壁纸。按新版结构重新补底。
     expect(WALLPAPER_CSS).toMatch(/body\[data-we-wallpaper\]\s+\[data-plugin-panel\]\s+\[data-plugin-body\]\s*>\s*\[class\*="myWorkspace"\]\s*\{[^}]*background:var\(--wp-card-bg\)/);
-    // 顶栏（sticky，原生底读 --dsw-alias-bg-base）必须近实底，否则滚动内容会从它下面穿过。
+    expect(WALLPAPER_CSS).toMatch(/\[class\*="myWorkspace"\]\s*\{[^}]*border-radius:0 0 14px 14px/);
+    // 非工作区 tab（如发现页）没有统一卡片面，顶栏保持近实底兜底。
     expect(WALLPAPER_CSS).toMatch(/body\[data-we-wallpaper\]\s+\[data-plugin-panel\]\s+\[data-plugin-body\]\s*>\s*\[data-plugin-bar\]\[class\*="pageBarWorkspace"\]\s*\{[^}]*background-color:rgba\(255,\s*255,\s*255,\s*\.92\)/);
     expect(WALLPAPER_CSS).toMatch(/body\[data-ds-dark-theme\]\[data-we-wallpaper\]\s+\[data-plugin-panel\]\s+\[data-plugin-body\]\s*>\s*\[data-plugin-bar\]\[class\*="pageBarWorkspace"\]\s*\{[^}]*background-color:rgba\(24,\s*26,\s*30,\s*\.92\)/);
+    // 「我的」工作区：顶栏与工作区同底同色（用户反馈：上方「我的/发现」与整体不一致）。
+    expect(WALLPAPER_CSS).toMatch(/\[data-plugin-body\]:has\(>\s*\[class\*="myWorkspace"\]\)\s*>\s*\[data-plugin-bar\]\[class\*="pageBarWorkspace"\]\s*\{[^}]*background:var\(--wp-card-bg\)/);
+    expect(WALLPAPER_CSS).toMatch(/\[data-plugin-body\]:has\(>\s*\[class\*="myWorkspace"\]\)\s*>\s*\[data-plugin-bar\]\[class\*="pageBarWorkspace"\]\s*\{[^}]*container-type:inline-size scroll-state/);
+    // 吸附状态才叠近实底，且与卡片同色系：浅白 .92 / 深 (16,18,24) .92。
+    expect(WALLPAPER_CSS).toMatch(/\[data-plugin-body\]:has\(>\s*\[class\*="myWorkspace"\]\)\s*>\s*\[data-plugin-bar\]\[class\*="pageBarWorkspace"\]::before\{[^}]*background:rgba\(255,\s*255,\s*255,\s*\.92\)/);
+    expect(WALLPAPER_CSS).toMatch(/body\[data-ds-dark-theme\]\[data-we-wallpaper\][^}]*?\[data-plugin-body\]:has\(>\s*\[class\*="myWorkspace"\]\)\s*>\s*\[data-plugin-bar\]\[class\*="pageBarWorkspace"\]::before\{[^}]*background:rgba\(16,\s*18,\s*24,\s*\.92\)/);
+    // 工作区页取消旧全局面板居中叠加的毛玻璃带（用户反馈：中间还有毛玻璃效果）。
+    expect(WALLPAPER_CSS).toMatch(/body\[data-we-wallpaper\]\[data-we-glass\]\s+\[class\*="mainPanel"\]\[data-global-panel\]:has\(\[data-plugin-panel\]\s+\[class\*="myWorkspace"\]\)::before\s*\{[^}]*display:none/);
     // 紧凑布局的 sticky 搜索头 / 返回条同样读 bg-base（透明）⇒ 用卡片底兜住。
     expect(WALLPAPER_CSS).toMatch(/\[class\*="navigationShell"\]\[data-mobile\]\s+\[class\*="searchHeader"\]/);
     expect(WALLPAPER_CSS).toMatch(/\[data-plugin-panel\]\s+\[class\*="mobileBar"\]\s*\{[^}]*background:var\(--wp-card-bg\)/);

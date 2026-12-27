@@ -2915,14 +2915,38 @@ body[data-we-wallpaper] [data-plugin-panel] [class*="crumb"]{
    \u8FD9\u91CC\u6309\u65B0\u7248\u7A33\u5B9A\u951A\u70B9\u8865\u5E95\uFF0C\u65E7\u7248\u89C4\u5219\u539F\u6837\u4FDD\u7559\u3002 */
 body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [class*="myWorkspace"]{
   background:var(--wp-card-bg);
-  border-radius:14px;
+  border-radius:0 0 14px 14px;
 }
-/* sticky \u9876\u680F\u539F\u751F\u8BFB bg-base\uFF08\u900F\u660E\uFF09\u21D2 \u72EC\u7ACB\u8FD1\u5B9E\u5E95\uFF0C\u907F\u514D\u6EDA\u52A8\u5185\u5BB9\u4ECE\u5B83\u4E0B\u9762\u900F\u51FA\uFF1B\u4E0D\u4F9D\u8D56\u6BDB\u73BB\u7483\u5F00\u5173\u3002 */
+/* \u975E\u5DE5\u4F5C\u533A tab\uFF08\u5982\u53D1\u73B0\u9875\uFF09\u6CA1\u6709\u7EDF\u4E00\u5361\u7247\u9762\uFF0C\u9876\u680F\u4ECD\u7528\u8FD1\u5B9E\u5E95\u515C\u5E95\u3002 */
 body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [data-plugin-bar][class*="pageBarWorkspace"]{
   background-color:rgba(255,255,255,.92);
 }
 body[data-ds-dark-theme][data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [data-plugin-bar][class*="pageBarWorkspace"]{
   background-color:rgba(24,26,30,.92);
+}
+/* \u300C\u6211\u7684\u300D\u5DE5\u4F5C\u533A\uFF1A\u9876\u680F\u4E0E\u5DE5\u4F5C\u533A\u540C\u5E95\u540C\u8272\uFF0C\u9759\u6B62\u65F6\u662F\u4E00\u6574\u5757\u8868\u9762\uFF1B\u6EDA\u5230\u5438\u9644\u65F6\u624D\u53E0\u540C\u8272\u7CFB\u8FD1\u5B9E\u5E95\uFF0C\u907F\u514D\u5185\u5BB9\u7A7F\u8FC7\u3002 */
+body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]{
+  background:var(--wp-card-bg);
+  container-type:inline-size scroll-state;
+}
+body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+}
+@container scroll-state(stuck: top){
+  body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]::before{
+    background:rgba(255,255,255,.92);
+  }
+  body[data-ds-dark-theme][data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]::before{
+    background:rgba(16,18,24,.92);
+  }
+}
+/* \u65B0\u7248\u5DE5\u4F5C\u533A\u5DF2\u6709\u7EDF\u4E00\u8868\u9762\uFF1A\u64A4\u6389\u65E7\u5168\u5C40\u9762\u677F\u5C45\u4E2D\u53E0\u52A0\u7684\u6BDB\u73BB\u7483\u5E26\uFF0C\u907F\u514D\u53EA\u6709\u4E2D\u95F4\u4E00\u5757\u53D1\u7CCA\u3002 */
+body[data-we-wallpaper][data-we-glass] [class*="mainPanel"][data-global-panel]:has([data-plugin-panel] [class*="myWorkspace"])::before{
+  display:none;
 }
 /* \u7D27\u51D1\u5E03\u5C40\u7684 sticky \u641C\u7D22\u5934 / \u8FD4\u56DE\u6761\u540C\u6837\u8BFB bg-base \u21D2 \u7528\u540C\u4E00\u5F20\u5361\u7247\u5E95\u3002 */
 body[data-we-wallpaper] [data-plugin-panel] [class*="navigationShell"][data-mobile] [class*="searchHeader"],

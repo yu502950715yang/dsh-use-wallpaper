@@ -709,14 +709,38 @@ body[data-we-wallpaper] [data-plugin-panel] [class*="crumb"]{
    这里按新版稳定锚点补底，旧版规则原样保留。 */
 body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [class*="myWorkspace"]{
   background:var(--wp-card-bg);
-  border-radius:14px;
+  border-radius:0 0 14px 14px;
 }
-/* sticky 顶栏原生读 bg-base（透明）⇒ 独立近实底，避免滚动内容从它下面透出；不依赖毛玻璃开关。 */
+/* 非工作区 tab（如发现页）没有统一卡片面，顶栏仍用近实底兜底。 */
 body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [data-plugin-bar][class*="pageBarWorkspace"]{
   background-color:rgba(255,255,255,.92);
 }
 body[data-ds-dark-theme][data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [data-plugin-bar][class*="pageBarWorkspace"]{
   background-color:rgba(24,26,30,.92);
+}
+/* 「我的」工作区：顶栏与工作区同底同色，静止时是一整块表面；滚到吸附时才叠同色系近实底，避免内容穿过。 */
+body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]{
+  background:var(--wp-card-bg);
+  container-type:inline-size scroll-state;
+}
+body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+}
+@container scroll-state(stuck: top){
+  body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]::before{
+    background:rgba(255,255,255,.92);
+  }
+  body[data-ds-dark-theme][data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]::before{
+    background:rgba(16,18,24,.92);
+  }
+}
+/* 新版工作区已有统一表面：撤掉旧全局面板居中叠加的毛玻璃带，避免只有中间一块发糊。 */
+body[data-we-wallpaper][data-we-glass] [class*="mainPanel"][data-global-panel]:has([data-plugin-panel] [class*="myWorkspace"])::before{
+  display:none;
 }
 /* 紧凑布局的 sticky 搜索头 / 返回条同样读 bg-base ⇒ 用同一张卡片底。 */
 body[data-we-wallpaper] [data-plugin-panel] [class*="navigationShell"][data-mobile] [class*="searchHeader"],
