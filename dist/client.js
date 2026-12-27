@@ -7121,6 +7121,7 @@ function webFrameSpec(wallpaperPath, loc, altOrigin) {
   return { url: origin + wallpaperPath, sandbox: altOrigin ? "allow-scripts allow-same-origin" : "allow-scripts" };
 }
 var WEB_ORIGIN_FETCH_TIMEOUT_MS = 1500;
+var WEB_COMPANION_RECHECK_MS = 2e3;
 function parseCompanionOrigin(value) {
   if (typeof value !== "object" || value === null) return null;
   const v = value;
@@ -7204,20 +7205,37 @@ function createBackgroundLayer(root, opts = {}) {
   let webResizeTimer = null;
   let pendingWebFrame = null;
   let resizeListening = false;
+  let companionRecheckTimer = null;
+  let webUseCompanion = false;
+  let webCompanionBase = null;
+  let webPagePath = null;
   const WEB_SOUND_RETRY_INTERVAL_MS = 250;
   const WEB_SOUND_RETRY_MAX = 20;
   let soundRetryTimer = null;
-  function stopWebResizeReload() {
-    webSpec = null;
-    liveWebFrame = null;
-    pointerPost.detach();
-    stopSoundRetry();
+  function cancelWebResizeReload() {
     if (webResizeTimer !== null) {
       clearTimeout(webResizeTimer);
       webResizeTimer = null;
     }
     pendingWebFrame?.remove();
     pendingWebFrame = null;
+  }
+  function stopCompanionRecheck() {
+    if (companionRecheckTimer !== null) {
+      clearTimeout(companionRecheckTimer);
+      companionRecheckTimer = null;
+    }
+  }
+  function stopWebResizeReload() {
+    webSpec = null;
+    liveWebFrame = null;
+    pointerPost.detach();
+    stopSoundRetry();
+    stopCompanionRecheck();
+    webUseCompanion = false;
+    webCompanionBase = null;
+    webPagePath = null;
+    cancelWebResizeReload();
     if (resizeListening) {
       window.removeEventListener("resize", onWindowResize);
       resizeListening = false;
@@ -7383,6 +7401,40 @@ function createBackgroundLayer(root, opts = {}) {
     timer = setTimeout(() => settle(false), WEB_RESIZE_RELOAD_TIMEOUT_MS);
     appendWebFrame(frame, spec.url);
   }
+  function commitWebSpec(spec) {
+    [viewW, viewH] = currentViewport();
+    webSpec = spec;
+    fill.replaceChildren();
+    attachWebFrame(spec);
+  }
+  function scheduleCompanionRecheck(token) {
+    stopCompanionRecheck();
+    if (token !== frameToken || !webUseCompanion) return;
+    companionRecheckTimer = setTimeout(() => {
+      companionRecheckTimer = null;
+      void recheckCompanionOrigin(token);
+    }, WEB_COMPANION_RECHECK_MS);
+  }
+  async function recheckCompanionOrigin(token) {
+    const baseUrl = await fetchCompanionOrigin();
+    if (token !== frameToken || !webUseCompanion) return;
+    const path = webPagePath;
+    if (baseUrl === null || path === null) {
+      scheduleCompanionRecheck(token);
+      return;
+    }
+    const spec = companionWebFrameSpec(baseUrl, path);
+    if (spec === null) {
+      scheduleCompanionRecheck(token);
+      return;
+    }
+    if (baseUrl !== webCompanionBase) {
+      cancelWebResizeReload();
+      webCompanionBase = baseUrl;
+      commitWebSpec(spec);
+    }
+    scheduleCompanionRecheck(token);
+  }
   function markActive() {
     document.body.setAttribute("data-we-wallpaper", "true");
   }
@@ -7442,31 +7494,35 @@ function createBackgroundLayer(root, opts = {}) {
         window.addEventListener("resize", onWindowResize);
         resizeListening = true;
       }
-      const commit = (spec) => {
-        if (token !== frameToken) return;
-        [viewW, viewH] = currentViewport();
-        webSpec = spec;
-        fill.replaceChildren();
-        attachWebFrame(spec);
-      };
       const loc = window.location;
       const plan = planWebFrameOrigin(loc, readTransportOrigin());
       if (plan.kind === "transport") {
+        webUseCompanion = true;
+        webPagePath = url;
         void fetchCompanionOrigin().then((baseUrl) => {
           if (token !== frameToken) return;
-          const spec = baseUrl === null ? null : companionWebFrameSpec(baseUrl, url);
-          if (spec !== null) {
-            commit(spec);
-            return;
+          if (baseUrl !== null) {
+            const spec = companionWebFrameSpec(baseUrl, url);
+            if (spec !== null) {
+              webCompanionBase = baseUrl;
+              commitWebSpec(spec);
+              scheduleCompanionRecheck(token);
+              return;
+            }
           }
           if (!companionOriginWarned) {
             companionOriginWarned = true;
             console.warn("[wallpaper-engine] web \u4F34\u751F\u6E90\u4E0D\u53EF\u7528\uFF0C\u56DE\u9000\u684C\u9762\u65E7\u627F\u8F7D\u8DEF\u5F84");
           }
-          commit(webFrameSpec(url, loc, plan.origin));
+          commitWebSpec(webFrameSpec(url, loc, plan.origin));
+          scheduleCompanionRecheck(token);
         });
         return;
       }
+      const commit = (spec) => {
+        if (token !== frameToken) return;
+        commitWebSpec(spec);
+      };
       if (plan.kind === "fallback") {
         commit(webFrameSpec(url, loc, null));
         return;

@@ -103,6 +103,8 @@ export function webFrameSpec(wallpaperPath: string, loc: WebFrameLocation, altOr
 }
 
 export const WEB_ORIGIN_FETCH_TIMEOUT_MS = 1500;
+/** 桌面伴生源健康复核间隔：DSH 0.4 宿主 HMR 重载后端口与 capability 会变，需重新领取地址自愈。 */
+export const WEB_COMPANION_RECHECK_MS = 2000;
 
 /** 只接受 v1 控制响应的 IPv4 回环伴生源；不接受凭据、query/hash 或额外路径。 */
 export function parseCompanionOrigin(value: unknown): string | null {
@@ -260,11 +262,25 @@ export function createBackgroundLayer(root: HTMLElement, opts: BackgroundLayerOp
   let webResizeTimer: ReturnType<typeof setTimeout> | null = null;
   let pendingWebFrame: HTMLIFrameElement | null = null;
   let resizeListening = false;
+  let companionRecheckTimer: ReturnType<typeof setTimeout> | null = null;
+  let webUseCompanion = false;
+  let webCompanionBase: string | null = null;
+  let webPagePath: string | null = null;
   // iframe 内 shim 的安装时机不可控（首条消息可能在它装好前发出而丢失）：
   // 帧创建后短期内定时重发，覆盖 shim 就绪窗口；之后靠 load/设置变更补发。
   const WEB_SOUND_RETRY_INTERVAL_MS = 250;
   const WEB_SOUND_RETRY_MAX = 20; // ≈5s
   let soundRetryTimer: ReturnType<typeof setInterval> | null = null;
+
+  function cancelWebResizeReload(): void {
+    if (webResizeTimer !== null) { clearTimeout(webResizeTimer); webResizeTimer = null; }
+    pendingWebFrame?.remove();
+    pendingWebFrame = null;
+  }
+
+  function stopCompanionRecheck(): void {
+    if (companionRecheckTimer !== null) { clearTimeout(companionRecheckTimer); companionRecheckTimer = null; }
+  }
 
   // 停掉 web 自适应（切到非 web 背景、清空背景、或换下一张 web 时调用）
   function stopWebResizeReload(): void {
@@ -272,9 +288,11 @@ export function createBackgroundLayer(root: HTMLElement, opts: BackgroundLayerOp
     liveWebFrame = null;
     pointerPost.detach();
     stopSoundRetry();
-    if (webResizeTimer !== null) { clearTimeout(webResizeTimer); webResizeTimer = null; }
-    pendingWebFrame?.remove();
-    pendingWebFrame = null;
+    stopCompanionRecheck();
+    webUseCompanion = false;
+    webCompanionBase = null;
+    webPagePath = null;
+    cancelWebResizeReload();
     if (resizeListening) { window.removeEventListener('resize', onWindowResize); resizeListening = false; }
   }
 
@@ -470,6 +488,44 @@ export function createBackgroundLayer(root: HTMLElement, opts: BackgroundLayerOp
     appendWebFrame(frame, spec.url); // 挂载 → 布局 → src（同 attachWebFrame 的不变量）
   }
 
+  function commitWebSpec(spec: WebFrameSpec): void {
+    [viewW, viewH] = currentViewport();
+    webSpec = spec;
+    fill.replaceChildren();
+    attachWebFrame(spec);
+  }
+
+  function scheduleCompanionRecheck(token: number): void {
+    stopCompanionRecheck();
+    if (token !== frameToken || !webUseCompanion) return;
+    companionRecheckTimer = setTimeout(() => {
+      companionRecheckTimer = null;
+      void recheckCompanionOrigin(token);
+    }, WEB_COMPANION_RECHECK_MS);
+  }
+
+  // 宿主插件被 DSH HMR 重载后，旧伴生源端口与 capability 立即失效；重新领取并在地址变化时重建 iframe。
+  async function recheckCompanionOrigin(token: number): Promise<void> {
+    const baseUrl = await fetchCompanionOrigin();
+    if (token !== frameToken || !webUseCompanion) return;
+    const path = webPagePath;
+    if (baseUrl === null || path === null) {
+      scheduleCompanionRecheck(token);
+      return;
+    }
+    const spec = companionWebFrameSpec(baseUrl, path);
+    if (spec === null) {
+      scheduleCompanionRecheck(token);
+      return;
+    }
+    if (baseUrl !== webCompanionBase) {
+      cancelWebResizeReload();
+      webCompanionBase = baseUrl;
+      commitWebSpec(spec);
+    }
+    scheduleCompanionRecheck(token);
+  }
+
   // 壁纸激活标记：有壁纸时挂 data-we-wallpaper（styles.ts 主题分支作用域），
   // 无壁纸时移除——背景透明化/文字对比度提升仅在有壁纸时生效（浅色模式适配）。
   function markActive(): void {
@@ -533,30 +589,37 @@ export function createBackgroundLayer(root: HTMLElement, opts: BackgroundLayerOp
       const token = ++frameToken;
       markActive();
       if (!resizeListening) { window.addEventListener('resize', onWindowResize); resizeListening = true; }
-      const commit = (spec: WebFrameSpec) => {
-        if (token !== frameToken) return;
-        // 等待控制请求/探活期间的 resize 不能丢：以落地时的视口为后续重建基准。
-        [viewW, viewH] = currentViewport();
-        webSpec = spec;
-        fill.replaceChildren();
-        attachWebFrame(spec);
-      };
       const loc = window.location;
       const plan = planWebFrameOrigin(loc, readTransportOrigin());
       if (plan.kind === 'transport') {
+        webUseCompanion = true;
+        webPagePath = url;
         // 桌面壳：经 DSH 认证转发领取伴生源；失败一次性告警并回退旧直连。
         void fetchCompanionOrigin().then((baseUrl) => {
           if (token !== frameToken) return;
-          const spec = baseUrl === null ? null : companionWebFrameSpec(baseUrl, url);
-          if (spec !== null) { commit(spec); return; }
+          if (baseUrl !== null) {
+            const spec = companionWebFrameSpec(baseUrl, url);
+            if (spec !== null) {
+              webCompanionBase = baseUrl;
+              commitWebSpec(spec);
+              scheduleCompanionRecheck(token);
+              return;
+            }
+          }
           if (!companionOriginWarned) {
             companionOriginWarned = true;
             console.warn('[wallpaper-engine] web 伴生源不可用，回退桌面旧承载路径');
           }
-          commit(webFrameSpec(url, loc, plan.origin));
+          commitWebSpec(webFrameSpec(url, loc, plan.origin));
+          scheduleCompanionRecheck(token);
         });
         return;
       }
+      const commit = (spec: WebFrameSpec) => {
+        if (token !== frameToken) return;
+        // 等待控制请求/探活期间的 resize 不能丢：以落地时的视口为后续重建基准。
+        commitWebSpec(spec);
+      };
       if (plan.kind === 'fallback') {
         commit(webFrameSpec(url, loc, null));
         return;

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createBackgroundLayer,
+  WEB_COMPANION_RECHECK_MS,
   WEB_ORIGIN_FETCH_TIMEOUT_MS,
   WEB_RESIZE_RELOAD_DELAY_MS,
   WEB_RESIZE_RELOAD_TIMEOUT_MS,
@@ -193,6 +194,113 @@ describe('createBackgroundLayer (DOM)', () => {
       warnSpy.mockRestore();
       fetchSpy.mockRestore();
       delete g.__DSH_TRANSPORT__;
+    }
+  });
+
+  it('showWeb：宿主重载更换伴生源后，定时复核自动换源重建 iframe', async () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = '';
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    const g = globalThis as { __DSH_TRANSPORT__?: unknown };
+    g.__DSH_TRANSPORT__ = { ownsHost: true, streamBaseUrl: 'http://127.0.0.1:19387' };
+    const NEXT_BASE = `http://127.0.0.1:52345/w/${'d'.repeat(43)}`;
+    const nextResponse = () => ({ ok: true, json: async () => ({ version: 1, baseUrl: NEXT_BASE }) }) as unknown as Response;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(companionResponse())
+      .mockResolvedValue(nextResponse());
+    try {
+      const layer = createBackgroundLayer(root);
+      layer.showWeb('/wallpapers/web/3857278001/index.html');
+      await flushMicrotasks();
+      const first = root.querySelector('.wp-bg-fill iframe') as HTMLIFrameElement;
+      expect(first.getAttribute('src')).toBe(`${COMPANION_BASE}/3857278001/index.html`);
+      await vi.advanceTimersByTimeAsync(WEB_COMPANION_RECHECK_MS);
+      await flushMicrotasks();
+      const frames = root.querySelectorAll('.wp-bg-fill iframe');
+      expect(frames).toHaveLength(1);
+      expect(frames[0]).not.toBe(first);
+      expect(frames[0].getAttribute('src')).toBe(`${NEXT_BASE}/3857278001/index.html`);
+      expect(frames[0].getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
+      expect(fetchSpy.mock.calls[1]?.[0]).toBe('/wallpapers/companion-origin');
+      layer.showNone();
+    } finally {
+      fetchSpy.mockRestore();
+      delete g.__DSH_TRANSPORT__;
+      vi.useRealTimers();
+    }
+  });
+
+  it('showWeb：伴生源暂时不可用回退旧直连后，恢复时自动换回伴生源', async () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = '';
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    const g = globalThis as { __DSH_TRANSPORT__?: unknown };
+    g.__DSH_TRANSPORT__ = { ownsHost: true, streamBaseUrl: 'http://127.0.0.1:19387' };
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+      .mockRejectedValueOnce(new TypeError('host reloading'))
+      .mockResolvedValue(companionResponse());
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const layer = createBackgroundLayer(root);
+      layer.showWeb('/wallpapers/web/9/index.html');
+      await flushMicrotasks();
+      expect((root.querySelector('.wp-bg-fill iframe') as HTMLIFrameElement).getAttribute('src'))
+        .toBe('http://127.0.0.1:19387/wallpapers/web/9/index.html');
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(WEB_COMPANION_RECHECK_MS);
+      await flushMicrotasks();
+      const frame = root.querySelector('.wp-bg-fill iframe') as HTMLIFrameElement;
+      expect(frame.getAttribute('src')).toBe(`${COMPANION_BASE}/9/index.html`);
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      layer.showNone();
+    } finally {
+      warnSpy.mockRestore();
+      fetchSpy.mockRestore();
+      delete g.__DSH_TRANSPORT__;
+      vi.useRealTimers();
+    }
+  });
+
+  it('showWeb：复核失败时保留现有帧并继续重试；未变化不重建，切走后停止复核', async () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = '';
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    const g = globalThis as { __DSH_TRANSPORT__?: unknown };
+    g.__DSH_TRANSPORT__ = { ownsHost: true, streamBaseUrl: 'http://127.0.0.1:19387' };
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(companionResponse())
+      .mockRejectedValueOnce(new TypeError('host reloading'))
+      .mockResolvedValue(companionResponse());
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const layer = createBackgroundLayer(root);
+      layer.showWeb('/wallpapers/web/9/index.html');
+      await flushMicrotasks();
+      const first = root.querySelector('.wp-bg-fill iframe') as HTMLIFrameElement;
+      // 第 1 次复核失败：保留当前 iframe，下一轮继续。
+      await vi.advanceTimersByTimeAsync(WEB_COMPANION_RECHECK_MS);
+      await flushMicrotasks();
+      expect(root.querySelector('.wp-bg-fill iframe')).toBe(first);
+      expect(fetchSpy.mock.calls.length).toBe(2);
+      // 第 2 次复核返回同一 baseUrl：不重建 iframe。
+      await vi.advanceTimersByTimeAsync(WEB_COMPANION_RECHECK_MS);
+      await flushMicrotasks();
+      expect(root.querySelector('.wp-bg-fill iframe')).toBe(first);
+      expect(fetchSpy.mock.calls.length).toBe(3);
+      expect(warnSpy).not.toHaveBeenCalled();
+      const callsBeforeSwitch = fetchSpy.mock.calls.length;
+      layer.showImage('/p.png', false);
+      await vi.advanceTimersByTimeAsync(WEB_COMPANION_RECHECK_MS * 3);
+      await flushMicrotasks();
+      expect(fetchSpy.mock.calls.length).toBe(callsBeforeSwitch);
+    } finally {
+      warnSpy.mockRestore();
+      fetchSpy.mockRestore();
+      delete g.__DSH_TRANSPORT__;
+      vi.useRealTimers();
     }
   });
 

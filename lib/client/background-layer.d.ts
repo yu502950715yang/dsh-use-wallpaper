@@ -31,6 +31,8 @@ export type WebFrameOriginPlan = {
 export declare function planWebFrameOrigin(loc: WebFrameLocation, transportOrigin: string | null): WebFrameOriginPlan;
 export declare function webFrameSpec(wallpaperPath: string, loc: WebFrameLocation, altOrigin: string | null): WebFrameSpec;
 export declare const WEB_ORIGIN_FETCH_TIMEOUT_MS = 1500;
+/** 桌面伴生源健康复核间隔：DSH 0.4 宿主 HMR 重载后端口与 capability 会变，需重新领取地址自愈。 */
+export declare const WEB_COMPANION_RECHECK_MS = 2000;
 /** 只接受 v1 控制响应的 IPv4 回环伴生源；不接受凭据、query/hash 或额外路径。 */
 export declare function parseCompanionOrigin(value: unknown): string | null;
 /** 由伴生源 baseUrl 组装 iframe 规格；非 web 素材路径返回 null。 */
