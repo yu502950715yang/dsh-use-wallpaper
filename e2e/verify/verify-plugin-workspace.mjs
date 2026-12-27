@@ -9,8 +9,8 @@
 // 用法：node e2e/verify/verify-plugin-workspace.mjs [--port=9825] [--cdp-port=9242] [--asar=<path>]
 // 退出码：0 = 全部判据通过；1 = 有判据失败或脚本异常（可作 CI 门禁）。
 import { createServer } from 'node:http';
-import { writeFileSync, mkdirSync, openSync, readSync, closeSync, existsSync } from 'node:fs';
-import { spawn } from 'node:child_process';
+import { writeFileSync, mkdirSync, openSync, readSync, closeSync, existsSync, rmSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as esbuild from 'esbuild';
@@ -18,6 +18,7 @@ import { REPO, OUT_DIR, httpPort, cdpPort, resolveEdgePath, TIMEOUT_MS, argOf } 
 
 const OUT = join(OUT_DIR, 'plugin-workspace');
 mkdirSync(OUT, { recursive: true });
+const PROFILE = join(OUT, `.edge-pw-${process.pid}`);
 const PORT = httpPort(9825);
 const CDP_PORT = cdpPort(9242);
 const ASAR = argOf('asar', process.env.DSH_ASAR ?? 'E:/DeepseekHarness/resources/app.asar');
@@ -268,7 +269,7 @@ try {
   console.log(`harness server: http://127.0.0.1:${PORT}/`);
 
   edge = spawn(resolveEdgePath(), [
-    '--headless=new', `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${join(OUT, '.edge-pw')}`,
+    '--headless=new', `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${PROFILE}`,
     '--no-first-run', '--no-default-browser-check', '--mute-audio', '--window-size=1280,800',
     '--enable-unsafe-swiftshader', '--disable-gpu-sandbox', 'about:blank',
   ], { stdio: 'ignore' });
@@ -350,7 +351,20 @@ try {
   process.exitCode = 1;
 } finally {
   try { ws?.close(); } catch {}
-  edge?.kill();
+  // Windows 上只 kill 父进程会留下 GPU/crashpad 子进程占住 profile；按进程树结束。
+  if (edge?.pid) {
+    if (process.platform === 'win32') {
+      spawnSync('taskkill', ['/PID', String(edge.pid), '/T', '/F'], { stdio: 'ignore' });
+      // 启动器退出后子进程可能已脱离进程树，再按本 run 独有的 profile 路径兜底清理。
+      const killOwned = "$t=$env:WE_E2E_PROFILE; Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'msedge.exe' -and $_.CommandLine -like ('*' + $t + '*') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }";
+      spawnSync('powershell.exe', ['-NoProfile', '-Command', killOwned], { stdio: 'ignore', env: { ...process.env, WE_E2E_PROFILE: PROFILE } });
+    } else {
+      try { edge.kill(); } catch {}
+    }
+  }
   server.close();
   closeSync(fd);
+  if (process.platform === 'win32') {
+    try { rmSync(PROFILE, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {}
+  }
 }
