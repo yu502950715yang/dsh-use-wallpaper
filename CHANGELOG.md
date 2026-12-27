@@ -6,6 +6,16 @@
 - 单次发布的用户文案（GitHub Release）按 [`.github/RELEASE_NOTES_TEMPLATE.md`](./.github/RELEASE_NOTES_TEMPLATE.md) 写；本文件面向长期回溯，按「破坏性变更 / 新增 / 变更 / 修复 / 移除」归类。
 - 兼容性、已知限制与素材边界的**现状**以 README「使用前请了解」与 [`AGENT.md`](./AGENT.md) §7 为准，本文件不重复维护。
 
+## [Unreleased]
+
+### 修复（Fixed）
+
+- **DSH 0.4.0-rc.1 插件页壁纸下透底、读不清**：新版插件页改为两栏工作区（`MyPluginsWorkspace`）与统一详情（`UnifiedPluginDetail`），旧版列表项 / 详情头部的补底锚点全部失配。现按新结构给工作区整块补 `--wp-card-bg` 大卡底、sticky 顶栏补近实底（浅 / 深两套）、紧凑布局的 sticky 搜索头与返回条同步补底，并复位新版仍会被旧规则加上的 chip / 行卡；旧版规则不动，0.2 / 0.3 支持保留。
+
+### 变更（Changed）
+
+- **兼容声明**：`engines.dsh` 扩为 `>=0.2.0-rc.1 <0.4.0 || >=0.4.0-rc.1 <0.5.0-0`，增加 0.4.0-rc.1 及 0.4.x 正式版；0.5 的预发布不在范围内。验证：`tests/styles.test.ts` 与 `npm run e2e:plugin-workspace`（0.4.0 真实主题 / 插件页样式计算，深浅主题、紧凑布局、无壁纸对照），桌面整页待复验。
+
 ## [1.3.0] - 2026-12-22
 
 ### 变更（Changed）

@@ -11,7 +11,7 @@
 - **形态**：单包仓库，仓库根即插件 `@dsh-use/wallpaper-engine`（`package.json` 声明了 `dsh.bundle`，可直接 `dsh plugin add github:...`）。
 - **能力**：扫描 Steam workshop 壁纸目录（候选根 = `src/host/steam-paths.ts` 的 `DEFAULT_STEAM_ROOTS`：`C:/Program Files (x86)/Steam` / `D:/Steam` / `E:/Steam`，拼出 `steamapps/workshop/content/431960`；可自动探测 —— 注册表 + `libraryfolders.vdf` + 常见路径 —— 或手动配置，settings 热更新），在 DSH Web GUI 里渲染 scene 壁纸 / 播放视频 / 加载 web 页，其余回退 preview 图 + Ken Burns。开机动画：设置页内 tab（日常壁纸 / 开机动画），素材为 WE 库 video/image 壁纸或本地视频绝对路径（host 仅回环来源流式），四种展示方式，每次冷启动播一次、声音默认开启（面板可关）、8s 超时静默跳过。
 - **入口**：DSH 设置对话框侧边栏「壁纸」菜单（client 经 `settings.section` slot 注册，见 `src/client/settings-section.tsx`）。
-- **技术栈**：TypeScript strict、ESM-only；浏览器侧 three.js（WebGL2）+ Rust（wasm，**仅 CPU 粒子模拟**，已无 wgpu/WebGPU）；宿主侧 Cordis 插件体系。`engines.node = ">=20"`（CI 用 Node 22）、`engines.dsh = ">=0.2.0-rc.1 <0.4.0"`（1.3 起，见 §7.34）。
+- **技术栈**：TypeScript strict、ESM-only；浏览器侧 three.js（WebGL2）+ Rust（wasm，**仅 CPU 粒子模拟**，已无 wgpu/WebGPU）；宿主侧 Cordis 插件体系。`engines.node = ">=20"`（CI 用 Node 22）、`engines.dsh = ">=0.2.0-rc.1 <0.4.0 || >=0.4.0-rc.1 <0.5.0-0"`（1.3 起；0.4 适配见 §5.53）。
 - **自带解包**：host 侧自行解析 **PKGV 容器**（magic `PKGV` 在 offset 4，`src/host/pkg-reader.ts` 只校验这 4 字节，版本字段未使用）与 **TEXV0005 纹理**（`src/client/tex-loader.ts`）；不依赖 WE 运行时。
 
 ## 2. 架构
@@ -57,6 +57,7 @@ npm run build:wasm       # cd wasm && wasm-pack build --no-opt --target web --re
 npm run build:client     # esbuild → dist/client.js，并把 wasm/pkg/ 复制到 dist/static/
 npm run e2e:colorblend   # 渲染 e2e：colorBlendMode 逐像素判据（零本机素材依赖，可上 CI）
 npm run e2e:card         # 计算样式 e2e：通知卡片与代码块同底（需本机 DSH 的 app.asar，不可上 CI）
+npm run e2e:plugin-workspace # 计算样式 e2e：DSH 0.4.0 插件页工作区补底（需本机 DSH 的 app.asar，不可上 CI）
 npm run e2e:hidpi        # 渲染 e2e：dpr=1/2 的挂载期 RT 尺寸断言（需本机 WE 壁纸库）
 npm run e2e:isolated-rt  # 渲染 e2e：隔离对象 RT 锐度判据（需本机素材）
 npm run e2e:textclock    # 渲染 e2e：text 时钟层（魔兽之门 1922570576）是否真的画在画面上（需本机素材）
@@ -340,6 +341,8 @@ npx vitest run tests/xxx.test.ts --reporter=basic   # 跑单个文件
 51. **插件页顶栏滚动后整行复用侧栏底色（2026-12-21）**：DSH 插件页的 `.pageBar[data-natural]::before` 原本靠 `--dsw-alias-bg-base` 遮住滚到表头下的列表；壁纸模式该 token 被插件设成透明 → 列表文字透出。前两版都被否：只在 `data-scrolled` 时按内容列 1048px 居中补 `--wp-page-glass-bg`（顶部只有中间一条有色，不是整行同色），以及不门控就用整行侧栏底色（初始页面不该有顶栏，滚起来才出现）。最终：`body[data-we-wallpaper][data-we-glass] [data-plugin-body] > [data-plugin-bar][data-natural][data-scrolled]::before` 整宽叠侧栏底色三层（`background-color` + 两个同色 `linear-gradient`，均为 `--dsw-specific-sidebar-fill`）+ 同源 `backdrop-filter:blur(...) saturate(140%)`；不限制宽度/圆角，初始（无 `data-scrolled`）不命中、保原玻璃列，滚动后才出现，不改 `--dsw-alias-bg-base`。三层+模糊是为了盖住下方已有主玻璃带和滚动列表（少层会透出字影或中心偏深）；无壁纸、关内容区毛玻璃、非插件页不动。取舍见[决策笔记](.agents/notes/implemented/bug-fix/2026-12-21-plugin-page-sticky-header-glass.md)。
 
 52. **壁纸下中间列左上角拉平（2026-12-21）**：DSH 在 Windows 下给 `centerCol` 设 `border-radius: var(--dsh-windows-content-radius) 0 0 0`（16px）+ `overflow:hidden`；壁纸模式把它的 `--dsw-alias-bg-base` 背景设成透明后，聊天标题栏 / 插件页滚动后的顶栏矩形底被 `overflow:hidden` 裁掉左上角，缺口露出一块更亮的壁纸（看起来像圆弧没盖住）。规则 `body[data-we-wallpaper] [class*="centerCol"]{border-radius:0}`（有壁纸即生效，不依赖 `data-we-glass`；只动圆角不改布局）。旧测试「插件页卡片不挂 centerCol」收窄为「不给 centerCol 挂背景」，允许这条圆角规则。取舍见[决策笔记](.agents/notes/implemented/bug-fix/2026-12-21-center-column-corner-radius.md)。
+
+53. **DSH 0.4.0-rc.1 插件页改版适配（2026-12-27）**：新版插件页改成 `MyPluginsWorkspace` 两栏工作区 + `UnifiedPluginDetail`，旧的 `li[data-plugin-package]` / `detailMain` 补丁全部失配，而页面只靠 `--dsw-alias-bg-base`（壁纸模式为 transparent）铺底 ⇒ 顶栏、左列导航、右列详情整片透壁纸。适配只加不删旧规则：工作区大卡（`[data-plugin-body] > [class*="myWorkspace"]`）补 `--wp-card-bg`；sticky 顶栏（`[data-plugin-bar][class*="pageBarWorkspace"]`）浅 / 深各给近实底 `rgba(...,.92)`；紧凑布局的 `searchHeader` / `mobileBar` 用卡片底；新版里仍会被旧规则命中的单 tab `pageTitle` 与「包含的组件」`sectionHead` / `li[data-plugin-row]` 复位回原生背景与间距（旧版规则保持不动，兼容 ≤0.3）。`engines.dsh` 扩为 `>=0.2.0-rc.1 <0.4.0 || >=0.4.0-rc.1 <0.5.0-0`。验证：`tests/styles.test.ts` + `npm run e2e:plugin-workspace`（0.4.0 真实主题 / 插件页 CSS + 插件 CSS，深浅主题、紧凑布局、无壁纸对照）。取舍见[决策笔记](.agents/notes/implemented/bug-fix/2026-12-27-plugin-workspace-surface.md)。
 
 ## 8. 历史归档
 

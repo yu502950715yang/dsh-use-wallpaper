@@ -9,7 +9,7 @@
   "icon": "icon.svg",
   "engines": {
     "node": ">=20",
-    "dsh": ">=0.2.0-rc.1 <0.4.0"
+    "dsh": ">=0.2.0-rc.1 <0.4.0 || >=0.4.0-rc.1 <0.5.0-0"
   },
   "exports": {
     ".": {
@@ -30,6 +30,7 @@
     "build:client": "node scripts/build-client.mjs",
     "e2e:colorblend": "node e2e/verify/verify-colorblend.mjs",
     "e2e:card": "node e2e/verify/verify-turn-trigger-card.mjs",
+    "e2e:plugin-workspace": "node e2e/verify/verify-plugin-workspace.mjs",
     "e2e:hidpi": "node e2e/verify/verify-hidpi-object-rt.mjs",
     "e2e:isolated-rt": "node e2e/verify/verify-isolated-rt-sharpness.mjs",
     "e2e:media": "node e2e/verify/verify-media-layer.mjs",

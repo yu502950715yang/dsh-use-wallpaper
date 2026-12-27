@@ -238,10 +238,10 @@ dsh plugin --profile web add link:E:/code/dsh-use-wallpaper
 
 优先级：用户设置 > profile `cordis.patch.yml` 的 `config` > 缺省。
 
-> **DSH 版本兼容（1.3 起）**：本插件 1.3.0 要求 DSH **`>=0.2.0-rc.1 <0.4.0`**（声明在 `package.json` 的 `engines.dsh`；DSH 0.2.1 起会优先按该字段做安装/加载兼容检查）。设置命名空间 = profile **条目 id** `dsh-wallpaper-engine`，改动写进 profile `cordis.patch.yml`。
+> **DSH 版本兼容（1.3 起）**：本插件要求 DSH **`>=0.2.0-rc.1 <0.4.0 || >=0.4.0-rc.1 <0.5.0-0`**（声明在 `package.json` 的 `engines.dsh`；DSH 0.2.1 起会优先按该字段做安装/加载兼容检查）。`<0.5.0-0` 排除 0.5 的预发布（DSH 校验开启 `includePrerelease`）。设置命名空间 = profile **条目 id** `dsh-wallpaper-engine`，改动写进 profile `cordis.patch.yml`。
 >
 > - **1.0 移除了对 DSH ≤0.1.6 的旧设置路径**（`~/.dsh/settings.yaml`）。仍使用 0.1.x 的用户需先升级 DSH 再安装本插件；继续用旧版 DSH 的请停留在 **0.13.1**。
-> - 0.1.7-alpha.1 ~ 0.1.x 的设置机制与 0.2.x 相同；1.0 只在 **0.2.0-rc.1 / 0.2.2-rc.1** 上做过真机验证，1.3.0 在 **0.3.0-rc.4** 上完成桌面真机复验（0.3.0 正式版尚未测试）；`engines.dsh` 按实测下限 + 当前支持线的上界声明。
+> - 0.1.7-alpha.1 ~ 0.1.x 的设置机制与 0.2.x 相同；1.0 只在 **0.2.0-rc.1 / 0.2.2-rc.1** 上做过真机验证，1.3.0 在 **0.3.0-rc.4** 上完成桌面真机复验；2026-12-27 起适配 **0.4.0-rc.1** 的插件页改版（插件页计算样式 e2e 通过，桌面整页待复验；0.3.0 / 0.4.0 正式版未测）；`engines.dsh` 按实测下限 + 当前支持线的上界声明。
 >
 > 想手工预置配置，写 profile `cordis.patch.yml`：
 >
@@ -283,7 +283,7 @@ dsh plugin --profile web add link:E:/code/dsh-use-wallpaper
 | 维度 | 支持情况 | 说明 |
 |---|---|---|
 | **操作系统** | **Windows 10/11**（完整支持，唯一实测平台） | macOS / Linux **未测试**。1.0 起在 `package.json` 声明 `dsh.bundle.platforms = ["win32"]`，DSH 会在其它平台跳过本插件并报告原因；自行安装时自动探测、媒体集成、系统音频不可用 |
-| **DSH 宿主** | **0.2.x / 0.3.0-rc.4**（`>=0.2.0-rc.1 <0.4.0`） | 0.2.0-rc.1 / 0.2.2-rc.1 / 0.3.0-rc.4 真机验证（1.3.0 起支持 DSH 0.3 桌面 web 壁纸）；0.3.0 正式版未测；DSH ≤0.1.6 自 1.0 起不再支持（见 [CHANGELOG](./CHANGELOG.md)） |
+| **DSH 宿主** | **0.2.x / 0.3.x / 0.4.0-rc.1+**（`>=0.2.0-rc.1 <0.4.0 \|\| >=0.4.0-rc.1 <0.5.0-0`） | 0.2.0-rc.1 / 0.2.2-rc.1 / 0.3.0-rc.4 真机验证（1.3.0 起支持 DSH 0.3 桌面 web 壁纸）；0.4.0-rc.1 插件页改版已用真实样式 e2e 验证（桌面整页待复验）；0.3.0 / 0.4.0 正式版未测；DSH ≤0.1.6 自 1.0 起不再支持（见 [CHANGELOG](./CHANGELOG.md)） |
 | **宿主形态** | `dsh web`（npm CLI）/ DSH 桌面 App | 桌面版只能用侧边栏「插件」页安装，CLI 不适用桌面 profile |
 | **浏览器** | Chrome / Edge（WebGL2） | 推荐 Chrome（更接近 WE 观感）；HEVC 视频能否播放取决于浏览器/系统解码扩展 |
 | **Wallpaper Engine** | 本机安装（读内置粒子/特效素材） | **不需要 WE 在后台运行**；没装或路径未配时粒子退化为纯色圆点，画面仍在 |

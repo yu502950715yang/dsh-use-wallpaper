@@ -251,6 +251,22 @@ describe('styles 主题适配', () => {
     // 页头不再加 text-shadow：会连 DSH 原生「＋ 添加插件」按钮的文字一起弄脏
     expect(WALLPAPER_CSS).not.toMatch(/pageHead[^{]*\{[^}]*text-shadow/);
   });
+  it('DSH 0.4.0-rc.1 插件页改版：myWorkspace 大卡与实底顶栏补底（旧 li/detailMain 锚点已失配）', () => {
+    // 2026-12-27：0.4.0 把插件页重构为两栏工作区（MyPluginsWorkspace + UnifiedPluginDetail）。
+    // 旧锚点 li[data-plugin-package] / detailMain 等新版已不渲染，页面只靠 --dsw-alias-bg-base
+    // 铺底（壁纸模式 transparent）⇒ 顶栏、左列导航、右列统一详情整片透壁纸。按新版结构重新补底。
+    expect(WALLPAPER_CSS).toMatch(/body\[data-we-wallpaper\]\s+\[data-plugin-panel\]\s+\[data-plugin-body\]\s*>\s*\[class\*="myWorkspace"\]\s*\{[^}]*background:var\(--wp-card-bg\)/);
+    // 顶栏（sticky，原生底读 --dsw-alias-bg-base）必须近实底，否则滚动内容会从它下面穿过。
+    expect(WALLPAPER_CSS).toMatch(/body\[data-we-wallpaper\]\s+\[data-plugin-panel\]\s+\[data-plugin-body\]\s*>\s*\[data-plugin-bar\]\[class\*="pageBarWorkspace"\]\s*\{[^}]*background-color:rgba\(255,\s*255,\s*255,\s*\.92\)/);
+    expect(WALLPAPER_CSS).toMatch(/body\[data-ds-dark-theme\]\[data-we-wallpaper\]\s+\[data-plugin-panel\]\s+\[data-plugin-body\]\s*>\s*\[data-plugin-bar\]\[class\*="pageBarWorkspace"\]\s*\{[^}]*background-color:rgba\(24,\s*26,\s*30,\s*\.92\)/);
+    // 紧凑布局的 sticky 搜索头 / 返回条同样读 bg-base（透明）⇒ 用卡片底兜住。
+    expect(WALLPAPER_CSS).toMatch(/\[class\*="navigationShell"\]\[data-mobile\]\s+\[class\*="searchHeader"\]/);
+    expect(WALLPAPER_CSS).toMatch(/\[data-plugin-panel\]\s+\[class\*="mobileBar"\]\s*\{[^}]*background:var\(--wp-card-bg\)/);
+    // 大卡底生效后，旧版给单 tab 标题 /「包含的组件」标题与行加的 chip/行卡复位，避免卡中卡。
+    expect(WALLPAPER_CSS).toMatch(/\[data-plugin-bar\]\[class\*="pageBarWorkspace"\]\s+\[class\*="pageTitle"\]\{[^}]*background:transparent/);
+    expect(WALLPAPER_CSS).toMatch(/\[data-plugin-panel\]\s+\[data-plugin-rows\]\s+\[class\*="sectionHead"\]\{[^}]*background:transparent/);
+    expect(WALLPAPER_CSS).toMatch(/\[data-plugin-panel\]\s+\[data-plugin-rows\]\s+li\[data-plugin-row\][^{]*\{[^}]*background:transparent/);
+  });
   it('右侧栏半透明底只作用于展开态；全屏仍用不透明底', () => {
     // 2026-09-18：面板内容容器原本全透明，内容直接压壁纸（浅色下大片发虚）。
     // 必须挂 [data-sidebar-right-panel]：点全屏后 DSH 把面板改成 position:fixed 铺满视口，

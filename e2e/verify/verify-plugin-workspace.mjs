@@ -1,0 +1,308 @@
+// 真实 Chromium 计算样式验证：DSH 0.4.0-rc.1 插件页改版后的壁纸可读性补底（2026-12-27）。
+//
+// 自起 http server + headless Edge（不依赖 DSH token），用 **DSH 真实样式**（从 app.asar 现场提取的
+// 主题 token CSS + PluginManagerPage / MyPluginsWorkspace / UnifiedPluginDetail 的 CSS module）与
+// **插件真实 CSS**（esbuild 打包 src/client/styles.ts 导出的 WALLPAPER_CSS）渲染新版插件页的真实 DOM 层级：
+//   ?plugin=1&theme=dark|light   有壁纸：工作区大卡有半透明底、sticky 顶栏近实底、紧凑 sticky 条有底
+//   ?plugin=0&theme=light        无壁纸对照：工作区仍透明（插件不改变原生页面）
+// 用法：node e2e/verify/verify-plugin-workspace.mjs [--port=9825] [--cdp-port=9242] [--asar=<path>]
+// 退出码：0 = 全部判据通过；1 = 有判据失败或脚本异常（可作 CI 门禁）。
+import { createServer } from 'node:http';
+import { writeFileSync, mkdirSync, openSync, readSync, closeSync, existsSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import * as esbuild from 'esbuild';
+import { REPO, OUT_DIR, httpPort, cdpPort, resolveEdgePath, TIMEOUT_MS, argOf } from '../config.mjs';
+
+const OUT = join(OUT_DIR, 'plugin-workspace');
+mkdirSync(OUT, { recursive: true });
+const PORT = httpPort(9825);
+const CDP_PORT = cdpPort(9242);
+const ASAR = argOf('asar', process.env.DSH_ASAR ?? 'E:/DeepseekHarness/resources/app.asar');
+if (!existsSync(ASAR)) throw new Error(`找不到 DSH 的 app.asar：${ASAR}（可用 --asar=<path> 或 DSH_ASAR 指定）`);
+
+const DSH = 'dsh/node_modules/@deepseek-ai';
+
+// ── 极简 asar 读取（只取需要的几个文件） ──
+const fd = openSync(ASAR, 'r');
+const head = Buffer.alloc(16);
+readSync(fd, head, 0, 16, 0);
+const base = 8 + head.readUInt32LE(4);
+const hb = Buffer.alloc(head.readUInt32LE(12));
+readSync(fd, hb, 0, hb.length, 16);
+const asarHeader = JSON.parse(hb.toString('utf8').replace(/\0+$/, ''));
+
+function entryOf(path) {
+  let cur = asarHeader;
+  for (const seg of path.split('/')) {
+    if (!cur.files?.[seg]) throw new Error(`asar 内缺文件：${path}`);
+    cur = cur.files[seg];
+  }
+  return cur;
+}
+function textOf(path) {
+  const e = entryOf(path);
+  const buf = Buffer.alloc(e.size);
+  readSync(fd, buf, 0, e.size, base + Number(e.offset));
+  return buf.toString('utf8');
+}
+
+// 0.4.0 起前端产物的 CSS 统一放在 `meta:()=>({ stylesheets: { "src/...css": { text: context => `...` } } })`。
+function stylesheetsOf(js) {
+  const out = {};
+  const marker = 'stylesheets:{';
+  const mi = js.indexOf(marker);
+  if (mi < 0) return out;
+  const re = /"([^"]+\.css)":\{text:context=>`/g;
+  re.lastIndex = mi + marker.length;
+  let m;
+  while ((m = re.exec(js)) !== null) {
+    let i = re.lastIndex;
+    let raw = '';
+    while (i < js.length) {
+      const ch = js[i];
+      if (ch === '\\') { raw += js.slice(i, i + 2); i += 2; continue; }
+      if (ch === '`') break;
+      raw += ch; i++;
+    }
+    out[m[1]] = raw;
+    re.lastIndex = i + 1;
+  }
+  return out;
+}
+
+// DSH 主题 token CSS（design-platform.css 等全部 stylesheet，含 body 深/浅主题变量）
+const themeJs = textOf(`${DSH}/dsh-client-ui-theme/lib/client.js`);
+const themeSheets = stylesheetsOf(themeJs);
+const themeCss = Object.values(themeSheets).join('\n');
+if (!themeCss) throw new Error('主题 client.js 里没有提取到任何 stylesheet（DSH 打包格式变了？）');
+
+// 插件管理页（0.4.0-rc.1 新版）：CSS module 文本与类名映射都在 client.js 的 meta/stylesheets 里
+const pmJs = textOf(`${DSH}/dsh-client-ui-plugin-manager/lib/client.js`);
+const pmSheets = stylesheetsOf(pmJs);
+const moduleCss = (file) => {
+  const css = pmSheets[`src/client/${file}.module.css`];
+  if (!css) throw new Error(`插件管理页产物里找不到 ${file}.module.css（DSH 版本变了？）`);
+  return css;
+};
+const pageCss = moduleCss('PluginManagerPage');
+const workspaceCss = moduleCss('MyPluginsWorkspace');
+const unifiedCss = moduleCss('UnifiedPluginDetail');
+
+const classesOf = (name) => {
+  const at = pmJs.indexOf(`var ${name}=`);
+  const end = pmJs.indexOf('}', at);
+  const body = pmJs.slice(at, end);
+  const map = {};
+  for (const m of body.matchAll(/"([\w-]+)":`([^`]+)`/g)) map[m[1]] = m[2];
+  return map;
+};
+const pm = classesOf('PluginManagerPage_module_css_default');
+const mw = classesOf('MyPluginsWorkspace_module_css_default');
+const ud = classesOf('UnifiedPluginDetail_module_css_default');
+
+// 插件真实 CSS：esbuild 打包 styles.ts 后 import，直接拿导出常量（不用正则抓模板串）
+const built = await esbuild.build({
+  entryPoints: [join(REPO, 'src/client/styles.ts')],
+  bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'silent',
+});
+const stylesTmp = join(OUT, 'styles.bundle.mjs');
+writeFileSync(stylesTmp, built.outputFiles[0].text);
+const { WALLPAPER_CSS } = await import(pathToFileURL(stylesTmp).href);
+
+// ── 页面：新版插件页 DOM 层级（类名/属性取自 0.4.0-rc.1 源码，哈希类名从产物实时读取） ──
+const page = ({ plugin, theme, compact = false }) => {
+  const body = [theme === 'dark' ? 'data-ds-dark-theme' : '', plugin ? 'data-we-wallpaper' : ''].filter(Boolean).join(' ');
+  return `<!doctype html><html><head><meta charset="utf-8">
+<style>${themeCss}</style>
+<style>${pageCss}</style>
+<style>${workspaceCss}</style>
+<style>${unifiedCss}</style>
+${plugin ? `<style>${WALLPAPER_CSS}</style>` : ''}
+<style>html,body{margin:0}</style>
+</head>
+<body ${body}>
+<div id="root">
+<section class="${pm.page}" data-plugin-panel>
+  <div class="${pm.pageBody}" data-plugin-body>
+    <div class="${pm.pageBar} ${pm.pageBarWorkspace} ${pm.pageBarWithTabs}" data-plugin-bar>
+      <header class="${pm.pageHead}">
+        <h1 class="${pm.pageTitle}" data-plugin-header-part="title">插件</h1>
+        <div class="${pm.pageTabs}" data-plugin-header-part="tabs">我的 / 发现</div>
+      </header>
+    </div>
+    <div class="${mw.workspace} ${pm.myWorkspace}" ${compact ? 'data-compact' : ''}>
+      <div class="${mw.navigationShell}" ${compact ? 'data-mobile' : ''}>
+        <nav class="${mw.navigation}" ${compact ? 'data-mobile' : ''}>
+          <div class="${mw.searchHeader}"><div class="${mw.searchField}"><input class="${mw.searchInput}" placeholder="搜索插件名称"></div></div>
+          <div class="${mw.scrollList}" data-plugin-scroll-list>
+            <section class="${mw.group}" data-mine-group="installed">
+              <div class="${mw.groupHeader}"><h2 class="${mw.heading}">已安装</h2></div>
+              <div class="${mw.entries}">
+                <div class="${mw.entryRow}" data-plugin-package="dsh-cost-meter">
+                  <button class="${mw.entry}" aria-current="page"><span class="${mw.entryTitle}"><span class="${mw.label}">费用计量</span></span></button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </nav>
+      </div>
+      <div class="${mw.detailPane}">
+        ${compact ? `<div class="${mw.mobileBar}"><button class="${mw.back}">返回插件列表</button></div>` : ''}
+        <div class="${mw.content}">
+          <div class="${ud.detail}" data-plugin-detail="dsh-cost-meter">
+            <div class="${ud.hero}">
+              <div class="${ud.identity}">
+                <div class="${ud.headingRow}"><h3>费用计量 (dsh-cost-meter)</h3></div>
+                <p class="${ud.description}">按会话统计 token 与成本</p>
+              </div>
+            </div>
+            <div class="${ud.sectionNavigation}"><div class="${ud.tabs}">设置 / 概述</div></div>
+            <div class="${ud.columns}">
+              <div class="${ud.main}">
+                <section class="${ud.section}">设置内容</section>
+                <section class="${pm.detailSection}" data-plugin-rows>
+                  <div class="${pm.sectionHead}"><h4 class="${pm.sectionTitle}">包含的组件</h4></div>
+                  <ul class="${pm.rows}">
+                    <li class="${pm.row}" data-plugin-row="cost-meter">费用计量</li>
+                    <li class="${pm.row}" data-plugin-row="cost-meter-view">费用统计视图</li>
+                  </ul>
+                </section>
+              </div>
+              <aside class="${ud.rail}"><section data-plugin-versions>版本信息</section></aside>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</div>
+</body></html>`;
+};
+
+const server = createServer((req, res) => {
+  const u = new URL(req.url, `http://127.0.0.1:${PORT}`);
+  const plugin = u.searchParams.get('plugin') === '1';
+  const theme = u.searchParams.get('theme') === 'dark' ? 'dark' : 'light';
+  const compact = u.searchParams.get('compact') === '1';
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+  res.end(page({ plugin, theme, compact }));
+});
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let edge, ws, msgId = 0;
+const pending = new Map();
+const send = (method, params = {}) => new Promise((res, rej) => {
+  const id = ++msgId;
+  pending.set(id, { resolve: res, reject: rej });
+  ws.send(JSON.stringify({ id, method, params }));
+});
+
+const PROBE = `(() => {
+  const q = (sel) => document.querySelector(sel);
+  const prop = (sel, p) => q(sel) ? getComputedStyle(q(sel))[p] : '(missing)';
+  const ws = '[data-plugin-panel] [data-plugin-body] > [class*="myWorkspace"]';
+  const bar = '[data-plugin-panel] [data-plugin-body] > [data-plugin-bar][class*="pageBarWorkspace"]';
+  return JSON.stringify({
+    bodyClass: document.body.getAttributeNames().join(','),
+    workspaceBg: prop(ws, 'backgroundColor'),
+    barBg: prop(bar, 'backgroundColor'),
+    searchHeaderBg: prop('[class*="navigationShell"] [class*="searchHeader"]', 'backgroundColor'),
+    mobileBarBg: prop('[data-plugin-panel] [class*="mobileBar"]', 'backgroundColor'),
+    entryColor: prop('[data-plugin-package] [class*="entry"]', 'color'),
+    titleBg: prop('[data-plugin-bar][class*="pageBarWorkspace"] [class*="pageTitle"]', 'backgroundColor'),
+    rowBg: prop('[data-plugin-rows] li[data-plugin-row]', 'backgroundColor'),
+    rowPaddingTop: prop('[data-plugin-rows] li[data-plugin-row]', 'paddingTop'),
+    rowPaddingLeft: prop('[data-plugin-rows] li[data-plugin-row]', 'paddingLeft'),
+    rowRadius: prop('[data-plugin-rows] li[data-plugin-row]', 'borderRadius'),
+    rowsHeadBg: prop('[data-plugin-rows] [class*="sectionHead"]', 'backgroundColor'),
+  });
+})()`;
+
+async function measure(query) {
+  await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/?${query}` });
+  await sleep(400);
+  const r = await send('Runtime.evaluate', { expression: PROBE, returnByValue: true });
+  if (r.exceptionDetails) throw new Error('probe failed: ' + JSON.stringify(r.exceptionDetails).slice(0, 300));
+  return JSON.parse(r.result.value);
+}
+
+try {
+  await new Promise((r) => server.listen(PORT, r));
+  console.log(`harness server: http://127.0.0.1:${PORT}/`);
+
+  edge = spawn(resolveEdgePath(), [
+    '--headless=new', `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${join(OUT, '.edge-pw')}`,
+    '--no-first-run', '--no-default-browser-check', '--mute-audio', '--window-size=1280,800',
+    '--enable-unsafe-swiftshader', '--disable-gpu-sandbox', 'about:blank',
+  ], { stdio: 'ignore' });
+
+  const t0 = Date.now();
+  while (Date.now() - t0 < TIMEOUT_MS) {
+    try { const r = await fetch(`http://127.0.0.1:${CDP_PORT}/json/version`); if (r.ok) break; } catch {}
+    await sleep(400);
+  }
+  const target = (await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json()).find((t) => t.type === 'page');
+  ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('CDP WebSocket 连接失败')); });
+  ws.onmessage = (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.id) { const p = pending.get(m.id); if (p) { pending.delete(m.id); m.error ? p.reject(new Error(m.error.message)) : p.resolve(m.result); } }
+  };
+  await send('Page.enable'); await send('Runtime.enable');
+
+  const dark = await measure('plugin=1&theme=dark');
+  const light = await measure('plugin=1&theme=light');
+  const compact = await measure('plugin=1&theme=light&compact=1');
+  const native = await measure('plugin=0&theme=light');
+  console.log('\n--- dark (plugin=1) ---', JSON.stringify(dark));
+  console.log('\n--- light (plugin=1) ---', JSON.stringify(light));
+  console.log('\n--- compact light (plugin=1) ---', JSON.stringify(compact));
+  console.log('\n--- native light (plugin=0) ---', JSON.stringify(native));
+
+  const checks = [
+    ['深色 + 壁纸：工作区大卡用深色半透明底 rgba(16, 18, 24, 0.62)',
+      dark.workspaceBg === 'rgba(16, 18, 24, 0.62)'],
+    ['深色 + 壁纸：sticky 顶栏近实底 rgba(24, 26, 30, 0.92)（不再透出滚动内容）',
+      dark.barBg === 'rgba(24, 26, 30, 0.92)'],
+    ['浅色 + 壁纸：工作区大卡用浅色半透明底 rgba(255, 255, 255, 0.72)',
+      light.workspaceBg === 'rgba(255, 255, 255, 0.72)'],
+    ['浅色 + 壁纸：sticky 顶栏近实底 rgba(255, 255, 255, 0.92)',
+      light.barBg === 'rgba(255, 255, 255, 0.92)'],
+    ['紧凑布局 + 壁纸：sticky 搜索头用卡片底（不读被置透明的 --dsw-alias-bg-base）',
+      compact.searchHeaderBg === 'rgba(255, 255, 255, 0.72)'],
+    ['紧凑布局 + 壁纸：返回条 mobileBar 用卡片底',
+      compact.mobileBarBg === 'rgba(255, 255, 255, 0.72)'],
+    ['壁纸 + 大卡底：单 tab 页标题不再套旧 chip 底（深色）',
+      dark.titleBg === 'rgba(0, 0, 0, 0)' && light.titleBg === 'rgba(0, 0, 0, 0)'],
+    ['壁纸 + 大卡底：「包含的组件」标题与行卡复位回原生透明/原生间距',
+      dark.rowsHeadBg === 'rgba(0, 0, 0, 0)' && light.rowsHeadBg === 'rgba(0, 0, 0, 0)'
+      && dark.rowBg === 'rgba(0, 0, 0, 0)' && light.rowBg === 'rgba(0, 0, 0, 0)'
+      && dark.rowPaddingTop === '12px' && dark.rowPaddingLeft === '2px'
+      && light.rowPaddingTop === '12px' && light.rowPaddingLeft === '2px'
+      && dark.rowRadius === '0px' && light.rowRadius === '0px'],
+    ['无壁纸对照：工作区保持原生透明（插件不改变无壁纸时的页面）',
+      native.workspaceBg === 'rgba(0, 0, 0, 0)'],
+    ['无壁纸对照：body 无 data-we-wallpaper，顶栏不被壁纸规则改成半透明 0.92',
+      !native.bodyClass.includes('data-we-wallpaper') && native.barBg !== 'rgba(255, 255, 255, 0.92)'],
+    ['壁纸模式 body 属性正确（深色带 data-ds-dark-theme + data-we-wallpaper）',
+      dark.bodyClass.includes('data-ds-dark-theme') && dark.bodyClass.includes('data-we-wallpaper')
+      && light.bodyClass.includes('data-we-wallpaper') && !light.bodyClass.includes('data-ds-dark-theme')],
+  ];
+
+  console.log('\n===== 判定 =====');
+  let ok = true;
+  for (const [name, pass] of checks) { console.log(`  ${pass ? 'PASS' : 'FAIL'}  ${name}`); if (!pass) ok = false; }
+  console.log(`\n结论：${ok ? '全部通过' : '存在失败项'}`);
+  if (!ok) process.exitCode = 1;
+} catch (e) {
+  console.error('ERROR:', e.message);
+  process.exitCode = 1;
+} finally {
+  try { ws?.close(); } catch {}
+  edge?.kill();
+  server.close();
+  closeSync(fd);
+}

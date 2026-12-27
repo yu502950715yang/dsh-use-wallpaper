@@ -2908,6 +2908,48 @@ body[data-we-wallpaper] [data-plugin-panel] [class*="crumb"]{
   text-shadow:0 1px 3px rgba(0,0,0,.7);
 }
 
+/* \u2500\u2500 \u63D2\u4EF6\u5DE5\u4F5C\u533A\u6539\u7248\uFF08DSH 0.4.0-rc.1\uFF0C2026-12-27\uFF09 \u2500\u2500
+   \u65B0\u7248\u63D2\u4EF6\u9875\u662F MyPluginsWorkspace \u4E24\u680F\u5DE5\u4F5C\u533A + UnifiedPluginDetail\uFF1A\u5217\u8868\u9879\u53D8\u6210 div\u3001
+   \u8BE6\u60C5\u5934\u90E8\u6362\u6210 unified hero\uFF0C\u65E7\u7248 li/detailMain \u8865\u4E01\u5931\u914D\uFF1B\u9875\u9762\u53C8\u9760 --dsw-alias-bg-base
+   \uFF08\u58C1\u7EB8\u6A21\u5F0F\u88AB\u7F6E transparent\uFF09\u94FA\u5E95 \u21D2 \u9876\u680F\u3001\u5DE6\u5217\u5BFC\u822A\u3001\u53F3\u5217\u8BE6\u60C5\u6574\u7247\u900F\u58C1\u7EB8\u3002
+   \u8FD9\u91CC\u6309\u65B0\u7248\u7A33\u5B9A\u951A\u70B9\u8865\u5E95\uFF0C\u65E7\u7248\u89C4\u5219\u539F\u6837\u4FDD\u7559\u3002 */
+body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [class*="myWorkspace"]{
+  background:var(--wp-card-bg);
+  border-radius:14px;
+}
+/* sticky \u9876\u680F\u539F\u751F\u8BFB bg-base\uFF08\u900F\u660E\uFF09\u21D2 \u72EC\u7ACB\u8FD1\u5B9E\u5E95\uFF0C\u907F\u514D\u6EDA\u52A8\u5185\u5BB9\u4ECE\u5B83\u4E0B\u9762\u900F\u51FA\uFF1B\u4E0D\u4F9D\u8D56\u6BDB\u73BB\u7483\u5F00\u5173\u3002 */
+body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [data-plugin-bar][class*="pageBarWorkspace"]{
+  background-color:rgba(255,255,255,.92);
+}
+body[data-ds-dark-theme][data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [data-plugin-bar][class*="pageBarWorkspace"]{
+  background-color:rgba(24,26,30,.92);
+}
+/* \u7D27\u51D1\u5E03\u5C40\u7684 sticky \u641C\u7D22\u5934 / \u8FD4\u56DE\u6761\u540C\u6837\u8BFB bg-base \u21D2 \u7528\u540C\u4E00\u5F20\u5361\u7247\u5E95\u3002 */
+body[data-we-wallpaper] [data-plugin-panel] [class*="navigationShell"][data-mobile] [class*="searchHeader"],
+body[data-we-wallpaper] [data-plugin-panel] [class*="mobileBar"]{
+  background:var(--wp-card-bg);
+}
+/* \u65B0\u7248\u5927\u5361\u5E95\u5DF2\u4FDD\u8BC1\u53EF\u8BFB\u6027\uFF1A\u5355 tab \u9875\u6807\u9898\u3001\u300C\u5305\u542B\u7684\u7EC4\u4EF6\u300D\u6807\u9898/\u884C\u4E0D\u518D\u5957\u65E7\u7248 chip \u5E95\u4E0E\u884C\u5361\uFF0C\u6062\u590D\u539F\u751F\u6392\u7248\u3002 */
+body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [data-plugin-bar][class*="pageBarWorkspace"] [class*="pageTitle"]{
+  width:auto;
+  padding:0;
+  border-radius:0;
+  background:transparent;
+}
+body[data-we-wallpaper] [data-plugin-panel] [data-plugin-rows] [class*="sectionHead"]{
+  width:auto;
+  padding:0;
+  border-radius:0;
+  background:transparent;
+}
+body[data-we-wallpaper] [data-plugin-panel] [data-plugin-rows] li[data-plugin-row],
+body[data-we-wallpaper] [data-plugin-panel] [data-plugin-rows] li[data-plugin-row] + li[data-plugin-row]{
+  margin-top:0;
+  padding:12px 2px;
+  border-radius:0;
+  background:transparent;
+}
+
 /* \u2500\u2500 \u53F3\u4FA7\u680F\uFF08\u6587\u4EF6 / \u7EC8\u7AEF / \u6D4F\u89C8\u5668\u9762\u677F\uFF0C2026-09-18\uFF09 \u2500\u2500
    DSH \u7684\u53F3\u4FA7\u680F\u5185\u5BB9\u5BB9\u5668 [data-sidebar-right-panel] \u539F\u672C\u80CC\u666F\u5168\u900F\u660E\uFF0C\u9762\u677F\u5185\u5BB9\uFF08\u6587\u4EF6\u6811\u3001
    \u5DE5\u4F5C\u533A\u8DEF\u5F84\u3001\u5DE5\u5177\u56FE\u6807\u6761\uFF09\u76F4\u63A5\u538B\u58C1\u7EB8\uFF0C\u6D45\u8272\u4E3B\u9898\u4E0B\u9ED1\u5B57\u538B\u5728\u6697\u58C1\u7EB8\u4E0A\u5927\u7247\u53D1\u865A\u3002
