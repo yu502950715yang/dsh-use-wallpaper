@@ -707,7 +707,9 @@ body[data-we-wallpaper] [data-plugin-panel] [class*="crumb"]{
    详情头部换成 unified hero，旧版 li/detailMain 补丁失配；页面又靠 --dsw-alias-bg-base
    （壁纸模式被置 transparent）铺底 ⇒ 顶栏、左列导航、右列详情整片透壁纸。
    这里按新版稳定锚点补底，旧版规则原样保留。 */
-body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [class*="myWorkspace"]{
+/* 「我的」工作区：统一表面挂在滚动容器上（不是 myWorkspace 自身）——顶栏与内容共享同一层底，
+   吸顶时不会因顶栏再叠一层半透明底而发黑；底部 14px 圆角。 */
+body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]){
   background:var(--wp-card-bg);
   border-radius:0 0 14px 14px;
 }
@@ -718,11 +720,24 @@ body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [data-plugin-ba
 body[data-ds-dark-theme][data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [data-plugin-bar][class*="pageBarWorkspace"]{
   background-color:rgba(24,26,30,.92);
 }
-/* 「我的」工作区：顶栏与工作区同底同色且不吸顶。半透明顶栏若继续 sticky，只能在「压暗成实底」与「滚动内容透字」之间二选一；
-   有壁纸时随内容一起滚出，整页始终是一张连续表面（用户反馈：向下滚动顶栏会变黑）。 */
+/* 「我的」工作区：保持原生吸顶；顶栏自身透明（底色由 pageBody 统一提供），
+   吸附时只叠一层同色系轻模糊遮罩遮住滚过的内容（用户确认保留吸顶、接受轻微毛玻璃感）。 */
 body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]{
-  background:var(--wp-card-bg);
-  position:static;
+  background:transparent;
+  container-type:inline-size scroll-state;
+}
+body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+}
+@container scroll-state(stuck: top){
+  body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]::before{
+    backdrop-filter:blur(16px) saturate(130%);
+    -webkit-backdrop-filter:blur(16px) saturate(130%);
+  }
 }
 /* 新版工作区已有统一表面：撤掉旧全局面板居中叠加的毛玻璃带，避免只有中间一块发糊。 */
 body[data-we-wallpaper][data-we-glass] [class*="mainPanel"][data-global-panel]:has([data-plugin-panel] [class*="myWorkspace"])::before{
