@@ -2,7 +2,9 @@
 
 面向想改代码、补文档或提 PR 的人。**改代码前先读 [`AGENT.md`](./AGENT.md)**（架构、硬约束、踩坑记录）与 [`docs/superpowers/specs/`](./docs/superpowers/specs/) 下对应的设计文档 —— 这一步能省掉大部分返工。
 
-- 发现壁纸渲染不对：先看 README「使用前请了解」，仍无法解释的按 [Issue 模板](https://github.com/yu502950715yang/dsh-use-wallpaper/issues/new?template=bug_report.yml) 提 issue。
+文档导航见[文档中心](docs/README.md)；使用、配置与已知边界分别见[使用手册](docs/user-guide.md)和[配置参考](docs/configuration.md)。
+
+- 发现壁纸渲染不对：先看[使用手册](docs/user-guide.md)的功能与已知边界，仍无法解释的按 [Issue 模板](https://github.com/yu502950715yang/dsh-use-wallpaper/issues/new?template=bug_report.yml) 提 issue。
 - 安全问题：**不要开公开 issue**，按 [`SECURITY.md`](./SECURITY.md) 的渠道报告。
 
 ## 1. 开发环境

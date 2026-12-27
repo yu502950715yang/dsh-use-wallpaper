@@ -4,7 +4,7 @@
 
 - **0.1.0–0.8.2** 的历史记录见 GitHub Releases 与 git tag（其中 4 个早期 tag 未建 Release），本文件从 0.9.0 起逐版本记录。
 - 单次发布的用户文案（GitHub Release）按 [`.github/RELEASE_NOTES_TEMPLATE.md`](./.github/RELEASE_NOTES_TEMPLATE.md) 写；本文件面向长期回溯，按「破坏性变更 / 新增 / 变更 / 修复 / 移除」归类。
-- 兼容性、已知限制与素材边界的**现状**以 README「使用前请了解」与 [`AGENT.md`](./AGENT.md) §7 为准，本文件不重复维护。
+- 兼容性、已知限制与素材边界的**现状**以[使用手册](./docs/user-guide.md)、[配置参考](./docs/configuration.md)与 [`AGENT.md`](./AGENT.md) §7 为准，本文件不重复维护。
 
 ## [1.4.0] - 2026-12-27
 

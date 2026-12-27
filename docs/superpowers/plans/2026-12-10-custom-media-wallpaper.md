@@ -1,5 +1,7 @@
 # 自定义媒体壁纸（本地路径引用）Implementation Plan
 
+> **状态：历史实施计划，功能已实现。** 下面的 `- [ ]` 是编写计划时的原文，不是待办清单；当前用法与边界见[使用手册](../../user-guide.md)，当前实现细节见 [AGENT.md](../../../AGENT.md)。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 让用户配置一条本机绝对路径（文件或文件夹），其中的图片/视频作为壁纸出现在壁纸库里，可选中、收藏、轮播、持久化——不复制文件、不联网。

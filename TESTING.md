@@ -1,6 +1,6 @@
 # @dsh-use/wallpaper-engine 测试与卸载文档
 
-本文档用于插件安装后的验收测试，以及不好使时的完整卸载。适用环境：DSH Web GUI（`http://127.0.0.1:3080`）、Node ≥ 18、ESM-only、pnpm。
+本文档用于插件安装后的验收测试，以及不好使时的完整卸载。适用环境：DSH Web GUI（地址以启动输出为准；下文历史记录中的 `http://127.0.0.1:3080` 为当时示例）、Node ≥ 20（CI 用 22）、ESM-only、pnpm。
 
 ---
 
@@ -654,7 +654,7 @@ Test-Path "C:\Users\0009\.dsh\profiles\web\node_modules\@dsh-use\wallpaper-engin
 ### 3.4 卸载后如何回滚 / 重新安装
 
 - 卸载只影响 profile 配置与 node_modules 链接，**不会删除**本地仓库 `E:\code\dsh-use-wallpaper`。
-- 想重新装：按 README「安装与集成」重新加依赖 + bundles + cordis.patch.yml，再 `pnpm add "@dsh-use/wallpaper-engine@file:E:/code/dsh-use-wallpaper/packages/dsh-wallpaper-engine"` 强制重链即可。
+- 想重新装：按[安装文档](docs/install.md)重新添加插件；本地仓库可用 `dsh plugin --profile web add link:<仓库绝对路径>` 后再 `dsh plugin --profile web install`，桌面版在插件页重新添加。
 
 ## 4. 1.0 P0 修复真机验收（2026-11-10）
 

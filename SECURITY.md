@@ -17,7 +17,7 @@
 - 请在报告中给出：插件版本、DSH 版本、OS / 浏览器、复现步骤、影响（读到什么 / 能做什么）、最小 PoC。**不要附带你自己的壁纸路径、媒体曲目、个人截图等隐私数据**。
 - 处理方式：尽力在 **7 天内确认**、**30 天内给出修复或缓解方案**（个人项目，不承诺 SLA）；修复发布后再公开细节，可协商署名或匿名。
 - **不属于本插件安全问题**的情况，请走普通 issue：
-  - 某张壁纸本身加载失败 / 样式错乱 —— 归壁纸作者（见 README「使用前请了解」；插件不会修改壁纸文件）。
+  - 某张壁纸本身加载失败 / 样式错乱 —— 归壁纸作者（见[使用手册的已知边界](docs/user-guide.md#画面表现与已知边界)；插件不会修改壁纸文件）。
   - 第三方 web 壁纸页面自身的行为 / 联网 —— 该页面是独立第三方网页。
   - 需要「攻击者已能在你本机以你的用户身份执行代码」才能成立的问题（本地插件无法防御同用户权限的本地攻击者）。
   - DSH 宿主 / 桌面壳本身的鉴权、token 与进程隔离问题 —— 请报给 DeepSeek Harness。
@@ -69,7 +69,7 @@ scene 壁纸自带的脚本（SceneScript / 文本脚本）在 [QuickJS](https:/
 - 宿主桥只暴露渲染所需的最小能力：读写场景图层状态（`origin`/`scale`/`angles`/`alpha`/`color`、可见性）、用户属性、动画与纹理动画控制、`engine.timeOfDay`、按壁纸 id 隔离的 `localStorage`（键前缀 `we:scenescript:<壁纸id>:`，浏览器 localStorage 配额/隐私模式下静默失败）。
 - 脚本**不能**访问宿主 DOM、网络、文件系统或 Node API；能请求的资源只有当前场景包内的纹理（`particle-texture`/`scene-asset` 路由，pkg 未命中时回退 WE 引擎 assets 目录）。
 - 解析器只把壁纸素材当数据：`.tex` / `.pkg` / `.mdl` / `scene.json` 的畸形输入不允许越界读或执行（有单测覆盖）。
-- **纹理解压预算（2026-11-10）**：`.tex` 的 mip「解压字节数 / 宽高」由第三方素材声明。此前按声明值直接分配内存 ⇒ 恶意素材可用 `64 image × 256 mip` 各声明 1GB + 空载荷让渲染进程 OOM。现在分配大小按 `format + 宽高` 推导、声明不一致/空载荷/解压长度不符一律拒绝，并受 4 个可配置预算约束（`texMaxMipBytes` / `texMaxTextureBytes` / `texMaxMipCount` / `texMaxDimension`，见 README 配置项）；超预算的纹理按缺失处理、走降级链，不影响页面其余部分。
+- **纹理解压预算（2026-11-10）**：`.tex` 的 mip「解压字节数 / 宽高」由第三方素材声明。此前按声明值直接分配内存 ⇒ 恶意素材可用 `64 image × 256 mip` 各声明 1GB + 空载荷让渲染进程 OOM。现在分配大小按 `format + 宽高` 推导、声明不一致/空载荷/解压长度不符一律拒绝，并受 4 个可配置预算约束（`texMaxMipBytes` / `texMaxTextureBytes` / `texMaxMipCount` / `texMaxDimension`，见[配置参考](docs/configuration.md)）；超预算的纹理按缺失处理、走降级链，不影响页面其余部分。
 - **非 LZ4 / 编码载荷（2026-12-07）**：非 LZ4 的原始像素/块载荷也按 `format + 宽高` 推导 expected，`bytesLen < expected` 拒绝、mip 宽高受 `maxDimension`，翻转前再校验短数据；编码图像/视频载荷是压缩流，不按 raw 校验。`flags` bit5 的畸形 raw 仍可绕过 `parseTex` 的 expected 检查，但受纹理预算约束、下游解码失败即降级（残余见 §5.6）。
 - **粒子素材（Rust/wasm）加固（2026-11-10）**：粒子 JSON 同属第三方素材——解析失败转 JS 异常（不 panic、跳过该粒子层）、`maxcount` 硬上限 16384（防构造期无界分配）、角度归一化 O(1)（防死循环卡死页面）、非有限数值与 `dt` 一律过滤。见 `AGENT.md` §5.62。
 - **shader 预处理上限（2026-12-07）**：入口源 ≤4 MiB（按 UTF-16 length）；include 展开 ≤64 次，且每次 include 替换后输出 ≤4 MiB；超限抛错，调用方跳过整条 effect 链（该 effect），不影响其它效果链。
@@ -155,7 +155,7 @@ Windows SMTC 的曲目/歌手/专辑/封面会交给当前 scene 壁纸的脚本
 
 ## 6. 清理与自检
 
-- 彻底卸载后清理残留（不清理也不影响使用）：删 `~/.dsh-use-wallpaper`（或 `DSH_USE_WALLPAPER_DATA_DIR` 指定的目录）、清 localStorage 的 `we:` 前缀键、从 profile `cordis.patch.yml` 移除 `dsh-wallpaper-engine` 条目。命令见 README「卸载」。
+- 彻底卸载后清理残留（不清理也不影响使用）：删 `~/.dsh-use-wallpaper`（或 `DSH_USE_WALLPAPER_DATA_DIR` 指定的目录）、清 localStorage 的 `we:` 前缀键、从 profile `cordis.patch.yml` 移除 `dsh-wallpaper-engine` 条目。命令见[安装文档的「卸载」](docs/install.md#8-卸载)。
 - 自检：设置 → Wallpaper 壁纸 → 实时渲染 card 查看渲染健康状态；`window.__wallpaperEngine.health()` / `.videoHealth()` 可打印同一份快照。1.0 起面板「关于」提供「复制诊断信息」（**不含个人路径与媒体信息**），贴 issue 前请先自行检查内容。
 
 ## 7. 变更记录

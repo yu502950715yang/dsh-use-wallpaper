@@ -1,5 +1,7 @@
 # 桌面版 web 壁纸回环伴生源 Implementation Plan
 
+> **状态：历史实施计划，功能已实现并随 v1.3.0 发布。** 下面的 `- [ ]` 是编写计划时的原文，不是待办清单；当前实现约束见 [AGENT.md](../../../AGENT.md)，版本变化见[更新日志](../../../CHANGELOG.md)。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 在 DSH Desktop `0.3.0-rc.4` 上恢复 web 壁纸显示：桌面分支改由插件自有的、仅回环的只读伴生源承载 iframe，同时保留现有跨源沙箱、WebGL 同源能力与 `dsh web` 旧路径。
