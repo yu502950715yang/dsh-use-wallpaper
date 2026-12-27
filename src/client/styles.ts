@@ -718,25 +718,11 @@ body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [data-plugin-ba
 body[data-ds-dark-theme][data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [data-plugin-bar][class*="pageBarWorkspace"]{
   background-color:rgba(24,26,30,.92);
 }
-/* 「我的」工作区：顶栏与工作区同底同色，静止时是一整块表面；滚到吸附时才叠同色系近实底，避免内容穿过。 */
+/* 「我的」工作区：顶栏与工作区同底同色且不吸顶。半透明顶栏若继续 sticky，只能在「压暗成实底」与「滚动内容透字」之间二选一；
+   有壁纸时随内容一起滚出，整页始终是一张连续表面（用户反馈：向下滚动顶栏会变黑）。 */
 body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]{
   background:var(--wp-card-bg);
-  container-type:inline-size scroll-state;
-}
-body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]::before{
-  content:"";
-  position:absolute;
-  inset:0;
-  z-index:-1;
-  pointer-events:none;
-}
-@container scroll-state(stuck: top){
-  body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]::before{
-    background:rgba(255,255,255,.92);
-  }
-  body[data-ds-dark-theme][data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]::before{
-    background:rgba(16,18,24,.92);
-  }
+  position:static;
 }
 /* 新版工作区已有统一表面：撤掉旧全局面板居中叠加的毛玻璃带，避免只有中间一块发糊。 */
 body[data-we-wallpaper][data-we-glass] [class*="mainPanel"][data-global-panel]:has([data-plugin-panel] [class*="myWorkspace"])::before{
