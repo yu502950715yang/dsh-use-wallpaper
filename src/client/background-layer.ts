@@ -670,6 +670,7 @@ export function createBackgroundLayer(root: HTMLElement, opts: BackgroundLayerOp
       const style = document.documentElement.style;
       if (!chatGlassEnabled) {
         style.removeProperty('--wp-glass-alpha');
+        style.removeProperty('--wp-glass-alpha-light');
         style.removeProperty('--wp-glass-blur');
         style.removeProperty('--wp-page-alpha');
         style.removeProperty('--wp-page-glass-blur');
@@ -679,6 +680,8 @@ export function createBackgroundLayer(root: HTMLElement, opts: BackgroundLayerOp
       const alpha = 0.2 + 0.62 * (v / 100);
       const blur = Math.round(32 * (v / 100));
       style.setProperty('--wp-glass-alpha', String(alpha));
+      // 浅色模式的玻璃是近白底，同一 alpha 会叠成灰雾；浅色单独提高不透明度（30 档约 62%）。
+      style.setProperty('--wp-glass-alpha-light', String(Math.min(0.86, alpha * 1.6)));
       style.setProperty('--wp-glass-blur', `${blur}px`);
       // 面板页内容列：低于 45% 的底色 / 8px 的模糊对 12–14px 小字无效。
       style.setProperty('--wp-page-alpha', String(Math.max(0.45, alpha)));

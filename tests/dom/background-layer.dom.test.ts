@@ -809,6 +809,7 @@ describe('createBackgroundLayer (DOM)', () => {
     const cleanup = () => {
       document.body.removeAttribute('data-we-glass');
       document.documentElement.style.removeProperty('--wp-glass-alpha');
+      document.documentElement.style.removeProperty('--wp-glass-alpha-light');
       document.documentElement.style.removeProperty('--wp-glass-blur');
       document.documentElement.style.removeProperty('--wp-page-alpha');
       document.documentElement.style.removeProperty('--wp-page-glass-blur');
@@ -822,17 +823,30 @@ describe('createBackgroundLayer (DOM)', () => {
       layer.setChatGlass(true, 45);
       expect(document.body.hasAttribute('data-we-glass')).toBe(true);
       expect(Number(document.documentElement.style.getPropertyValue('--wp-glass-alpha'))).toBeCloseTo(0.479, 3);
+      expect(Number(document.documentElement.style.getPropertyValue('--wp-glass-alpha-light'))).toBeCloseTo(0.766, 3);
       expect(document.documentElement.style.getPropertyValue('--wp-glass-blur')).toBe('14px');
       cleanup();
     });
 
-    it('关闭：撤掉属性与两个变量（样式回到零命中）', () => {
+    it('浅色专用有效底不透明度：30 档约 62%，100 档封顶 86%', () => {
+      cleanup();
+      const layer = createBackgroundLayer(root());
+      layer.setChatGlass(true, 30);
+      expect(Number(document.documentElement.style.getPropertyValue('--wp-glass-alpha'))).toBeCloseTo(0.386, 3);
+      expect(Number(document.documentElement.style.getPropertyValue('--wp-glass-alpha-light'))).toBeCloseTo(0.618, 3);
+      layer.setChatGlass(true, 100);
+      expect(Number(document.documentElement.style.getPropertyValue('--wp-glass-alpha-light'))).toBeCloseTo(0.86, 3);
+      cleanup();
+    });
+
+    it('关闭：撤掉属性与玻璃变量（样式回到零命中）', () => {
       cleanup();
       const layer = createBackgroundLayer(root());
       layer.setChatGlass(true, 45);
       layer.setChatGlass(false, 45);
       expect(document.body.hasAttribute('data-we-glass')).toBe(false);
       expect(document.documentElement.style.getPropertyValue('--wp-glass-alpha')).toBe('');
+      expect(document.documentElement.style.getPropertyValue('--wp-glass-alpha-light')).toBe('');
       expect(document.documentElement.style.getPropertyValue('--wp-glass-blur')).toBe('');
       cleanup();
     });
@@ -876,12 +890,14 @@ describe('createBackgroundLayer (DOM)', () => {
       const layer = createBackgroundLayer(root());
       layer.setChatGlass(true, 17);
       expect(Number(document.documentElement.style.getPropertyValue('--wp-glass-alpha'))).toBeCloseTo(0.305, 3);
+      expect(Number(document.documentElement.style.getPropertyValue('--wp-glass-alpha-light'))).toBeCloseTo(0.489, 3);
       expect(Number(document.documentElement.style.getPropertyValue('--wp-page-alpha'))).toBeCloseTo(0.45, 3);
       expect(document.documentElement.style.getPropertyValue('--wp-page-glass-blur')).toBe('8px');
       layer.setChatGlass(true, 90);
       expect(Number(document.documentElement.style.getPropertyValue('--wp-page-alpha'))).toBeCloseTo(0.758, 3);
       expect(document.documentElement.style.getPropertyValue('--wp-page-glass-blur')).toBe('29px');
       layer.setChatGlass(false, 90);
+      expect(document.documentElement.style.getPropertyValue('--wp-glass-alpha-light')).toBe('');
       expect(document.documentElement.style.getPropertyValue('--wp-page-alpha')).toBe('');
       expect(document.documentElement.style.getPropertyValue('--wp-page-glass-blur')).toBe('');
       cleanup();
