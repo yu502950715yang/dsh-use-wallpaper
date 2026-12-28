@@ -2375,6 +2375,35 @@ body[data-ds-dark-theme][data-we-wallpaper] [data-question-key] section{
   background-color:rgba(24,26,30,.75);
   background-image:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02) 38%,rgba(255,255,255,.03));
 }
+/* \u2500\u2500 \u5E95\u90E8\u7EDF\u8BA1\u680F\uFF082026-12-28\uFF09\uFF1A\u8F6E\u6B21/\u7F13\u5B58/\u8D39\u7528\u76F4\u63A5\u538B\u5728\u58C1\u7EB8\u4E0A\u5BF9\u6BD4\u4E0D\u8DB3 \u21D2 \u5B9E\u5E95\u80F6\u56CA + \u63D0\u4EAE\u6587\u5B57\uFF08\u4E0D\u52A0 blur\uFF09\u3002 \u2500\u2500 */
+body[data-we-wallpaper] [data-composer-dock]:has([data-composer-stat]){
+  box-sizing:border-box;
+  padding:3px 14px;
+  border:1px solid var(--wp-dock-border);
+  border-radius:999px;
+  background:var(--wp-dock-bg);
+  box-shadow:var(--wp-dock-shadow);
+  color:var(--wp-dock-fg);
+  --dsw-alias-label-tertiary:var(--wp-dock-fg);
+  --dsw-alias-label-secondary:var(--wp-dock-fg-strong);
+  --dsw-alias-separator-primary:var(--wp-dock-sep);
+}
+body[data-we-wallpaper]:not([data-ds-dark-theme]) [data-composer-dock]:has([data-composer-stat]){
+  --wp-dock-bg:rgba(255,255,255,.72);
+  --wp-dock-border:rgba(15,17,22,.10);
+  --wp-dock-fg:rgba(15,17,22,.68);
+  --wp-dock-fg-strong:rgba(15,17,22,.84);
+  --wp-dock-sep:rgba(15,17,22,.22);
+  --wp-dock-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 2px 8px rgba(15,17,22,.08);
+}
+body[data-ds-dark-theme][data-we-wallpaper] [data-composer-dock]:has([data-composer-stat]){
+  --wp-dock-bg:rgba(18,20,25,.68);
+  --wp-dock-border:rgba(255,255,255,.10);
+  --wp-dock-fg:rgba(255,255,255,.72);
+  --wp-dock-fg-strong:rgba(255,255,255,.88);
+  --wp-dock-sep:rgba(255,255,255,.22);
+  --wp-dock-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 2px 8px rgba(0,0,0,.25);
+}
 /* \u2500\u2500 \u5BF9\u8BDD\u533A\u6587\u5B57\u5217\u6BDB\u73BB\u7483\uFF082026-11-16\uFF0C\u53EF\u9009\uFF1B\u9ED8\u8BA4\u5173 = \u672C\u8282\u4E0D\u547D\u4E2D\uFF0C\u96F6\u56DE\u5F52\uFF09 \u2500\u2500
    \u53EA\u7ED9 DSH \u7684 920px \u6D88\u606F\u5217\uFF08[class*="_column"]\uFF09\u52A0\u73BB\u7483\uFF1A\u58C1\u7EB8\u4E0D\u538B\u6697\uFF0C\u6807\u9898\u680F/\u4FA7\u680F/\u8F93\u5165\u6846\u4E0D\u53C2\u4E0E\u3002
    \u5F3A\u5EA6\u7531 background-layer.setChatGlass \u5199\u7684 --wp-glass-alpha\uFF080.20\u20130.82\uFF09\u4E0E

@@ -67,6 +67,23 @@ describe('styles 主题适配', () => {
     const dark = /body\[data-ds-dark-theme\]\[data-we-wallpaper\]\s*\[data-question-key\]\s*section\s*\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
     expect(dark).toMatch(/background-color:rgba\(2[0-9],\s*2[0-9],\s*3[0-9],\s*\.7\d*\)/);
   });
+  it('底部统计栏（2026-12-28）：有壁纸且存在统计时用实底胶囊并提亮文字，不加模糊', () => {
+    const light = /body\[data-we-wallpaper\]:not\(\[data-ds-dark-theme\]\)\s+\[data-composer-dock\]:has\(\[data-composer-stat\]\)\s*\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
+    const dark = /body\[data-ds-dark-theme\]\[data-we-wallpaper\]\s+\[data-composer-dock\]:has\(\[data-composer-stat\]\)\s*\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
+    const base = /body\[data-we-wallpaper\]\s+\[data-composer-dock\]:has\(\[data-composer-stat\]\)\s*\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
+    expect(light).toMatch(/--wp-dock-bg:rgba\(255,\s*255,\s*255,\s*\.72\)/);
+    expect(dark).toMatch(/--wp-dock-bg:rgba\(18,\s*20,\s*25,\s*\.68\)/);
+    expect(light).toMatch(/--wp-dock-fg:rgba\(15,\s*17,\s*22,\s*\.68\)/);
+    expect(dark).toMatch(/--wp-dock-fg:rgba\(255,\s*255,\s*255,\s*\.72\)/);
+    expect(base).toMatch(/border-radius:999px/);
+    expect(base).toMatch(/background:var\(--wp-dock-bg\)/);
+    expect(base).toMatch(/--dsw-alias-label-tertiary:var\(--wp-dock-fg\)/);
+    expect(base).toMatch(/--dsw-alias-label-secondary:var\(--wp-dock-fg-strong\)/);
+    expect(base).toMatch(/--dsw-alias-separator-primary:var\(--wp-dock-sep\)/);
+    expect(base).not.toMatch(/backdrop-filter/);
+    // 未开壁纸时不改写统计栏（只读 wallpaper 模式）。
+    expect(WALLPAPER_CSS).not.toMatch(/(^|\n)\[data-composer-dock\]/);
+  });
   it('整区 scrollBody 不 blur（壁纸在气泡间清晰可见，不遮挡背景）', () => {
     expect(WALLPAPER_CSS).not.toMatch(/\[class\*="scrollBody"\]\s*\{[^}]*backdrop-filter/);
   });
