@@ -6,6 +6,12 @@
 - 单次发布的用户文案（GitHub Release）按 [`.github/RELEASE_NOTES_TEMPLATE.md`](./.github/RELEASE_NOTES_TEMPLATE.md) 写；本文件面向长期回溯，按「破坏性变更 / 新增 / 变更 / 修复 / 移除」归类。
 - 兼容性、已知限制与素材边界的**现状**以[使用手册](./docs/user-guide.md)、[配置参考](./docs/configuration.md)与 [`AGENT.md`](./AGENT.md) §7 为准，本文件不重复维护。
 
+## [Unreleased]
+
+### 修复（Fixed）
+
+- **插件页向下滚动时顶栏变黑**：有壁纸的「我的」工作区现在把统一半透明表面挂在滚动容器上，顶栏保持原生吸顶并与其共享同一层底；吸附时只追加同色系轻模糊遮罩遮住滚过的内容，不再叠加 92% 深色实底。无壁纸与其它插件 tab 保持原行为。
+
 ## [1.4.0] - 2026-12-27
 
 ### 修复（Fixed）

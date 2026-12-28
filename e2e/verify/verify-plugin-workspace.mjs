@@ -3,8 +3,8 @@
 // 自起 http server + headless Edge（不依赖 DSH token），用 **DSH 真实样式**（从 app.asar 现场提取的
 // 主题 token CSS + PluginManagerPage / MyPluginsWorkspace / UnifiedPluginDetail 的 CSS module）与
 // **插件真实 CSS**（esbuild 打包 src/client/styles.ts 导出的 WALLPAPER_CSS）渲染新版插件页的真实 DOM 层级：
-//   ?plugin=1&theme=dark|light   有壁纸的「我的」工作区：顶栏静止与卡片同底、吸附时近实底、隐藏居中毛玻璃带
-//   ?plugin=1&theme=light&workspace=0  非工作区 tab 对照：保留原毛玻璃带与近实底顶栏
+//   ?plugin=1&theme=dark|light   有壁纸的「我的」工作区：统一表面挂在滚动容器；顶栏保持吸顶、吸附时只加轻模糊不变黑；隐藏居中毛玻璃带
+//   ?plugin=1&theme=light&workspace=0  非工作区 tab 对照：保留原毛玻璃带与吸顶近实底顶栏
 //   ?plugin=0&theme=light        无壁纸对照：工作区仍透明（插件不改变原生页面）
 // 用法：node e2e/verify/verify-plugin-workspace.mjs [--port=9825] [--cdp-port=9242] [--asar=<path>]
 // 退出码：0 = 全部判据通过；1 = 有判据失败或脚本异常（可作 CI 门禁）。
@@ -225,12 +225,15 @@ const PROBE = `(() => {
     bodyClass: document.body.getAttributeNames().join(','),
     hasWorkspace: !!q(ws),
     scrollTop: body ? body.scrollTop : null,
-    workspaceBg: prop(ws, 'backgroundColor'),
-    workspaceRadius: prop(ws, 'borderRadius'),
+    surfaceBg: prop('[data-plugin-panel] [data-plugin-body]', 'backgroundColor'),
+    surfaceRadius: prop('[data-plugin-panel] [data-plugin-body]', 'borderRadius'),
     barBg: prop(bar, 'backgroundColor'),
+    barPosition: prop(bar, 'position'),
+    barTop: q(bar) ? Math.round(q(bar).getBoundingClientRect().top) : null,
     barContainerType: prop(bar, 'containerType'),
     barContainerName: prop(bar, 'containerName'),
     barOverlayBg: pseudo(bar, 'backgroundColor'),
+    barOverlayFilter: pseudo(bar, 'backdropFilter'),
     glassBandDisplay: pseudo(main, 'display'),
     searchHeaderBg: prop('[class*="navigationShell"] [class*="searchHeader"]', 'backgroundColor'),
     mobileBarBg: prop('[data-plugin-panel] [class*="mobileBar"]', 'backgroundColor'),
@@ -256,10 +259,13 @@ async function measure(query) {
   if (rest.hasWorkspace) {
     await send('Runtime.evaluate', { expression: `document.querySelector('[data-plugin-panel] [data-plugin-body]').scrollTop = 320` });
     await sleep(350);
-    const stuck = await read();
-    rest.stuckScrollTop = stuck.scrollTop;
-    rest.stuckBarBg = stuck.barBg;
-    rest.stuckOverlayBg = stuck.barOverlayBg;
+    const scrolled = await read();
+    rest.scrolledScrollTop = scrolled.scrollTop;
+    rest.scrolledBarBg = scrolled.barBg;
+    rest.scrolledOverlayBg = scrolled.barOverlayBg;
+    rest.scrolledBarTop = scrolled.barTop;
+    rest.scrolledBarPosition = scrolled.barPosition;
+    rest.scrolledOverlayFilter = scrolled.barOverlayFilter;
   }
   return rest;
 }
@@ -300,25 +306,32 @@ try {
   console.log('\n--- control light (plugin=1, 非工作区 tab) ---', JSON.stringify(control));
 
   const checks = [
-    ['深色 + 壁纸：工作区大卡用深色半透明底 rgba(16, 18, 24, 0.62)',
-      dark.workspaceBg === 'rgba(16, 18, 24, 0.62)'],
-    ['深色 + 壁纸：顶栏静止时与工作区同底同色（rgba(16, 18, 24, 0.62)），overlay 透明',
-      dark.barBg === 'rgba(16, 18, 24, 0.62)' && dark.barOverlayBg === 'rgba(0, 0, 0, 0)'
+    ['深色 + 壁纸：统一表面挂在 pageBody 上，深色半透明底 rgba(16, 18, 24, 0.62)',
+      dark.surfaceBg === 'rgba(16, 18, 24, 0.62)'],
+    ['深色 + 壁纸：顶栏自身透明、保留吸顶，底由统一表面提供；静止无模糊覆盖层',
+      dark.barBg === 'rgba(0, 0, 0, 0)' && dark.barOverlayBg === 'rgba(0, 0, 0, 0)' && dark.barOverlayFilter === 'none'
+      && dark.barPosition === 'sticky' && dark.barTop === 0
       && dark.barContainerType === 'inline-size scroll-state' && dark.barContainerName.includes('plugin-page-bar')],
-    ['深色 + 壁纸：顶栏滚到吸附后叠同色系近实底 rgba(16, 18, 24, 0.92)',
-      dark.stuckScrollTop > 0 && dark.stuckOverlayBg === 'rgba(16, 18, 24, 0.92)' && dark.stuckBarBg === 'rgba(16, 18, 24, 0.62)'],
-    ['浅色 + 壁纸：工作区大卡用浅色半透明底 rgba(255, 255, 255, 0.72)',
-      light.workspaceBg === 'rgba(255, 255, 255, 0.72)'],
-    ['浅色 + 壁纸：顶栏静止时与工作区同底同色（rgba(255, 255, 255, 0.72)），overlay 透明',
-      light.barBg === 'rgba(255, 255, 255, 0.72)' && light.barOverlayBg === 'rgba(0, 0, 0, 0)'],
-    ['浅色 + 壁纸：顶栏滚到吸附后叠近实底 rgba(255, 255, 255, 0.92)',
-      light.stuckScrollTop > 0 && light.stuckOverlayBg === 'rgba(255, 255, 255, 0.92)' && light.stuckBarBg === 'rgba(255, 255, 255, 0.72)'],
-    ['工作区卡片与顶栏拼成一张表面（顶部无圆角，底部 14px）',
-      dark.workspaceRadius === '0px 0px 14px 14px' && light.workspaceRadius === '0px 0px 14px 14px'],
+    ['深色 + 壁纸：向下滚动后顶栏仍吸顶（top=0），仅开启同色系轻模糊、不变黑不加底色',
+      dark.scrolledScrollTop > 0 && Math.abs(dark.scrolledBarTop) <= 1 && dark.scrolledBarPosition === 'sticky'
+      && dark.scrolledBarBg === 'rgba(0, 0, 0, 0)' && dark.scrolledOverlayBg === 'rgba(0, 0, 0, 0)'
+      && typeof dark.scrolledOverlayFilter === 'string' && dark.scrolledOverlayFilter.includes('blur(')],
+    ['浅色 + 壁纸：统一表面挂在 pageBody 上，浅色半透明底 rgba(255, 255, 255, 0.72)',
+      light.surfaceBg === 'rgba(255, 255, 255, 0.72)'],
+    ['浅色 + 壁纸：顶栏自身透明、保留吸顶；静止无模糊覆盖层',
+      light.barBg === 'rgba(0, 0, 0, 0)' && light.barOverlayBg === 'rgba(0, 0, 0, 0)' && light.barOverlayFilter === 'none'
+      && light.barPosition === 'sticky' && light.barTop === 0],
+    ['浅色 + 壁纸：向下滚动后顶栏仍吸顶（top=0），仅开启同色系轻模糊、不变黑不加底色',
+      light.scrolledScrollTop > 0 && Math.abs(light.scrolledBarTop) <= 1 && light.scrolledBarPosition === 'sticky'
+      && light.scrolledBarBg === 'rgba(0, 0, 0, 0)' && light.scrolledOverlayBg === 'rgba(0, 0, 0, 0)'
+      && typeof light.scrolledOverlayFilter === 'string' && light.scrolledOverlayFilter.includes('blur(')],
+    ['统一表面覆盖顶栏与工作区（顶部无圆角，底部 14px）',
+      dark.surfaceRadius === '0px 0px 14px 14px' && light.surfaceRadius === '0px 0px 14px 14px'],
     ['「我的」工作区页隐藏全局面板居中毛玻璃带（深/浅主题）',
       dark.glassBandDisplay === 'none' && light.glassBandDisplay === 'none'],
-    ['对照：非工作区 tab 保留原毛玻璃带与近实底顶栏（改动只作用于工作区页）',
-      control.hasWorkspace === false && control.glassBandDisplay !== 'none' && control.barBg === 'rgba(255, 255, 255, 0.92)'],
+    ['对照：非工作区 tab 保留原毛玻璃带与吸顶近实底顶栏（改动只作用于工作区页）',
+      control.hasWorkspace === false && control.glassBandDisplay !== 'none'
+      && control.barBg === 'rgba(255, 255, 255, 0.92)' && control.barPosition === 'sticky'],
     ['紧凑布局 + 壁纸：sticky 搜索头用卡片底（不读被置透明的 --dsw-alias-bg-base）',
       compact.searchHeaderBg === 'rgba(255, 255, 255, 0.72)'],
     ['紧凑布局 + 壁纸：返回条 mobileBar 用卡片底',
@@ -331,10 +344,11 @@ try {
       && dark.rowPaddingTop === '12px' && dark.rowPaddingLeft === '2px'
       && light.rowPaddingTop === '12px' && light.rowPaddingLeft === '2px'
       && dark.rowRadius === '0px' && light.rowRadius === '0px'],
-    ['无壁纸对照：工作区保持原生透明（插件不改变无壁纸时的页面）',
-      native.workspaceBg === 'rgba(0, 0, 0, 0)'],
+    ['无壁纸对照：统一表面不生效（插件不改变无壁纸时的页面底色）',
+      native.surfaceBg === 'rgba(0, 0, 0, 0)'],
     ['无壁纸对照：body 无 data-we-wallpaper，顶栏不被壁纸规则改成半透明 0.92',
-      !native.bodyClass.includes('data-we-wallpaper') && native.barBg !== 'rgba(255, 255, 255, 0.92)'],
+      !native.bodyClass.includes('data-we-wallpaper') && native.barBg !== 'rgba(255, 255, 255, 0.92)'
+      && native.barPosition === 'sticky'],
     ['壁纸模式 body 属性正确（深色带 data-ds-dark-theme + data-we-wallpaper）',
       dark.bodyClass.includes('data-ds-dark-theme') && dark.bodyClass.includes('data-we-wallpaper')
       && dark.bodyClass.includes('data-we-glass') && light.bodyClass.includes('data-we-glass')
