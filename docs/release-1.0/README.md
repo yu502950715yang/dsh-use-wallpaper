@@ -1,5 +1,7 @@
 # 1.0.0 发布差距分析（2026-11-10 重新分析，基准 v0.13.1）
 
+> **档案状态：历史发布快照。** 本文保留 2026-11-10 当时的问题、判断与待办，后文不再随版本更新；其中“还差什么”“尚未执行”等描述不代表当前状态。1.0.0 已发布，当前版本与变更见[更新日志](../../CHANGELOG.md)，当前能力与边界见[使用手册](../user-guide.md)，全部现行文档见[文档中心](../README.md)。
+
 > **本文档已于 2026-11-10 重新分析**，基准从 v0.13.0（HEAD `0056109`）更新为 **v0.13.1（HEAD `6069b26`）**。
 > 支撑材料：三份 v0.13.0 基线审计（[rendering-gaps.md](./rendering-gaps.md) / [release-engineering.md](./release-engineering.md) / [product-platform-gaps.md](./product-platform-gaps.md)）+ 两份 v0.13.1 增量复测（[rendering-gaps-delta.md](./rendering-gaps-delta.md) / [release-engineering-delta.md](./release-engineering-delta.md)）。
 >

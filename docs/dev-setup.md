@@ -5,7 +5,7 @@
 - **开发 / 构建环境**：写代码、编译产物（`tsc` / `wasm-pack` / `esbuild`）必需。
 - **运行 / 测试环境**：把插件挂到 `dsh web` 里实际验证效果所需。
 
-> 当前项目**只在 Windows 上做过测试**，macOS 未验证。本仓库没有 `.nvmrc` / `rust-toolchain` / `engines` 等版本锁定文件，因此工具**主版本**对齐即可，若构建报错优先核查文末「常见坑」。
+> 当前项目**只在 Windows 上做过测试**，macOS 未验证。Node 下限由 `package.json` 的 `engines.node` 声明（`>=20`，CI 使用 22），Rust 使用稳定版；仓库没有 `.nvmrc` / `rust-toolchain` 等额外版本锁定文件，其余工具主版本对齐即可。若构建报错，优先核查文末「常见坑」。
 
 ---
 
@@ -13,7 +13,7 @@
 
 | 工具 | 版本 | 用途 |
 |---|---|---|
-| Node.js | ≥ 18（推荐 20/22） | host 侧 ESM 编译；用 nvm 装 |
+| Node.js | ≥ 20（CI 用 22，推荐 22） | host 侧 ESM 编译、vitest 与 e2e |
 | pnpm | ≥ 8（推荐 9） | 本项目是 pnpm workspace，**使用 pnpm 而非 npm** |
 | TypeScript | devDependency（^5.9） | `pnpm run build`（tsc strict） |
 | Rust（cargo） | edition 2021，最新稳定版 | wasm 引擎 `wasm/` 源码 |
@@ -54,7 +54,7 @@ pnpm run build:client   # node scripts/build-client.mjs → dist/client.js + 复
 ### 1.3 测试
 
 ```bash
-pnpm test                 # vitest run（node + jsdom 双环境，约 373 个用例）
+pnpm test                 # vitest run（node + jsdom 双环境）
 cd wasm && cargo test     # Rust native 单测（无 render feature，跑解析/数学模块）
 ```
 
@@ -64,9 +64,9 @@ cd wasm && cargo test     # Rust native 单测（无 render feature，跑解析/
 
 | 项 | 说明 |
 |---|---|
-| DeepSeek Harness（dsh） | 需 `web` / `web` profile，插件挂载到 DSH Web GUI |
+| DeepSeek Harness（dsh） | `dsh web`（profile 名 `web`），插件挂载到 DSH Web GUI |
 | Wallpaper Engine（Steam） | **建议安装**（提供测试用 scene / 视频 / web 壁纸源 `workshop/content/431960`；未装则壁纸列表为空） |
-| 浏览器 | 支持 **WebGPU** 的 Chrome / Edge（scene 壁纸动画需要；不支持时 scene 回退 preview 图，其余类型不受影响） |
+| 浏览器 | 支持 **WebGL2** 的 Chrome / Edge（scene 壁纸实时渲染需要，**不依赖 WebGPU**；不支持时 scene 回退 preview 图，其余类型不受影响） |
 | Windows | 当前仅适配 Windows |
 
 ---
@@ -117,7 +117,7 @@ Copy-Item "$src\dist\*" "$dst\dist\" -Recurse -Force
      esbuild: true
    ```
    否则 `pnpm run build:client` 可能失败。
-3. **wasm 必须是 `--target web`**：用成 `--target module` 会导致 wasm 静默失败、运行时一直回退 JS 渲染器。`build:wasm` 已用正确参数，除非手动执行 `wasm-pack` 否则勿改。
+3. **wasm 必须是 `--target web`**：用成 `--target module` 会导致 wasm 加载失败，粒子模拟与相关渲染不可用。`build:wasm` 已用正确参数，除非手动执行 `wasm-pack`，否则不要改参数。
 4. **构建顺序**：改 Rust 后必须 `build:wasm` 再 `build:client`（见 §1.2）。
 5. **测试沙箱**：vitest/esbuild 依赖子进程（命名管道），在受限沙箱下会报 `spawn EPERM`——需完整权限运行。
 
@@ -125,6 +125,7 @@ Copy-Item "$src\dist\*" "$dst\dist\" -Recurse -Force
 
 ## 5. 相关文档
 
-- `AGENT.md`：仓库结构与踩坑记录（改动代码前先读）。
-- `docs/superpowers/`：设计文档与实施计划。
+- [文档中心](README.md)：全部现行文档与历史档案入口。
+- [`AGENT.md`](../AGENT.md)：仓库结构、硬约束与踩坑记录（改动代码前先读）。
+- [`docs/superpowers/`](superpowers/README.md)：设计文档与实施计划档案（历史记录，不是当前规范）。
 - 本文件：新电脑开发环境初始化。

@@ -83,7 +83,7 @@
    - 版本唯一性以 npm 为准（`npm view @dsh-use/wallpaper-engine versions`）。
 2. **1.x 内不允许破坏**（以下任一都算 major）：设置字段重命名/删除、设置默认值改变、降级链语义变化、`localStorage` / 数据目录键变更、host HTTP 路由契约变更、`exports` / `files` 收窄、DSH 最低版本抬高、卸载/升级需要用户手工清理的场景。
 3. **什么算「用户可感知」**（用于 minor/patch 判定）：设置面板的控件与文案、设置默认值、降级链行为（scene → video → 缓存帧 → preview → 空态）、e2e 判据语义、市场索引/安装方式（包名、安装命令、`engines` 范围）。纯内部重构、注释、测试改动不计。
-4. **废弃窗口**：计划删除的能力先用一个 **minor** 在 README 与发布说明标 `deprecated`（并打运行日志），至少保留一个 minor 周期；**下一个 major 才能删**。没有废弃公告就直接删 = 违规。
+4. **废弃窗口**：计划删除的能力先用一个 **minor** 在 `docs/user-guide.md` 与发布说明标 `deprecated`（并打运行日志），至少保留一个 minor 周期；**下一个 major 才能删**。没有废弃公告就直接删 = 违规。
 5. **DSH 兼容策略**（`engines.dsh`，`package.json` 与 `index.json` 必须一致）：
    - **抬上界**（如 `<0.3.0` → `<0.4.0`，不改行为）→ **minor**；
    - **抬下界 / 删旧适配层 / 改最低支持 DSH 版本** → **major**（`1.0.0` 的破坏性变更 ✅）；
@@ -93,14 +93,14 @@
 
 ## 发布流程 checklist
 
-1. **定版本号**：按上面「版本语义（1.x）」判定 major/minor/patch；**1.0.0 必须带迁移说明**（模板的「破坏性变更」「升级步骤」两节）。bump：`pnpm version X.Y.Z --no-git-tag-version`（只维护 pnpm lockfile；同步 README 的「npm registry 当前最新为」一行与兼容矩阵）。
-2. **同步发布元数据**（与 bump 在同一个 release commit 里）：`package.json` 的 `version` / `engines.dsh` / `dsh.bundle.platforms`；`index.json` 新版本条目（`engines.dsh` 与包清单**逐字一致**）；README 兼容矩阵；CHANGELOG（有则更新）。
+1. **定版本号**：按上面「版本语义（1.x）」判定 major/minor/patch；**1.0.0 必须带迁移说明**（模板的「破坏性变更」「升级步骤」两节）。bump：`pnpm version X.Y.Z --no-git-tag-version`（只维护 pnpm lockfile；同步 README 的「兼容性」段与 `docs/user-guide.md` 的支持矩阵）。
+2. **同步发布元数据**（与 bump 在同一个 release commit 里）：`package.json` 的 `version` / `engines.dsh` / `dsh.bundle.platforms`；`index.json` 新版本条目（`engines.dsh` 与包清单**逐字一致**）；`docs/user-guide.md` 的支持矩阵（以及 README「兼容性」摘要）；CHANGELOG（有则更新）。
 3. **构建 + 一条命令验收**：
    - `pnpm run build && pnpm run build:client`（wasm 改过时先 `pnpm run build:wasm` 再 `pnpm run gen:wasm-manifest`）
    - **`pnpm run verify:local`**（CI 三门禁 + 卫生检查；**含 `check:release`**）
    - 单独跑发布检查：`pnpm run check:release`（产物新鲜度 / wasm 溯源 / `npm pack` 内容体积 / `engines` 一致性；必须 4/4 PASS）
    - 结束后 `git status` 必须干净（含 `lib/`、`dist/`、`dist/static/`）。
-4. **提交 release**：`chore(release): vX.Y.Z`（只含版本号 / README / `index.json` / 索引等发布相关文件；功能改动必须在更早的提交里）。CHANGELOG / 迁移文档 / `engines.dsh` 变更都在这一个 commit 里。
+4. **提交 release**：`chore(release): vX.Y.Z`（只含版本号 / 兼容性摘要（README、使用手册）/ `index.json` / 索引等发布相关文件；功能改动必须在更早的提交里）。CHANGELOG / 迁移文档 / `engines.dsh` 变更都在这一个 commit 里。
 5. **tag 必须打在 CI 已绿的 SHA 上**：先等该 SHA 的 master CI（arch / typecheck / test / e2e）全绿；`git tag -a vX.Y.Z -m "vX.Y.Z"` → `git push origin master && git push origin vX.Y.Z`。
 6. **等 Release workflow 绿**：`.github/workflows/release.yml` 由 tag 触发，跑全量门禁 + 发布检查，通过后自动 `npm publish --provenance --tag latest`；记录 run URL。**workflow 未绿不得手工发布**（手工兜底见第 8 步）。
 7. **写发布说明**：复制本模板正文 → 按填写规则写完 → 存成临时文件（建议 `e2e/.out/`，gitignore）。

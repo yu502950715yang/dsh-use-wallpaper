@@ -1,6 +1,6 @@
 # AGENT.md
 
-本文件供 AI 编程助手快速了解 `dsh-use-wallpaper` 仓库。**改动代码前请通读本文件**，并查阅 `docs/superpowers/specs/` 下对应的设计文档。
+本文件供 AI 编程助手快速了解 `dsh-use-wallpaper` 仓库。**改动代码前请通读本文件**，并查阅 `docs/superpowers/specs/` 下对应的设计文档。面向人的文档导航见 [`docs/README.md`](docs/README.md)。
 
 **本文只写现状、硬约束与真遗留**（结论直给，§5 每条以 1 段结论为主、细节见 `docs/fixes/`）。历史根因、实验数据、一次性扫描结果、已修记录的完整版在 `docs/fixes/`（索引见 §8）—— **新内容不要往本文件里堆数据**；测试项数、全库计数这类会漂的数字一律不在此钉死，以 `npm test` / e2e 的实测输出为准。文中出现的「**全库 N 条 / N 张 / N 个对象**」都是**本机壁纸库的快照**（会随素材增减而漂移），只作量级与影响面参考，**不要据此推断代码行为**。§5.x / §7.x 的**编号多处被代码注释引用，不得重排**（§5.9 / §5.10 / §5.35 是历史空号）。
 
@@ -122,7 +122,13 @@ npx vitest run tests/xxx.test.ts --reporter=basic   # 跑单个文件
   .agents/                   决策笔记（notes/）与技能（skills/intent-notes/）：**入库**
   assets/                    宣传截图（assets/screenshots/）：**入库**
   docs/
+    README.md                文档中心（现行文档导航与历史档案状态说明）
+    install.md               安装、升级与卸载
+    user-guide.md            功能、支持矩阵、已知边界与降级链
+    configuration.md         设置字段与 DSH 版本兼容
     superpowers/specs/       设计文档（改动前必读）
+    superpowers/plans/       实施计划档案
+    superpowers/README.md    档案阅读与维护说明
     fixes/                   历史归档（§5/§7 的明细与已修记录，见 §8）
     mdl-puppet-format.md     `.mdl` 格式规格（§7.40 的解析依据，改解析器时同步）
     v08-gap-fixes.md         v0.8.1/v0.8.2 缺口修复的实现细节与实测数据（§7.42 的明细）
@@ -264,7 +270,7 @@ npx vitest run tests/xxx.test.ts --reporter=basic   # 跑单个文件
 30. **应用级 Glow 的范围边界**：只覆盖 **scene** 壁纸（且只测过 GTR 一张），而 WE 的 postprocessing 对 video 也生效 ⇒ **video / image / web 的亮部仍与桌面有差**；开启时 base RT **无 MSAA**（整帧从 canvas 的 `antialias:true` 掉到无 MSAA）；性能门槛（1080p FPS ≥ 30）2026-12-07 已补 headless 真 GPU 数字（1080p/4K、最重 3 张 + puppet 2 张，见 `TESTING.md` §2.15），**仍缺 GPU timer / 有头浏览器的严格 FPS 与显存 cap**，但 **2026-10-23 人眼验收无可见卡顿**（`TESTING.md` §2.15 V10）；壁纸级 `general.bloom` **v0.8.1 起已实现**（全库 4 张：3 张静态 + `3812518176` 由用户属性 `shiftinglights` 控制），新边界见 §7.42 ③。
 31. **`copybackground`：字段不实现，1.0 记边界（2026-11-10 定性，证据见 `docs/release-1.0/p0-render-done.md`）**：WE 语义 = 该层效果先与当前帧缓冲副本合成（层字段把 `COPYBG=1` 传播给全部效果材质；`godrays/shine_combine` 的 COPYBG 分支与 `materials/util/effectcomposebackground.json` 的 compose pass 才真读帧缓冲）。本机库 22 张 / 94 对象命中：**真消费 3 对象** —— `2597392171#50`（显式 `_rt_FullFrameBuffer` 槽 + `COPYBG=1`）**已由对象链快照覆盖**；`2937346640#44`（godrays combine 的 COPYBG 分支，WE 由字段传播置位 + 绑 shader 默认槽）与 `2911105183#304`（refraction 的 compose pass，被 `effect-chain.ts` 的 `materials/util/*` 跳过）**未覆盖** ⇒ 这两处语义有差（幅度未量化、未做桌面 A/B）；其余 19 张 / 91 对象链不读帧缓冲，字段缺失无可见后果（反例 `3660373677#17` 有 COPYBG 分支但字段为 false ⇒ 不算消费）。1.x 实现清单：字段解析 → COPYBG 传播 → `_rt_*` shader 默认槽绑定 → compose pass 合成。`colorBlendMode` 只实现 6/7/31，其余模式回退普通 alpha 混合。**订正**：`_rt_FullFrameBuffer` 的三类消费点均已绑定 —— 粒子 `REFRACT`（§5.46）、util 内容层（v0.8.2，§7.42 ⑨）、**对象链**（2026-10-28 起；映射 = `object-range.effectScreenMatrix`，引用快照即登记消费者）；**跨层** `_rt_imageLayerComposite_*` 合成仍未实现（本机这些槽都被 `bind` 覆盖，无实害）。
 32. **web 壁纸的 resize 与失败回退**：跨源 iframe 拿不到子帧错误 ⇒ **无失败回退**（渲染失败停在空白而非 preview 图）；resize 靠**重建 iframe** ⇒ 跨屏拖动导致的 **dpr 变化不触发重建**，且重建会让壁纸动画从头开始（跨源探测不到壁纸是否快照了视口，故统一重建）。
-33. **非回环且非桌面壳的访问仍退回 opaque origin 沙箱**：局域网 IP / 隧道访问 GUI 时既无回环名也无 `__DSH_TRANSPORT__` ⇒ 依赖 WebGL 贴图的 web 壁纸空白（纯 DOM/CSS 的不受影响）。**桌面 web 壁纸例外：伴生回环源**（仅 `127.0.0.1`、系统随机端口、capability（32 字节 base64url）、无 CORS；见 §5.30），不改变上述局域网/隧道的 fallback。**验证边界**：自动化门禁与真实打包 DSH `0.3.0-rc.4` 的 web profile 宿主集成通过（临时 `DSH_HOME`，浏览器注入 `__DSH_TRANSPORT__` 走桌面 transport 分支；控制路由、伴生源资源、视频/WebGL/DOM 样本、resize 与安全探针均通过）；用户重启 DSH Desktop 后确认目标 web 壁纸正常显示（2026-12-22，DSH `0.3.0-rc.4`）；0.3.0 正式版未实测，README 的 DSH 支持矩阵已列为 `0.2.x / 0.3.0-rc.4`。
+33. **非回环且非桌面壳的访问仍退回 opaque origin 沙箱**：局域网 IP / 隧道访问 GUI 时既无回环名也无 `__DSH_TRANSPORT__` ⇒ 依赖 WebGL 贴图的 web 壁纸空白（纯 DOM/CSS 的不受影响）。**桌面 web 壁纸例外：伴生回环源**（仅 `127.0.0.1`、系统随机端口、capability（32 字节 base64url）、无 CORS；见 §5.30），不改变上述局域网/隧道的 fallback。**验证边界**：自动化门禁与真实打包 DSH `0.3.0-rc.4` 的 web profile 宿主集成通过（临时 `DSH_HOME`，浏览器注入 `__DSH_TRANSPORT__` 走桌面 transport 分支；控制路由、伴生源资源、视频/WebGL/DOM 样本、resize 与安全探针均通过）；用户重启 DSH Desktop 后确认目标 web 壁纸正常显示（2026-12-22，DSH `0.3.0-rc.4`）；0.3.0 正式版未实测，[使用手册的支持矩阵](docs/user-guide.md#支持矩阵)已列为 `0.2.x / 0.3.x / 0.4.0-rc.1+`。
 34. **DSH ≤0.1.6 适配层已删除（1.0，记录在此以免回退）**：1.0 起 `engines.dsh = ">=0.2.0-rc.1 <0.3.0"`，设置旧双路径随之移除——`src/client/settings.ts` 只剩条目 id `dsh-wallpaper-engine` 单一命名空间（旧短名 `wallpaper-engine` 回退删除）、`src/host/index.ts` 删除 `settings.register` + `scope.watch` 分支（只留 `settings.configure({auto:false})`）、`src/host/settings.ts` 删除 `WALLPAPER_NS`；配置统一写 profile `cordis.patch.yml` 的条目 `config`（volatile 活引用，路由每次请求读）。**保留**（属 0.1.7 适配，非旧版）：`Config = schema.volatile()` + `(apply as any).Config`、`configValue()` 解引用、右侧栏全部 CSS（§5.36/§5.37）、`@deepseek-ai/schemastery ^3.18.4`；`src/client/styles.ts` 的 `:where()` 低具体度技巧保留（对 0.1.7 无副作用；若简化需同步 `tests/styles.test.ts` 断言）。清理清单归档于 （历史计划已清理；结论并入 AGENT §5.34）。
 35. **壁纸侧的已知缺陷（不修，仅记录）**：`3789244610` 自身的 `city.jpg` 404、空 `<nav>` 让脚本抛 TypeError、文档溢出（记录见 `docs/fixes/conventions-details.md` §5.30/§5.31）；`3778198228` 给 video 写死 `object-fit:cover`（宽于 16:9 时裁掉约 15%）。
 36. **隔离对象 RT 分辨率的已知边界**：① 显存预算是**软保证** —— 预算小到装不下全部屏占位时无法再降，只能保住「只升不降」；② 预算只覆盖**非 puppet 的 image** 隔离对象：两期输入是**同集合**（挂载期与 resize 期都按 `fitIsolatedBudget` 的 `budgeted` 过滤，`budgeted` 只在非 puppet 的 image 分支加入）；**puppet 的链输出是贴图**（人物按纹理采样），预算压缩会先降采样人物贴图 ⇒ 人物明显比桌面糊（e2e 同相位 Laplacian 5.60 vs WE 7.16；提到源分辨率后 7.32）⇒ puppet 隔离 RT 恒按**源纹理分辨率**（`isolatedRtSize` 不带 budgetScale，仍受 `OBJECT_RT_MAX` 4096 收口），单场景 puppet 数量少（1~3）由它单独承担显存；puppet 内容 = 铺满 RT 的贴图平面（无几何边）⇒ 内容 RT **关 MSAA**（`samples:0`，画面逐像素差异可忽略，源分辨率下省 4× 显存）。粒子 / util / text 的 RT 恒按屏占位是因为**不参与预算**，不是 resize 误计；③ 视频纹理**未就绪时回退屏占位**，不做「就绪后重设 RT」；④ 精灵表按**源尺寸未知**处理（回退屏占位）；⑤ e2e 锐度判据的样本里粒子 / 精灵表对象**各 0 个**（判据无真实样本）；⑥ 锐度判据余量偏薄（逐块中位数最低约 **1.11**，阈值 1.05）。详见 `docs/superpowers/specs/2026-10-12-isolated-object-rt-resolution-design.md` §5 与「实测（实现后）」，脚本用法见 `TESTING.md`。

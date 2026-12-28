@@ -3,6 +3,8 @@
 > 面向**开发者与贡献者**。README 只讲使用者需要知道的事，实现细节、内部机制与工程现状放在这里。
 > 相关文档：`AGENT.md`（开发总纲与踩坑史）、`docs/superpowers/specs/`（设计文档）。
 
+> **阅读口径**：本文是开发参考，保留当前实现机制，也保留随日期累积的实测与已修记录。**当前硬约束与遗留以 [AGENT.md](../AGENT.md) 为准，验证现状以 [TESTING.md](../TESTING.md) 与仓库脚本 / CI 的实际输出为准**；文中出现的测试计数、测试墙钟时间、全库计数和 CI 状态是各自日期的历史快照，不代表当前状态。全部文档入口见[文档中心](README.md)。
+
 ---
 
 ## 1. 渲染路径
@@ -143,13 +145,13 @@ scene 壁纸 ──► three.js 播放器（**唯一路径**，v0.3.0 起）
 9. **测试沙箱**：vitest / esbuild 依赖 service 子进程（命名管道），受限沙箱下报 `spawn EPERM` —— 需完整权限运行。
 10. **web 壁纸 iframe 的承载 origin 必须「与自身资源同源 + 与宿主跨源」**（`background-layer.ts`：`planWebFrameOrigin` 只判定 transport / probe / fallback；判为 transport 后由 `showWeb` 调用 `fetchCompanionOrigin` 领取/校验伴生源、`companionWebFrameSpec` 组装规格，失败才回退旧宿主 HTTP origin）。桌面壳（`dsh-app://app`，无回环名）的 web 壁纸**走插件自有回环伴生源**：经 DSH 认证转发 `GET /wallpapers/companion-origin`（默认 `required`）领取 `{version:1, baseUrl}`，由 `companionWebFrameSpec` 加载 `http://127.0.0.1:<随机端口>/w/<capability>/<id>/<entry>`，沙箱仍 `allow-scripts allow-same-origin`。原因是 DSH 0.3 的桌面私有凭据只在 `dsh-app://app` 转发中附加：直连 `streamBaseUrl` 的 iframe 无 cookie 且带 `Sec-Fetch-Site: cross-site`，被 401/403。旧 `streamBaseUrl`（宿主 HTTP origin）直连现在只作为**控制请求失败**（网络错误、非 2xx、超时或响应非法）的回退，在 DSH 0.3 下仍会 403，不是正常路径。回环页（`dsh web`）仍走另一回环主机名 + 探活；探活不可达或其它非桌面情形退回 opaque origin 兜底（届时 WebGL 类壁纸空白，见 `AGENT.md` §5.30/§7.33）；非桌面路径不变。resize 重建复用首次成功解析出的最终 `WebFrameSpec`（同一伴生源 URL 与沙箱，不再拼 `streamBaseUrl`）。
     - **历史教训（仍适用）**：桌面版曾用宿主 HTTP origin 作承载 origin，顺带绕开 `dsh-app://` 代理（它会丢弃 `content-length`，大视频 66 MB 实测 `ERR_FAILED`）；不能把 iframe 直接放到 `dsh-app://app` 下。`/wallpapers/web` 的 `guiHosts` 绑定只登记**浏览器直接请求**（见 `AGENT.md` §5.60），该结论只约束旧路由；**伴生源不经过 `/wallpapers/web` 的 `guiHosts` 判定**，它只接受 `Host: 127.0.0.1:<当前端口>`、仅从配置素材目录读 `type:web` 静态文件、`GET`/`HEAD`、单段 `Range`、无 CORS，capability 不落盘。
-    - **验证边界**：自动化全量门禁、类型基线、架构检查与构建通过；真实打包 DSH `0.3.0-rc.4` 的 web profile 宿主集成（临时 `DSH_HOME`，浏览器注入 `__DSH_TRANSPORT__` 走桌面 transport 分支）通过——控制路由 200、伴生源资源 200/206、视频 `readyState=4` 且 `currentTime` 前进、WebGL/DOM 样本可见、resize 后同 URL/沙箱、无 token 404、错 Host 403、未登录控制路由 401、iframe 读 `parent.document` 抛 `SecurityError`、切 scene 后 iframe 移除。用户重启 DSH Desktop 后确认目标 web 壁纸正常显示（2026-12-22，DSH `0.3.0-rc.4`）；0.3.0 正式版未实测，README 的 DSH 支持矩阵已列为 `0.2.x / 0.3.0-rc.4`。
+    - **验证边界**：自动化全量门禁、类型基线、架构检查与构建通过；真实打包 DSH `0.3.0-rc.4` 的 web profile 宿主集成（临时 `DSH_HOME`，浏览器注入 `__DSH_TRANSPORT__` 走桌面 transport 分支）通过——控制路由 200、伴生源资源 200/206、视频 `readyState=4` 且 `currentTime` 前进、WebGL/DOM 样本可见、resize 后同 URL/沙箱、无 token 404、错 Host 403、未登录控制路由 401、iframe 读 `parent.document` 抛 `SecurityError`、切 scene 后 iframe 移除。用户重启 DSH Desktop 后确认目标 web 壁纸正常显示（2026-12-22，DSH `0.3.0-rc.4`）；0.3.0 正式版未实测，[使用手册的支持矩阵](user-guide.md#支持矩阵)已列为 `0.2.x / 0.3.x / 0.4.0-rc.1+`。
 
 ---
 
 ## 7. 工程现状 / 测试
 
-- **测试基线 = 0 失败 / 919 项全绿**（2026-09-22）。`scripts/known-failures.json` 已清空（机制保留，用于拦新失败）。早先记的「15 项既有失败」已过时，逐条见 `AGENT.md` §7.11：
+- **历史测试快照（2026-09-22）：0 失败 / 919 项全绿**。`scripts/known-failures.json` 已清空（机制保留，用于拦新失败）。早先记的「15 项既有失败」已过时，逐条见 `AGENT.md` §7.11：
   - **I1 是测试过时而非产品缺陷**：用例 `boot()` 不传 ctx 且 stub 了已废弃的 `fetch('/api/settings.describe')`，而设置自 DSH 0.1.2-rc.1 起走 `ctx.remote.settings.describe()` ⇒ 无 ctx 时 `readClientSettings()` 恒返回 `DEFAULTS`，恢复分支永不执行。已按仓库既有范例注入 `settingsCtx(...)`；变异测试（关掉 `index.ts` 的恢复分支）证明用例真的覆盖 I1。
   - **3 项全库计数快照按实测刷新**（`object-effects` 142 次/41 种 + 27 次/10 种、`effect-graph` 27 条、`verify-real-library` 169）。**非代码回归**：同一份素材在 `d27975e` / `v0.5.0` / 当前 HEAD 三种代码状态下算出**相同的引用次数**（三方 A/B，见 §7.11）。
   - 已消失：`wasm-renderer` 7 项（死路径删除）＋ `scene-renderer` 6 项（陈旧 2048 期望改为实际 4096 口径）。

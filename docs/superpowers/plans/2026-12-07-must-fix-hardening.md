@@ -1,5 +1,7 @@
 # 2026-12-07 必须修问题加固实现计划
 
+> **状态：历史实施计划，功能已实现。** 下面的 `- [ ]` 是编写计划时的原文，不是待办清单；当前边界与遗留见 [AGENT.md](../../../AGENT.md) 和[技术说明](../../technical-notes.md)，验证现状见 [TESTING.md](../../../TESTING.md)。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 修掉 2026-12-07 审查列出的 12 条必须修问题：本地 HTTP 边界、不可信素材边界、运行时生命周期。
