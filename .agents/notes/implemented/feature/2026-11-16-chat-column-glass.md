@@ -30,6 +30,8 @@ Status: implemented
 
 - **2026-12-28 B → 冷蓝灰修正（最终）**：B 版把浅色玻璃、侧栏、输入框、胶囊都推近白，用户反馈「白花花、什么也看不清」——白色卡片 / 按钮 / 灰色图标与白底失去层次。最终改为冷蓝灰材质：浅色玻璃 `rgba(209,219,230,var(--wp-glass-alpha-light))`（α-light 映射不变，30 档约 62%），浅色 `--wp-panel-glass-bg` 同步用冷蓝灰；`--dsw-specific-sidebar-fill` 改 `rgba(212,222,234,.84)`、输入框 `rgba(218,228,239,.88)`、统计胶囊 `rgba(234,239,246,.92)`；白色内容卡 / 按钮 / 选中项保留，作为最亮层。深色分支不变。对照图 `e2e/.out/preview/K2_exact_from_B_compare.png`（不入库）。
 
+- **2026-12-28 浅色侧栏 / 顶栏透壁纸（最终）**：用户反馈冷蓝灰后内容区好多了，但左侧和上面不如深色模式能透出壁纸。只把浅色 `--dsw-specific-sidebar-fill` 从 `rgba(212,222,234,.84)` 降到 `rgba(212,222,234,.5)`（深色仍 `.4`）；壁纸透出从 16% 提到 50%，文字仍是深色，内容玻璃 / 输入框 / 胶囊 / 白色卡片 / 深色分支均未动。对照图 `e2e/.out/preview/light_side_0_5.png`（不入库）。
+
 ## Alternatives considered
 
 **整块主区/整个对话框玻璃（含标题栏）**：把壁纸几乎全糊掉，用户明确说"看不清背景"；否决。（2026-12-18 的[标题栏底色](./2026-12-18-conversation-header-fill.md)不是这条：只给会话标题栏复用侧栏同款半透明底，不糊壁纸、不碰消息区。）
@@ -50,4 +52,4 @@ Status: implemented
 
 ## Affected repositories
 
-- `dsh-use-wallpaper` 分支 `master` commits `0f8bb81` `b695725` `8960eb6` `37f062d`
+- `dsh-use-wallpaper` 分支 `master` commits `0f8bb81` `b695725` `8960eb6` `37f062d` `b43fefa`
