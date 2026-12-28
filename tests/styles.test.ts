@@ -55,7 +55,7 @@ describe('styles 主题适配', () => {
     // 触发横向滚动条闪现与页面跳动（去掉即消失），故断言其**不存在**（防回归）。
     expect(WALLPAPER_CSS).toMatch(/\[data-composer-card\]\s*\{[^}]*border-radius:20px/);
     const lightComposer = /body\[data-we-wallpaper\]\s*\[data-composer-card\]\s*\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
-    expect(lightComposer).toMatch(/background-color:rgba\(255,\s*255,\s*255,\s*\.84\)/);
+    expect(lightComposer).toMatch(/background-color:rgba\(218,\s*228,\s*239,\s*\.88\)/);
     expect(lightComposer).not.toMatch(/backdrop-filter/);
     const darkComposer = /body\[data-ds-dark-theme\]\[data-we-wallpaper\]\s*\[data-composer-card\]\s*\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
     expect(darkComposer).toMatch(/background-color:rgba\(2[0-9],\s*2[0-9],\s*3[0-9],\s*\.7\d*\)/);
@@ -71,7 +71,7 @@ describe('styles 主题适配', () => {
     const light = /body\[data-we-wallpaper\]:not\(\[data-ds-dark-theme\]\)\s+\[data-composer-dock\]:has\(\[data-composer-stat\]\)\s*\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
     const dark = /body\[data-ds-dark-theme\]\[data-we-wallpaper\]\s+\[data-composer-dock\]:has\(\[data-composer-stat\]\)\s*\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
     const base = /body\[data-we-wallpaper\]\s+\[data-composer-dock\]:has\(\[data-composer-stat\]\)\s*\{([^}]*)\}/.exec(WALLPAPER_CSS)?.[1] ?? '';
-    expect(light).toMatch(/--wp-dock-bg:rgba\(255,\s*255,\s*255,\s*\.88\)/);
+    expect(light).toMatch(/--wp-dock-bg:rgba\(234,\s*239,\s*246,\s*\.92\)/);
     expect(dark).toMatch(/--wp-dock-bg:rgba\(18,\s*20,\s*25,\s*\.68\)/);
     expect(light).toMatch(/--wp-dock-fg:rgba\(15,\s*17,\s*22,\s*\.76\)/);
     expect(dark).toMatch(/--wp-dock-fg:rgba\(255,\s*255,\s*255,\s*\.72\)/);
@@ -93,7 +93,7 @@ describe('styles 主题适配', () => {
     // 未挂 data-we-glass 时不得有规则落到消息列（默认态与现状逐字节等价）。
     expect(WALLPAPER_CSS).not.toMatch(/body\[data-we-wallpaper\]\s*\[data-conversation-scroll\]\s*\[class\*="_column"\]/);
     // 浅/深两套底色：深色用 --wp-glass-alpha（0.20–0.82），浅色用单独提亮的 --wp-glass-alpha-light。
-    expect(WALLPAPER_CSS).toMatch(/--wp-glass-bg:rgba\(250,\s*251,\s*253,\s*var\(--wp-glass-alpha-light/);
+    expect(WALLPAPER_CSS).toMatch(/--wp-glass-bg:rgba\(209,\s*219,\s*230,\s*var\(--wp-glass-alpha-light/);
     expect(WALLPAPER_CSS).toMatch(/--wp-glass-bg:rgba\(48,\s*49,\s*54,\s*var\(--wp-glass-alpha/);
   });
   it('面板页内容列玻璃（实验 B，2026-11-23）：只命中带 data-global-panel 的 mainPanel，由 data-we-glass 门控', () => {
@@ -134,13 +134,13 @@ describe('styles 主题适配', () => {
     expect(WALLPAPER_CSS).toMatch(/--wp-panel-glass-blur:var\(--wp-glass-blur/);
     expect(WALLPAPER_CSS).toMatch(/\[data-session-panel\]\{[^}]*backdrop-filter:blur\(var\(--wp-panel-glass-blur\)/);
     // 浅/深两套底色。
-    expect(WALLPAPER_CSS).toMatch(/--wp-panel-glass-bg:rgba\(250,\s*251,\s*253,\s*var\(--wp-panel-glass-alpha/);
+    expect(WALLPAPER_CSS).toMatch(/--wp-panel-glass-bg:rgba\(209,\s*219,\s*230,\s*var\(--wp-panel-glass-alpha/);
     expect(WALLPAPER_CSS).toMatch(/--wp-panel-glass-bg:rgba\(48,\s*49,\s*54,\s*var\(--wp-panel-glass-alpha/);
   });
   it('侧边栏无 blur（对话框 portal 在下面会塌陷）；填充用 --dsw-specific-sidebar-fill 半透明（壁纸透出）', () => {
     expect(WALLPAPER_CSS).not.toMatch(/\[class\*="sidebarCol"\]\s*\{[^}]*backdrop-filter/);
     // 侧边栏根（hHd-Xa_root）与列都用 --dsw-specific-sidebar-fill，半透明让壁纸透出
-    expect(WALLPAPER_CSS).toMatch(/body\[data-we-wallpaper\]:not\(\[data-ds-dark-theme\]\)\s*\{[^}]*--dsw-specific-sidebar-fill:rgba\(247,\s*249,\s*252,\s*\.72\)!important/);
+    expect(WALLPAPER_CSS).toMatch(/body\[data-we-wallpaper\]:not\(\[data-ds-dark-theme\]\)\s*\{[^}]*--dsw-specific-sidebar-fill:rgba\(212,\s*222,\s*234,\s*\.84\)!important/);
     expect(WALLPAPER_CSS).toMatch(/body\[data-ds-dark-theme\]\[data-we-wallpaper\]\s*\{[^}]*--dsw-specific-sidebar-fill:rgba\(24,\s*26,\s*30,\s*\.4\d*\)!important/);
   });
   it('壁纸层不透明化：消息区/输入框 token 透明（壁纸透出），整区 scrollBody 无 blur，消息区无 text-shadow', () => {

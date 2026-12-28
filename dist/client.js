@@ -2307,7 +2307,7 @@ body[data-we-wallpaper]:not([data-ds-dark-theme]){
   /* \u4FA7\u8FB9\u680F\uFF1A--dsw-specific-sidebar-fill \u662F DSH \u4FA7\u8FB9\u680F\u6839\uFF08hHd-Xa_root\uFF09\u4E0E\u5217\u7684\u586B\u5145\u8272\u3002
      \u8BBE\u4E3A\u534A\u900F\u660E\u767D\u8BA9\u58C1\u7EB8\u900F\u51FA\uFF1B!important \u8986\u76D6 DSH \u4E3B\u9898\u5206\u652F\u7684\u586B\u5145\u503C\uFF08\u539F\u5148\u8BBE transparent
      \u8986\u76D6\u4E0D\u5230 dark \u5206\u652F\uFF0C\u4FA7\u8FB9\u680F\u4ECD\u88AB\u4E0D\u900F\u660E\u5E95\u8272\u6321\u4F4F\u2014\u20142026-08-25 \u5B9E\u6D4B\u5B9A\u4F4D\uFF09\u3002 */
-  --dsw-specific-sidebar-fill:rgba(247,249,252,.72)!important;
+  --dsw-specific-sidebar-fill:rgba(212,222,234,.84)!important;
   /* \u5F39\u5C42\u83DC\u5355\u5E95\uFF1A0.1.7 \u628A\u5B83\u4ECE var(--dsw-alias-bg-layer-3)\uFF08\u4E0D\u900F\u660E\uFF09\u6539\u6210 #f8f9fa94 + blur(40px)
      \u7684\u73BB\u7483\uFF0C\u58C1\u7EB8\u900F\u4E0A\u6765\u540E\u6587\u5B57\u53D1\u865A \u21D2 \u6709\u58C1\u7EB8\u65F6\u538B\u56DE\u63A5\u8FD1\u4E0D\u900F\u660E\uFF08\u6D45 .92 / \u6DF1 .94\uFF09\u3002
      \u26A0\uFE0F **\u4E24\u4E2A token \u90FD\u8981\u8986\u76D6**\uFF1A0.1.7-rc.2 \u8D77\u516C\u5171\u83DC\u5355\uFF08\u547D\u4EE4\u9762\u677F / \u6A21\u578B\u9009\u62E9 / \u4EFB\u52A1\u83DC\u5355\uFF09\u6539\u7531
@@ -2354,7 +2354,7 @@ body[data-ds-dark-theme][data-we-wallpaper]{
    \u26A0 \u672C\u6A21\u677F\u5B57\u7B26\u4E32\u5185\u4E0D\u5F97\u51FA\u73B0\u53CD\u5F15\u53F7\uFF08\u4F1A\u63D0\u524D\u7EC8\u6B62 CSS \u6A21\u677F\uFF09\u3002 \u2500\u2500 */
 body[data-we-wallpaper] [data-composer-card]{
   border-radius:20px;
-  background-color:rgba(255,255,255,.84);
+  background-color:rgba(218,228,239,.88);
   background-image:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.05) 38%,rgba(255,255,255,.02));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -1px 0 rgba(255,255,255,.08),0 4px 16px rgba(0,0,0,.1);
 }
@@ -2389,7 +2389,7 @@ body[data-we-wallpaper] [data-composer-dock]:has([data-composer-stat]){
   --dsw-alias-separator-primary:var(--wp-dock-sep);
 }
 body[data-we-wallpaper]:not([data-ds-dark-theme]) [data-composer-dock]:has([data-composer-stat]){
-  --wp-dock-bg:rgba(255,255,255,.88);
+  --wp-dock-bg:rgba(234,239,246,.92);
   --wp-dock-border:rgba(15,17,22,.12);
   --wp-dock-fg:rgba(15,17,22,.76);
   --wp-dock-fg-strong:rgba(15,17,22,.90);
@@ -2420,7 +2420,7 @@ body[data-we-wallpaper][data-we-glass] [data-conversation-scroll] [class*="_colu
   -webkit-backdrop-filter:blur(var(--wp-glass-blur,14px)) saturate(140%);
 }
 body[data-we-wallpaper][data-we-glass]:not([data-ds-dark-theme]) [data-conversation-scroll] [class*="_column"]{
-  --wp-glass-bg:rgba(250,251,253,var(--wp-glass-alpha-light,.6));
+  --wp-glass-bg:rgba(209,219,230,var(--wp-glass-alpha-light,.6));
   --wp-glass-border:rgba(15,17,22,.10);
   --wp-glass-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 14px 36px rgba(15,17,22,.14);
 }
@@ -2453,7 +2453,7 @@ body[data-we-wallpaper][data-we-glass]:not([data-ds-dark-theme]) [data-session-p
   --wp-panel-glass-alpha:var(--wp-glass-alpha-light,.6);
 }
 body[data-we-wallpaper]:not([data-ds-dark-theme]) [data-session-panel]{
-  --wp-panel-glass-bg:rgba(250,251,253,var(--wp-panel-glass-alpha));
+  --wp-panel-glass-bg:rgba(209,219,230,var(--wp-panel-glass-alpha));
   --wp-panel-glass-border:rgba(15,17,22,.10);
   --wp-panel-glass-sheen:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.05) 38%,rgba(255,255,255,.02));
   --wp-panel-glass-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 14px 36px rgba(15,17,22,.14);

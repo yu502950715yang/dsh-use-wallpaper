@@ -101,7 +101,7 @@ body[data-we-wallpaper]:not([data-ds-dark-theme]){
   /* 侧边栏：--dsw-specific-sidebar-fill 是 DSH 侧边栏根（hHd-Xa_root）与列的填充色。
      设为半透明白让壁纸透出；!important 覆盖 DSH 主题分支的填充值（原先设 transparent
      覆盖不到 dark 分支，侧边栏仍被不透明底色挡住——2026-08-25 实测定位）。 */
-  --dsw-specific-sidebar-fill:rgba(247,249,252,.72)!important;
+  --dsw-specific-sidebar-fill:rgba(212,222,234,.84)!important;
   /* 弹层菜单底：0.1.7 把它从 var(--dsw-alias-bg-layer-3)（不透明）改成 #f8f9fa94 + blur(40px)
      的玻璃，壁纸透上来后文字发虚 ⇒ 有壁纸时压回接近不透明（浅 .92 / 深 .94）。
      ⚠️ **两个 token 都要覆盖**：0.1.7-rc.2 起公共菜单（命令面板 / 模型选择 / 任务菜单）改由
@@ -148,7 +148,7 @@ body[data-ds-dark-theme][data-we-wallpaper]{
    ⚠ 本模板字符串内不得出现反引号（会提前终止 CSS 模板）。 ── */
 body[data-we-wallpaper] [data-composer-card]{
   border-radius:20px;
-  background-color:rgba(255,255,255,.84);
+  background-color:rgba(218,228,239,.88);
   background-image:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.05) 38%,rgba(255,255,255,.02));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -1px 0 rgba(255,255,255,.08),0 4px 16px rgba(0,0,0,.1);
 }
@@ -183,7 +183,7 @@ body[data-we-wallpaper] [data-composer-dock]:has([data-composer-stat]){
   --dsw-alias-separator-primary:var(--wp-dock-sep);
 }
 body[data-we-wallpaper]:not([data-ds-dark-theme]) [data-composer-dock]:has([data-composer-stat]){
-  --wp-dock-bg:rgba(255,255,255,.88);
+  --wp-dock-bg:rgba(234,239,246,.92);
   --wp-dock-border:rgba(15,17,22,.12);
   --wp-dock-fg:rgba(15,17,22,.76);
   --wp-dock-fg-strong:rgba(15,17,22,.90);
@@ -214,7 +214,7 @@ body[data-we-wallpaper][data-we-glass] [data-conversation-scroll] [class*="_colu
   -webkit-backdrop-filter:blur(var(--wp-glass-blur,14px)) saturate(140%);
 }
 body[data-we-wallpaper][data-we-glass]:not([data-ds-dark-theme]) [data-conversation-scroll] [class*="_column"]{
-  --wp-glass-bg:rgba(250,251,253,var(--wp-glass-alpha-light,.6));
+  --wp-glass-bg:rgba(209,219,230,var(--wp-glass-alpha-light,.6));
   --wp-glass-border:rgba(15,17,22,.10);
   --wp-glass-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 14px 36px rgba(15,17,22,.14);
 }
@@ -247,7 +247,7 @@ body[data-we-wallpaper][data-we-glass]:not([data-ds-dark-theme]) [data-session-p
   --wp-panel-glass-alpha:var(--wp-glass-alpha-light,.6);
 }
 body[data-we-wallpaper]:not([data-ds-dark-theme]) [data-session-panel]{
-  --wp-panel-glass-bg:rgba(250,251,253,var(--wp-panel-glass-alpha));
+  --wp-panel-glass-bg:rgba(209,219,230,var(--wp-panel-glass-alpha));
   --wp-panel-glass-border:rgba(15,17,22,.10);
   --wp-panel-glass-sheen:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.05) 38%,rgba(255,255,255,.02));
   --wp-panel-glass-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 14px 36px rgba(15,17,22,.14);
