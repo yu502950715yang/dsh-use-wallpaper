@@ -101,7 +101,7 @@ body[data-we-wallpaper]:not([data-ds-dark-theme]){
   /* 侧边栏：--dsw-specific-sidebar-fill 是 DSH 侧边栏根（hHd-Xa_root）与列的填充色。
      设为半透明白让壁纸透出；!important 覆盖 DSH 主题分支的填充值（原先设 transparent
      覆盖不到 dark 分支，侧边栏仍被不透明底色挡住——2026-08-25 实测定位）。 */
-  --dsw-specific-sidebar-fill:rgba(212,222,234,.84)!important;
+  --dsw-specific-sidebar-fill:rgba(212,222,234,.5)!important;
   /* 弹层菜单底：0.1.7 把它从 var(--dsw-alias-bg-layer-3)（不透明）改成 #f8f9fa94 + blur(40px)
      的玻璃，壁纸透上来后文字发虚 ⇒ 有壁纸时压回接近不透明（浅 .92 / 深 .94）。
      ⚠️ **两个 token 都要覆盖**：0.1.7-rc.2 起公共菜单（命令面板 / 模型选择 / 任务菜单）改由
