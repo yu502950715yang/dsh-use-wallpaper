@@ -26,7 +26,9 @@ Status: implemented
 
 - **2026-12-28 底部统计栏与可读性调参**：用户预览并确认一版偏保守的调法——毛玻璃强度 17→30（约 38.6% 底 + 10px）、壁纸遮罩 0→8%。同时在有壁纸且存在 `[data-composer-stat]` 时给 `[data-composer-dock]`（轮次 / 缓存 / 费用 / 上下文，DSH 稳定属性）加实底圆角胶囊（浅 `rgba(255,255,255,.72)` / 深 `rgba(18,20,25,.68)`，1px 边框，**不加 blur**），仅在 dock 内把 `--dsw-alias-label-tertiary` / `--dsw-alias-label-secondary` / `--dsw-alias-separator-primary` 重绑为胶囊前景色以提亮统计小字。设置值是桌面 profile 的个人选择，不改插件默认（overlay `.35` / strength `20`）；胶囊是插件 CSS，无统计或未开壁纸时不命中。预览对照图在本地 `e2e/.out/preview/`（不入库）。
 
-- **2026-12-28 浅色模式单独适配（B 版）**：用户反馈浅色模式发灰发丑；根因是浅色近白玻璃沿用深色的 `--wp-glass-alpha`（30 档约 39%），且侧栏 `.5` / 输入框 `.62` / 胶囊 `.72` 都落在中间灰。`setChatGlass` 另写 `--wp-glass-alpha-light = min(.86, alpha × 1.6)`（30 档约 62%，深色仍读 `--wp-glass-alpha`），浅色消息列与 `[data-session-panel]` 改读它；浅色 `--dsw-specific-sidebar-fill` 改 `rgba(247,249,252,.72)`、输入框 `.84`、统计胶囊 `.88` 且前景更深；深色全部不变。取舍：浅色更干净，但内容区后的壁纸更淡；更透的 A 档仅作备选。对照图 `e2e/.out/preview/light_compare_recommended.png`（不入库）。
+- **2026-12-28 浅色模式单独适配（B 版，后被否）**：用户反馈浅色模式发灰发丑；根因是浅色近白玻璃沿用深色的 `--wp-glass-alpha`（30 档约 39%），且侧栏 `.5` / 输入框 `.62` / 胶囊 `.72` 都落在中间灰。`setChatGlass` 另写 `--wp-glass-alpha-light = min(.86, alpha × 1.6)`（30 档约 62%，深色仍读 `--wp-glass-alpha`），浅色消息列与 `[data-session-panel]` 改读它；浅色 `--dsw-specific-sidebar-fill` 改 `rgba(247,249,252,.72)`、输入框 `.84`、统计胶囊 `.88` 且前景更深；深色全部不变。取舍：浅色更干净，但内容区后的壁纸更淡；更透的 A 档仅作备选。对照图 `e2e/.out/preview/light_compare_recommended.png`（不入库）。
+
+- **2026-12-28 B → 冷蓝灰修正（最终）**：B 版把浅色玻璃、侧栏、输入框、胶囊都推近白，用户反馈「白花花、什么也看不清」——白色卡片 / 按钮 / 灰色图标与白底失去层次。最终改为冷蓝灰材质：浅色玻璃 `rgba(209,219,230,var(--wp-glass-alpha-light))`（α-light 映射不变，30 档约 62%），浅色 `--wp-panel-glass-bg` 同步用冷蓝灰；`--dsw-specific-sidebar-fill` 改 `rgba(212,222,234,.84)`、输入框 `rgba(218,228,239,.88)`、统计胶囊 `rgba(234,239,246,.92)`；白色内容卡 / 按钮 / 选中项保留，作为最亮层。深色分支不变。对照图 `e2e/.out/preview/K2_exact_from_B_compare.png`（不入库）。
 
 ## Alternatives considered
 
@@ -48,4 +50,4 @@ Status: implemented
 
 ## Affected repositories
 
-- `dsh-use-wallpaper` 分支 `master` commits `0f8bb81` `b695725` `8960eb6`
+- `dsh-use-wallpaper` 分支 `master` commits `0f8bb81` `b695725` `8960eb6` `37f062d`
