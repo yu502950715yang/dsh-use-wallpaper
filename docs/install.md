@@ -51,7 +51,7 @@ dsh plugin --profile web add "@dsh-use/wallpaper-engine"
 dsh plugin --profile web install
 ```
 
-npm 版按版本发布，**更新节奏慢于仓库 `master`**；想第一时间拿到修复请用上面的 GitHub 方式。最新版本以 [npm 页面](https://www.npmjs.com/package/@dsh-use/wallpaper-engine) 为准。
+npm 版按版本发布，**更新节奏慢于仓库 `master`**；想第一时间拿到修复请用上面的 GitHub 方式。npm 包已包含 `lib/`、`dist/` 构建产物，装完无需本地构建。最新版本以 [npm 页面](https://www.npmjs.com/package/@dsh-use/wallpaper-engine) 为准。
 
 ### 本地开发（`link:` 符号链接，改码即时生效）
 

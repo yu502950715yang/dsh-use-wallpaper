@@ -4,7 +4,7 @@
 
 ## 1. 摘要
 
-- 本仓库代码为 **MIT**（见 [`LICENSE`](./LICENSE)）。
+- 本仓库代码为 **MIT**（见 [`LICENSE`](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/LICENSE)）。
 - 发布包内**不包含**任何 Wallpaper Engine 壁纸、纹理、shader、音视频等第三方素材；这些文件只在运行时从**用户本机**的 WE 安装目录 / Steam 工坊目录读取。
 - 打包进 `dist/client.js` 的第三方库共 3 类（three.js、lz4js、quickjs-emscripten 及其变体），均为宽松许可证（MIT / ISC）；`dist/static/quickjs.wasm` 来自 quickjs-emscripten 的 MIT 变体包。
 - host 侧运行时依赖（`@deepseek-ai/schemastery`）与 peer 依赖（`@deepseek-ai/cordis`）由 npm / DSH 提供，不内联进本仓库产物。
@@ -130,4 +130,4 @@ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 - 依赖升级、新增内联第三方代码、分发形态变化（如新增打包进 `dist/` 的库）时，必须同步更新本文件。
 - 本文件中的版本号以 `pnpm-lock.yaml` / `node_modules` 实测为准；升级依赖后请重新核对，不要照抄旧版本号。
-- 如发现本文件与仓库实际内容不符，请按 [`CONTRIBUTING.md`](./CONTRIBUTING.md) 提 issue/PR。
+- 如发现本文件与仓库实际内容不符，请按 [`CONTRIBUTING.md`](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/CONTRIBUTING.md) 提 issue/PR。

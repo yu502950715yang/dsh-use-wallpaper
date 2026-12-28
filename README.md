@@ -12,7 +12,7 @@
 
 不需要 Wallpaper Engine 在后台运行，不需要 WebGPU，不重新分发任何第三方素材。
 
-> 想直接安装：[跳到快速开始](#快速开始) · 想先了解边界：[使用手册](docs/user-guide.md) · 全部文档：[文档中心](docs/README.md)
+> 想直接安装：[跳到快速开始](#快速开始) · 想先了解边界：[使用手册](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/user-guide.md) · 全部文档：[文档中心](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/README.md)
 
 ---
 
@@ -27,9 +27,9 @@
 **yuki恋冢爱**
 <sub>Video · Girls</sub>
 
-![yuki恋冢爱 在 DSH 中的效果](docs/videos/yuki-koizuka-dsh.gif)
+![yuki恋冢爱 在 DSH 中的效果](https://raw.githubusercontent.com/yu502950715yang/dsh-use-wallpaper/master/docs/videos/yuki-koizuka-dsh.gif)
 
-<sub>[▶ 完整视频（9s / mp4）](docs/videos/yuki-koizuka-dsh.mp4)</sub>
+<sub>[▶ 完整视频（9s / mp4）](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/videos/yuki-koizuka-dsh.mp4)</sub>
 
 </td>
 <td width="50%" align="center">
@@ -37,9 +37,9 @@
 **Knight in a red cloak · 红披风骑士**
 <sub>Anime</sub>
 
-![Knight in a red cloak 在 DSH 中的效果](docs/videos/knight-red-cloak-dsh.gif)
+![Knight in a red cloak 在 DSH 中的效果](https://raw.githubusercontent.com/yu502950715yang/dsh-use-wallpaper/master/docs/videos/knight-red-cloak-dsh.gif)
 
-<sub>[▶ 完整视频（9s / mp4）](docs/videos/knight-red-cloak-dsh.mp4)</sub>
+<sub>[▶ 完整视频（9s / mp4）](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/videos/knight-red-cloak-dsh.mp4)</sub>
 
 </td>
 </tr>
@@ -57,9 +57,9 @@
 - **画面与声音**：遮罩、背景模糊、Ken Burns、内容区玻璃、光晕、音效音量与系统媒体联动。
 - **开机动画**：用 WE 库里的视频 / 图片或本地视频播一段片头，可调展示方式、时长和声音。
 - **省电与兜底**：暂停、切后台自动暂停、0.5× 画质档位；scene 渲染失败按「内嵌 MP4 → 抓帧 → 预览图 → 空态」降级。
-- **本地优先**：不联网、无遥测、不上传数据；只在用户授权时读取本机素材和系统媒体信息。
+- **本地优先**：插件自身不联网、无遥测、不上传数据；素材与系统媒体信息只在本机读取，媒体集成可在面板关闭。
 
-> 逐项能力、已知限制、支持矩阵和降级链见**[使用手册](docs/user-guide.md)**。
+> 逐项能力、已知限制、支持矩阵和降级链见**[使用手册](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/user-guide.md)**。
 
 ---
 
@@ -69,7 +69,7 @@
 
 在左侧栏打开 **插件** 页 → **添加插件** → 填 `@dsh-use/wallpaper-engine`（也可填 GitHub 地址或本地仓库绝对路径）→ **安装** → 刷新页面。
 
-> 桌面版 profile 由 App 独占管理，**不能用 `dsh plugin` 命令**；CLI 会直接拒绝。完整的安装选项、版本兼容提示与本地仓库注意事项见[安装文档](docs/install.md#2-桌面版-app)。
+> 桌面版 profile 由 App 独占管理，**不能用 `dsh plugin` 命令**；CLI 会直接拒绝。完整的安装选项、版本兼容提示与本地仓库注意事项见[安装文档](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/install.md#2-桌面版-app)。
 
 ### `dsh web`
 
@@ -85,7 +85,7 @@ dsh plugin --profile web install
 
 重启 `dsh web` 后，进入 **设置 → 侧边栏「Wallpaper 壁纸」**，填写壁纸目录与引擎目录（或点自动探测），然后在缩略图网格里点选壁纸即可。
 
-> 本地开发、从 npm 升级、卸载与残留清理见[安装、升级与卸载](docs/install.md)。
+> 本地开发、从 npm 升级、卸载与残留清理见[安装、升级与卸载](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/install.md)。
 
 ---
 
@@ -96,39 +96,39 @@ dsh plugin --profile web install
 - **浏览器**：支持 WebGL2 的 Chrome / Edge，推荐 Chrome；**不需要 WebGPU**。
 - **Wallpaper Engine**：建议本机安装以便读取内置粒子与特效素材；不要求它在后台运行。
 
-各版本的真机验证范围、已知边界与环境要求见**[支持矩阵](docs/user-guide.md#支持矩阵)**。
+各版本的真机验证范围、已知边界与环境要求见**[支持矩阵](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/user-guide.md#支持矩阵)**。
 
 ---
 
 ## 文档
 
-完整文档从 **[文档中心](docs/README.md)** 进入。常用入口：
+完整文档从 **[文档中心](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/README.md)** 进入。常用入口：
 
 | 想做什么 | 看这里 |
 |---|---|
-| 安装、升级、卸载 | [安装、升级与卸载](docs/install.md) |
-| 了解功能、边界与问题反馈 | [使用手册](docs/user-guide.md) |
-| 改配置或手写 profile | [配置参考](docs/configuration.md) |
-| 改代码、跑测试、提 PR | [贡献指南](CONTRIBUTING.md) · [开发环境配置](docs/dev-setup.md) · [测试与验收](TESTING.md) |
-| 理解架构、硬约束与当前遗留 | [AGENT.md](AGENT.md) · [技术说明](docs/technical-notes.md) |
-| 查版本变化与兼容承诺 | [更新日志](CHANGELOG.md) |
-| 查历史设计、修复和发布快照 | [历史档案](docs/README.md#历史档案)（只作记录，不代表当前状态） |
+| 安装、升级、卸载 | [安装、升级与卸载](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/install.md) |
+| 了解功能、边界与问题反馈 | [使用手册](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/user-guide.md) |
+| 改配置或手写 profile | [配置参考](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/configuration.md) |
+| 改代码、跑测试、提 PR | [贡献指南](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/CONTRIBUTING.md) · [开发环境配置](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/dev-setup.md) · [测试与验收](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/TESTING.md) |
+| 理解架构、硬约束与当前遗留 | [AGENT.md](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/AGENT.md) · [技术说明](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/technical-notes.md) |
+| 查版本变化与兼容承诺 | [更新日志](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/CHANGELOG.md) |
+| 查历史设计、修复和发布快照 | [历史档案](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/README.md#历史档案)（只作记录，不代表当前状态） |
 
 ---
 
 ## 参与和反馈
 
-发现某张壁纸渲染不正常，欢迎按[使用手册的反馈指引](docs/user-guide.md#反馈问题)提交 Issue，附上壁纸名称与 Workshop ID 最容易定位。壁纸写法千差万别，你的反馈是项目改进的主要来源。
+发现某张壁纸渲染不正常，欢迎按[使用手册的反馈指引](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/user-guide.md#反馈问题)提交 Issue，附上壁纸名称与 Workshop ID 最容易定位。壁纸写法千差万别，你的反馈是项目改进的主要来源。
 
-- 参与开发：先读[贡献指南](CONTRIBUTING.md)；改代码前先读 [AGENT.md](AGENT.md) 和对应设计文档。
-- 安全问题：**不要开公开 Issue**，按[安全策略](SECURITY.md)报告。
+- 参与开发：先读[贡献指南](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/CONTRIBUTING.md)；改代码前先读 [AGENT.md](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/AGENT.md) 和对应设计文档。
+- 安全问题：**不要开公开 Issue**，按[安全策略](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/SECURITY.md)报告。
 - 如果它让你的界面好看了，点个 [Star](https://github.com/yu502950715yang/dsh-use-wallpaper/stargazers) 就是最大的支持。
 
 ---
 
 ## 许可与致谢
 
-- 代码：**MIT**（见 [LICENSE](LICENSE)）；第三方依赖清单与壁纸素材边界见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+- 代码：**MIT**（见 [LICENSE](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/LICENSE)）；第三方依赖清单与壁纸素材边界见 [THIRD-PARTY-NOTICES.md](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/THIRD-PARTY-NOTICES.md)。
 - 壁纸、纹理等素材版权归原作者 / Wallpaper Engine 所有；本插件只在其上渲染，**不重新分发第三方素材**（WE 内置纹理在运行时从你本机安装目录读取）。
 - 格式与行为语义对齐自 [linux-wallpaperengine](https://github.com/Almamu/linux-wallpaperengine) 及开源 Wallpaper Engine 逆向实现。
 - 感谢 [Linux.do](https://linux.do) 社区对本项目的推广。

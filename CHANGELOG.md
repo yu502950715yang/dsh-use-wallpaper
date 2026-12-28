@@ -3,8 +3,8 @@
 `@dsh-use/wallpaper-engine` 的对外可见变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
 - **0.1.0–0.8.2** 的历史记录见 GitHub Releases 与 git tag（其中 4 个早期 tag 未建 Release），本文件从 0.9.0 起逐版本记录。
-- 单次发布的用户文案（GitHub Release）按 [`.github/RELEASE_NOTES_TEMPLATE.md`](./.github/RELEASE_NOTES_TEMPLATE.md) 写；本文件面向长期回溯，按「破坏性变更 / 新增 / 变更 / 修复 / 移除」归类。
-- 兼容性、已知限制与素材边界的**现状**以[使用手册](./docs/user-guide.md)、[配置参考](./docs/configuration.md)与 [`AGENT.md`](./AGENT.md) §7 为准，本文件不重复维护。
+- 单次发布的用户文案（GitHub Release）按 [`.github/RELEASE_NOTES_TEMPLATE.md`](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/.github/RELEASE_NOTES_TEMPLATE.md) 写；本文件面向长期回溯，按「破坏性变更 / 新增 / 变更 / 修复 / 移除」归类。
+- 兼容性、已知限制与素材边界的**现状**以[使用手册](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/user-guide.md)、[配置参考](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/configuration.md)与 [`AGENT.md`](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/AGENT.md) §7 为准，本文件不重复维护。
 
 ## [Unreleased]
 
@@ -94,7 +94,7 @@
 ### 安全（Security）
 
 - **web 壁纸沙箱的 GUI Host 集合不再 FIFO 淘汰**：此前伪造带 `Sec-Fetch-Site` 的别名 Host 可把真正的 GUI Host 挤出集合，重新打开 `/web` 的 403 绕过路径。现在上限 64、只增不淘汰（空集合仍放行以兼容桌面壳代理请求）。
-- 完整上限、边界与残余清单见 [`SECURITY.md`](./SECURITY.md) §5.6 与 [`AGENT.md`](./AGENT.md) §7.48；取舍见[决策笔记](./.agents/notes/implemented/bug-fix/2026-12-07-must-fix-hardening.md)。
+- 完整上限、边界与残余清单见 [`SECURITY.md`](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/SECURITY.md) §5.6 与 [`AGENT.md`](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/AGENT.md) §7.48；取舍见[决策笔记](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/.agents/notes/implemented/bug-fix/2026-12-07-must-fix-hardening.md)。
 
 ## [1.0.4] - 2026-11-27
 
@@ -129,7 +129,7 @@
 
 ### 新增（Added）
 
-- **对话区毛玻璃（可选，默认关）**：设置 → 壁纸 →「显示效果」新增「对话区」分组，含「对话区毛玻璃」开关与「毛玻璃强度」滑杆（默认 45%）。只给 DSH 的 920px 消息列加一层玻璃，标题栏/侧栏/输入框不受影响，**壁纸不压暗**（遮罩是独立滑杆，面板提供「设为 0」入口，不自动改）。玻璃开启时该区域文字回主题色，不再按壁纸亮度反色。设置页统一为「一张卡 = 一个主题」：原「显示效果」拆成壁纸画面 / 对话区 / 光晕 / 媒体集成四张同级卡片，卡片头统一为「accent 竖条 + 标题 + 右侧说明」，折叠卡（声音 / 性能 / 文字可读性）补同款标题条；背景模糊半径拖到 0 自动关闭开关、打开时半径 0 补 12，毛玻璃强度 ≤5% 视为关、打开时补 45。取舍与实测对比见[决策笔记](./.agents/notes/implemented/feature/2026-11-16-chat-column-glass.md)。
+- **对话区毛玻璃（可选，默认关）**：设置 → 壁纸 →「显示效果」新增「对话区」分组，含「对话区毛玻璃」开关与「毛玻璃强度」滑杆（默认 45%）。只给 DSH 的 920px 消息列加一层玻璃，标题栏/侧栏/输入框不受影响，**壁纸不压暗**（遮罩是独立滑杆，面板提供「设为 0」入口，不自动改）。玻璃开启时该区域文字回主题色，不再按壁纸亮度反色。设置页统一为「一张卡 = 一个主题」：原「显示效果」拆成壁纸画面 / 对话区 / 光晕 / 媒体集成四张同级卡片，卡片头统一为「accent 竖条 + 标题 + 右侧说明」，折叠卡（声音 / 性能 / 文字可读性）补同款标题条；背景模糊半径拖到 0 自动关闭开关、打开时半径 0 补 12，毛玻璃强度 ≤5% 视为关、打开时补 45。取舍与实测对比见[决策笔记](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/.agents/notes/implemented/feature/2026-11-16-chat-column-glass.md)。
 
 ## [1.0.1] - 2026-11-13
 
@@ -199,8 +199,8 @@
 ### 从 0.x 升级到 1.0（迁移步骤）
 
 1. 先把 DSH 升级到 **`>=0.2.0-rc.1 <0.3.0`**；仍在 DSH 0.1.x 的请继续用 `0.13.1`。
-2. 按安装方式升级插件（npm / GitHub / 桌面版插件页 / 插件市场索引，见 README「升级」）。
-3. **设置无需迁移**：字段名与默认值未变。若你曾在 DSH ≤0.1.6 的 `~/.dsh/settings.yaml` 里手写过壁纸配置，1.0 不再读取该文件——把值抄进 profile `cordis.patch.yml` 的 `dsh-wallpaper-engine` 条目 `config`（字段名见 README「配置项」）。
+2. 按安装方式升级插件（npm / GitHub / 桌面版插件页 / 插件市场索引，见[安装文档的「升级」](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/install.md#7-升级)）。
+3. **设置无需迁移**：字段名与默认值未变。若你曾在 DSH ≤0.1.6 的 `~/.dsh/settings.yaml` 里手写过壁纸配置，1.0 不再读取该文件——把值抄进 profile `cordis.patch.yml` 的 `dsh-wallpaper-engine` 条目 `config`（字段名见[配置参考](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/configuration.md)）。
 4. 桌面版 App 必须**完全退出再启动**（client bundle 在启动时快照）；`dsh web` 重启命令、浏览器刷新页面即可。
 5. 回滚：重装 `@dsh-use/wallpaper-engine@0.13.1`。0.13.1 没有 `engines.dsh` 约束，在 DSH 0.2.x 上通常仍可用，但该组合未按 1.0 口径验收；若回滚后异常，把 DSH 一并降回 0.1.x。
 

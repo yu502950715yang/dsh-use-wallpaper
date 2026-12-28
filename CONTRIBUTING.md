@@ -1,11 +1,11 @@
 # 贡献指南
 
-面向想改代码、补文档或提 PR 的人。**改代码前先读 [`AGENT.md`](./AGENT.md)**（架构、硬约束、踩坑记录）与 [`docs/superpowers/specs/`](./docs/superpowers/specs/) 下对应的设计文档 —— 这一步能省掉大部分返工。
+面向想改代码、补文档或提 PR 的人。**改代码前先读 [`AGENT.md`](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/AGENT.md)**（架构、硬约束、踩坑记录）与 [`docs/superpowers/specs/`](https://github.com/yu502950715yang/dsh-use-wallpaper/tree/master/docs/superpowers/specs) 下对应的设计文档 —— 这一步能省掉大部分返工。
 
-文档导航见[文档中心](docs/README.md)；使用、配置与已知边界分别见[使用手册](docs/user-guide.md)和[配置参考](docs/configuration.md)。
+文档导航见[文档中心](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/README.md)；使用、配置与已知边界分别见[使用手册](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/user-guide.md)和[配置参考](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/configuration.md)。
 
-- 发现壁纸渲染不对：先看[使用手册](docs/user-guide.md)的功能与已知边界，仍无法解释的按 [Issue 模板](https://github.com/yu502950715yang/dsh-use-wallpaper/issues/new?template=bug_report.yml) 提 issue。
-- 安全问题：**不要开公开 issue**，按 [`SECURITY.md`](./SECURITY.md) 的渠道报告。
+- 发现壁纸渲染不对：先看[使用手册](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/user-guide.md)的功能与已知边界，仍无法解释的按 [Issue 模板](https://github.com/yu502950715yang/dsh-use-wallpaper/issues/new?template=bug_report.yml) 提 issue。
+- 安全问题：**不要开公开 issue**，按 [`SECURITY.md`](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/SECURITY.md) 的渠道报告。
 
 ## 1. 开发环境
 
@@ -16,7 +16,7 @@
 | Rust + `wasm32-unknown-unknown` + wasm-pack | 最新稳定版 | 只在改 `wasm/` 时需要 |
 
 - 本仓库是 pnpm workspace，**用 `pnpm` 而不是 `npm install`**。`package-lock.json` 是历史遗留文件，不要用 `npm ci` / `npm install` 更新依赖。
-- 完整的环境初始化（Rust 镜像 403、esbuild 放行构建脚本、wasm target 手工安装等坑）见 [`docs/dev-setup.md`](./docs/dev-setup.md)。
+- 完整的环境初始化（Rust 镜像 403、esbuild 放行构建脚本、wasm target 手工安装等坑）见 [`docs/dev-setup.md`](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/dev-setup.md)。
 - 当前**只在 Windows 上开发与实测**（CI 也是 `windows-latest`）；macOS / Linux 行为未验证。
 
 ```bash
@@ -92,7 +92,7 @@ type(scope): 中文标题
 
 改了**行为、架构、跨文件契约、流程与工具链、测试策略、落盘 / 网络格式、需求方向或范围**时，在 `.agents/notes/` 下新建或就地更新一篇决策笔记。
 
-- 规则与布局见 [`.agents/notes/README.md`](./.agents/notes/README.md)；操作细节见项目技能 [`.agents/skills/intent-notes/SKILL.md`](./.agents/skills/intent-notes/SKILL.md)。
+- 规则与布局见 [`.agents/notes/README.md`](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/.agents/notes/README.md)；操作细节见项目技能 [`.agents/skills/intent-notes/SKILL.md`](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/.agents/skills/intent-notes/SKILL.md)。
 - 路径 = `{lifecycle}/{class}/yyyy-mm-dd-topic-title.md`：生命周期 `proposed` / `implemented` / `rejected` / `archived`；分类 `feature` / `bug-fix` / `simplification` / `architecture` / `process` / `testing`。
 - 笔记只写**为什么**和**放弃了什么**；契约与现状写 `AGENT.md` / `docs/`，两者互链。不要建 `INDEX.md`。
 - 会话开始跑一次锚点校验：`node .agents/skills/intent-notes/scripts/verify-note-anchors.ts .`
@@ -130,7 +130,7 @@ type(scope): 中文标题
 
 ## 9. 版本与废弃策略
 
-发布流程与发布说明格式见 [`.github/RELEASE_NOTES_TEMPLATE.md`](./.github/RELEASE_NOTES_TEMPLATE.md)；发布前的单命令检查是 `pnpm run check:release`（产物新鲜度 / wasm 溯源 / npm pack 内容 / `engines` 一致性，任一失败非零退出）。契约变更以发布说明模板 + `CHANGELOG.md` 为准，本仓库采用 **SemVer 1.x 语义**：
+发布流程与发布说明格式见 [`.github/RELEASE_NOTES_TEMPLATE.md`](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/.github/RELEASE_NOTES_TEMPLATE.md)；发布前的单命令检查是 `pnpm run check:release`（产物新鲜度 / wasm 溯源 / npm pack 内容 / `engines` 一致性，任一失败非零退出）。契约变更以发布说明模板 + `CHANGELOG.md` 为准，本仓库采用 **SemVer 1.x 语义**：
 
 - **major**：破坏性变更（删 / 改设置字段、localStorage 键、数据目录格式、降级链语义、安装方式）。
 - **minor**：新增用户可见能力（面板 / 默认值 / 降级链 / 索引 / 安装体验），可含新增设置字段。
@@ -142,4 +142,4 @@ type(scope): 中文标题
 
 ## 10. 许可
 
-本仓库代码为 **MIT**（见 [`LICENSE`](./LICENSE)）。提交贡献即表示同意以 MIT 协议分发（inbound = outbound）。第三方依赖与素材边界见 [`THIRD-PARTY-NOTICES.md`](./THIRD-PARTY-NOTICES.md)；请勿提交版权不明或不允许再分发的素材。
+本仓库代码为 **MIT**（见 [`LICENSE`](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/LICENSE)）。提交贡献即表示同意以 MIT 协议分发（inbound = outbound）。第三方依赖与素材边界见 [`THIRD-PARTY-NOTICES.md`](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/THIRD-PARTY-NOTICES.md)；请勿提交版权不明或不允许再分发的素材。

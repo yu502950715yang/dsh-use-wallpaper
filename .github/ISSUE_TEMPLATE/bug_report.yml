@@ -8,7 +8,7 @@ body:
       value: |
         ## 提交前先确认
 
-        - 先读 README 的[「使用前请了解」](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/README.md)与「降级链」：多数「某张壁纸不对」属于**已记录的素材边界**（子粒子、ropetrail、`link_mouse`、多动画层、HDR 等），不是 bug。
+        - 先读使用手册的[「画面表现与已知边界」](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/user-guide.md#画面表现与已知边界)与[「降级链」](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/user-guide.md#降级链)：多数「某张壁纸不对」属于**已记录的素材边界**（子粒子、ropetrail、`link_mouse`、多动画层、HDR 等），不是 bug。
         - 已安装的壁纸库越冷门、效果越复杂，越可能命中已知边界。**把出问题的壁纸设为唯一变量**（其它设置保持默认）能大幅加快定位。
         - 插件**不会修改**你的壁纸文件；如果怀疑壁纸本身有缺陷，请同时联系壁纸作者。
 
@@ -131,7 +131,7 @@ body:
     attributes:
       label: 确认
       options:
-        - label: 我已读过 README「使用前请了解」，并确认这不是已记录的素材边界
+        - label: 我已读过使用手册的「画面表现与已知边界」，并确认这不是已记录的素材边界
           required: true
         - label: 我已搜索过现有 issue，没有找到相同问题
           required: true
