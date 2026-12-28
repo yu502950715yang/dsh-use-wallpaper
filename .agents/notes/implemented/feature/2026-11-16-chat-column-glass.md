@@ -26,6 +26,8 @@ Status: implemented
 
 - **2026-12-28 底部统计栏与可读性调参**：用户预览并确认一版偏保守的调法——毛玻璃强度 17→30（约 38.6% 底 + 10px）、壁纸遮罩 0→8%。同时在有壁纸且存在 `[data-composer-stat]` 时给 `[data-composer-dock]`（轮次 / 缓存 / 费用 / 上下文，DSH 稳定属性）加实底圆角胶囊（浅 `rgba(255,255,255,.72)` / 深 `rgba(18,20,25,.68)`，1px 边框，**不加 blur**），仅在 dock 内把 `--dsw-alias-label-tertiary` / `--dsw-alias-label-secondary` / `--dsw-alias-separator-primary` 重绑为胶囊前景色以提亮统计小字。设置值是桌面 profile 的个人选择，不改插件默认（overlay `.35` / strength `20`）；胶囊是插件 CSS，无统计或未开壁纸时不命中。预览对照图在本地 `e2e/.out/preview/`（不入库）。
 
+- **2026-12-28 浅色模式单独适配（B 版）**：用户反馈浅色模式发灰发丑；根因是浅色近白玻璃沿用深色的 `--wp-glass-alpha`（30 档约 39%），且侧栏 `.5` / 输入框 `.62` / 胶囊 `.72` 都落在中间灰。`setChatGlass` 另写 `--wp-glass-alpha-light = min(.86, alpha × 1.6)`（30 档约 62%，深色仍读 `--wp-glass-alpha`），浅色消息列与 `[data-session-panel]` 改读它；浅色 `--dsw-specific-sidebar-fill` 改 `rgba(247,249,252,.72)`、输入框 `.84`、统计胶囊 `.88` 且前景更深；深色全部不变。取舍：浅色更干净，但内容区后的壁纸更淡；更透的 A 档仅作备选。对照图 `e2e/.out/preview/light_compare_recommended.png`（不入库）。
+
 ## Alternatives considered
 
 **整块主区/整个对话框玻璃（含标题栏）**：把壁纸几乎全糊掉，用户明确说"看不清背景"；否决。（2026-12-18 的[标题栏底色](./2026-12-18-conversation-header-fill.md)不是这条：只给会话标题栏复用侧栏同款半透明底，不糊壁纸、不碰消息区。）
@@ -46,4 +48,4 @@ Status: implemented
 
 ## Affected repositories
 
-- `dsh-use-wallpaper` 分支 `master` commits `0f8bb81` `b695725`
+- `dsh-use-wallpaper` 分支 `master` commits `0f8bb81` `b695725` `8960eb6`
