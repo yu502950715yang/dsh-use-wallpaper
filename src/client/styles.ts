@@ -720,24 +720,15 @@ body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [data-plugin-ba
 body[data-ds-dark-theme][data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [data-plugin-bar][class*="pageBarWorkspace"]{
   background-color:rgba(24,26,30,.92);
 }
-/* 「我的」工作区：保持原生吸顶；顶栏自身透明（底色由 pageBody 统一提供），
-   吸附时只叠一层同色系轻模糊遮罩遮住滚过的内容（用户确认保留吸顶、接受轻微毛玻璃感）。 */
+/* 「我的」工作区：保持原生吸顶；顶栏透明，底色由 pageBody 统一表面提供。
+   滚到顶栏下方的内容用 clip-path 裁掉（变量由 workspace-clip 同步 scrollTop），
+   顶栏区域始终只显示统一表面 —— 不变黑、不模糊。 */
 body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]{
   background:transparent;
-  container-type:inline-size scroll-state;
 }
-body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]::before{
-  content:"";
-  position:absolute;
-  inset:0;
-  z-index:-1;
-  pointer-events:none;
-}
-@container scroll-state(stuck: top){
-  body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]::before{
-    backdrop-filter:blur(16px) saturate(130%);
-    -webkit-backdrop-filter:blur(16px) saturate(130%);
-  }
+body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [class*="myWorkspace"]{
+  /* 只裁顶部（滚动到顶栏下方的内容），其余方向放宽，避免连带裁掉弹层/阴影。 */
+  clip-path:inset(var(--wp-workspace-clip-top,0px) -100vmax -100vmax);
 }
 /* 新版工作区已有统一表面：撤掉旧全局面板居中叠加的毛玻璃带，避免只有中间一块发糊。 */
 body[data-we-wallpaper][data-we-glass] [class*="mainPanel"][data-global-panel]:has([data-plugin-panel] [class*="myWorkspace"])::before{

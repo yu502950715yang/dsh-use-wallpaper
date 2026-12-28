@@ -42,6 +42,8 @@ async function applyFresh(settingsValue: Record<string, unknown> = {}): Promise<
 }
 
 afterEach(() => {
+  // 收尾本用例挂载的实例：新增的全局滚动/DOM 监听只有 teardown 会撤，测试间不能泄漏。
+  for (const dispose of disposers) dispose();
   disposers = [];
   document.body.innerHTML = '';
   document.documentElement.querySelectorAll('.wp-boot-layer').forEach((el) => el.remove());
@@ -140,5 +142,26 @@ describe('插件重挂载与收尾（HMR rebuilt）', () => {
     expect(document.querySelectorAll('.wp-boot-layer')).toHaveLength(0);
     await expect(playing).resolves.toBe('skipped'); // 在途 play 由 overlay.dispose 立即解出
     void api;
+  });
+
+  it('bootstrap 安装工作区滚动裁剪同步，收尾后不再写入', async () => {
+    const panel = document.createElement('section');
+    const body = document.createElement('div');
+    body.setAttribute('data-plugin-body', '');
+    const workspace = document.createElement('div');
+    workspace.className = 'hash_myWorkspace';
+    body.append(workspace);
+    panel.append(body);
+    document.body.append(panel);
+
+    await applyFresh();
+    body.scrollTop = 120;
+    body.dispatchEvent(new Event('scroll'));
+    expect(workspace.style.getPropertyValue('--wp-workspace-clip-top')).toBe('120px');
+
+    for (const dispose of disposers) dispose();
+    body.scrollTop = 200;
+    body.dispatchEvent(new Event('scroll'));
+    expect(workspace.style.getPropertyValue('--wp-workspace-clip-top')).toBe('120px');
   });
 });

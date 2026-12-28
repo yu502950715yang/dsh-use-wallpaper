@@ -2926,24 +2926,15 @@ body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [data-plugin-ba
 body[data-ds-dark-theme][data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [data-plugin-bar][class*="pageBarWorkspace"]{
   background-color:rgba(24,26,30,.92);
 }
-/* \u300C\u6211\u7684\u300D\u5DE5\u4F5C\u533A\uFF1A\u4FDD\u6301\u539F\u751F\u5438\u9876\uFF1B\u9876\u680F\u81EA\u8EAB\u900F\u660E\uFF08\u5E95\u8272\u7531 pageBody \u7EDF\u4E00\u63D0\u4F9B\uFF09\uFF0C
-   \u5438\u9644\u65F6\u53EA\u53E0\u4E00\u5C42\u540C\u8272\u7CFB\u8F7B\u6A21\u7CCA\u906E\u7F69\u906E\u4F4F\u6EDA\u8FC7\u7684\u5185\u5BB9\uFF08\u7528\u6237\u786E\u8BA4\u4FDD\u7559\u5438\u9876\u3001\u63A5\u53D7\u8F7B\u5FAE\u6BDB\u73BB\u7483\u611F\uFF09\u3002 */
+/* \u300C\u6211\u7684\u300D\u5DE5\u4F5C\u533A\uFF1A\u4FDD\u6301\u539F\u751F\u5438\u9876\uFF1B\u9876\u680F\u900F\u660E\uFF0C\u5E95\u8272\u7531 pageBody \u7EDF\u4E00\u8868\u9762\u63D0\u4F9B\u3002
+   \u6EDA\u5230\u9876\u680F\u4E0B\u65B9\u7684\u5185\u5BB9\u7528 clip-path \u88C1\u6389\uFF08\u53D8\u91CF\u7531 workspace-clip \u540C\u6B65 scrollTop\uFF09\uFF0C
+   \u9876\u680F\u533A\u57DF\u59CB\u7EC8\u53EA\u663E\u793A\u7EDF\u4E00\u8868\u9762 \u2014\u2014 \u4E0D\u53D8\u9ED1\u3001\u4E0D\u6A21\u7CCA\u3002 */
 body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]{
   background:transparent;
-  container-type:inline-size scroll-state;
 }
-body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]::before{
-  content:"";
-  position:absolute;
-  inset:0;
-  z-index:-1;
-  pointer-events:none;
-}
-@container scroll-state(stuck: top){
-  body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body]:has(> [class*="myWorkspace"]) > [data-plugin-bar][class*="pageBarWorkspace"]::before{
-    backdrop-filter:blur(16px) saturate(130%);
-    -webkit-backdrop-filter:blur(16px) saturate(130%);
-  }
+body[data-we-wallpaper] [data-plugin-panel] [data-plugin-body] > [class*="myWorkspace"]{
+  /* \u53EA\u88C1\u9876\u90E8\uFF08\u6EDA\u52A8\u5230\u9876\u680F\u4E0B\u65B9\u7684\u5185\u5BB9\uFF09\uFF0C\u5176\u4F59\u65B9\u5411\u653E\u5BBD\uFF0C\u907F\u514D\u8FDE\u5E26\u88C1\u6389\u5F39\u5C42/\u9634\u5F71\u3002 */
+  clip-path:inset(var(--wp-workspace-clip-top,0px) -100vmax -100vmax);
 }
 /* \u65B0\u7248\u5DE5\u4F5C\u533A\u5DF2\u6709\u7EDF\u4E00\u8868\u9762\uFF1A\u64A4\u6389\u65E7\u5168\u5C40\u9762\u677F\u5C45\u4E2D\u53E0\u52A0\u7684\u6BDB\u73BB\u7483\u5E26\uFF0C\u907F\u514D\u53EA\u6709\u4E2D\u95F4\u4E00\u5757\u53D1\u7CCA\u3002 */
 body[data-we-wallpaper][data-we-glass] [class*="mainPanel"][data-global-panel]:has([data-plugin-panel] [class*="myWorkspace"])::before{
@@ -3211,6 +3202,60 @@ function injectWallpaperStyles() {
   tag.dataset.pluginCss = id;
   tag.textContent = WALLPAPER_CSS;
   document.head.appendChild(tag);
+}
+
+// src/client/workspace-clip.ts
+var WORKSPACE_CLIP_VAR = "--wp-workspace-clip-top";
+var PLUGIN_BODY = "[data-plugin-body]";
+var WORKSPACE = '[class*="myWorkspace"]';
+function workspaceOf(body) {
+  for (let child = body.firstElementChild; child; child = child.nextElementSibling) {
+    if (child.matches(WORKSPACE)) return child;
+  }
+  return null;
+}
+function syncBody(body) {
+  if (!body.matches(PLUGIN_BODY)) return;
+  const workspace = workspaceOf(body);
+  if (!workspace) return;
+  workspace.style.setProperty(WORKSPACE_CLIP_VAR, `${Math.max(0, body.scrollTop)}px`);
+}
+function installWorkspaceClip(doc = document) {
+  const onScroll = (event) => {
+    const target = event.target;
+    if (!target || typeof target.matches !== "function" || !target.matches(PLUGIN_BODY)) return;
+    syncBody(target);
+  };
+  doc.addEventListener("scroll", onScroll, true);
+  for (const body of Array.from(doc.querySelectorAll(PLUGIN_BODY))) syncBody(body);
+  const syncAdded = (node) => {
+    if (node.nodeType !== 1) return;
+    const el = node;
+    if (el.matches(PLUGIN_BODY)) {
+      syncBody(el);
+      return;
+    }
+    if (el.matches(WORKSPACE)) {
+      const parent = el.parentElement;
+      if (parent?.matches(PLUGIN_BODY)) syncBody(parent);
+      return;
+    }
+    if (el.childElementCount === 0) return;
+    for (const body of Array.from(el.querySelectorAll(PLUGIN_BODY))) syncBody(body);
+  };
+  let observer = null;
+  if (typeof MutationObserver === "function" && doc.documentElement) {
+    observer = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of Array.from(record.addedNodes)) syncAdded(node);
+      }
+    });
+    observer.observe(doc.documentElement, { childList: true, subtree: true });
+  }
+  return () => {
+    doc.removeEventListener("scroll", onScroll, true);
+    observer?.disconnect();
+  };
 }
 
 // src/client/version.ts
@@ -40211,6 +40256,7 @@ function bootstrap(ctx) {
   }
   setSettingsCtx(ctx);
   injectWallpaperStyles();
+  const disposeWorkspaceClip = installWorkspaceClip();
   let bootActive = false;
   function applyBootSoundState() {
     if (disposed) return;
@@ -40343,6 +40389,7 @@ function bootstrap(ctx) {
   const teardown = () => {
     if (disposed) return;
     disposed = true;
+    disposeWorkspaceClip();
     rotation.stop();
     for (const t of autoRetryTimers.values()) clearTimeout(t);
     autoRetryTimers.clear();

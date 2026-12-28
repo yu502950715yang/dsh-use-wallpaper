@@ -251,7 +251,7 @@ describe('styles 主题适配', () => {
     // 页头不再加 text-shadow：会连 DSH 原生「＋ 添加插件」按钮的文字一起弄脏
     expect(WALLPAPER_CSS).not.toMatch(/pageHead[^{]*\{[^}]*text-shadow/);
   });
-  it('DSH 0.4.0-rc.1 插件页改版：统一表面挂在滚动容器，顶栏保持吸顶且吸附时只叠轻模糊不变黑', () => {
+  it('DSH 0.4.0-rc.1 插件页改版：统一表面挂在滚动容器，顶栏保持吸顶并用裁剪挡住滚动内容（无模糊/无叠色）', () => {
     // 2026-12-27：0.4.0 把插件页重构为两栏工作区（MyPluginsWorkspace + UnifiedPluginDetail）。
     // 旧锚点 li[data-plugin-package] / detailMain 等新版已不渲染，页面只靠 --dsw-alias-bg-base
     // 铺底（壁纸模式 transparent）⇒ 顶栏、左列导航、右列统一详情整片透壁纸。按新版结构重新补底。
@@ -260,12 +260,14 @@ describe('styles 主题适配', () => {
     // 非工作区 tab（如发现页）没有统一卡片面，顶栏保持近实底兜底。
     expect(WALLPAPER_CSS).toMatch(/body\[data-we-wallpaper\]\s+\[data-plugin-panel\]\s+\[data-plugin-body\]\s*>\s*\[data-plugin-bar\]\[class\*="pageBarWorkspace"\]\s*\{[^}]*background-color:rgba\(255,\s*255,\s*255,\s*\.92\)/);
     expect(WALLPAPER_CSS).toMatch(/body\[data-ds-dark-theme\]\[data-we-wallpaper\]\s+\[data-plugin-panel\]\s+\[data-plugin-body\]\s*>\s*\[data-plugin-bar\]\[class\*="pageBarWorkspace"\]\s*\{[^}]*background-color:rgba\(24,\s*26,\s*30,\s*\.92\)/);
-    // 「我的」工作区：保持原生吸顶；顶栏透明（底由 pageBody 统一提供），吸附时只加轻模糊、不再叠深色实底。
+    // 「我的」工作区：保持原生吸顶；顶栏透明（底由 pageBody 统一提供）。
     expect(WALLPAPER_CSS).toMatch(/\[data-plugin-body\]:has\(>\s*\[class\*="myWorkspace"\]\)\s*>\s*\[data-plugin-bar\]\[class\*="pageBarWorkspace"\]\s*\{[^}]*background:transparent/);
-    expect(WALLPAPER_CSS).toMatch(/\[data-plugin-body\]:has\(>\s*\[class\*="myWorkspace"\]\)\s*>\s*\[data-plugin-bar\]\[class\*="pageBarWorkspace"\]\s*\{[^}]*container-type:inline-size scroll-state/);
-    expect(WALLPAPER_CSS).toMatch(/\[data-plugin-body\]:has\(>\s*\[class\*="myWorkspace"\]\)\s*>\s*\[data-plugin-bar\]\[class\*="pageBarWorkspace"\]::before\{[^}]*content:""/);
-    expect(WALLPAPER_CSS).toMatch(/@container\s+scroll-state\(stuck:\s*top\)\{[\s\S]*?\[data-plugin-body\]:has\(>\s*\[class\*="myWorkspace"\]\)\s*>\s*\[data-plugin-bar\]\[class\*="pageBarWorkspace"\]::before\{[^}]*backdrop-filter:blur\(/);
-    expect(WALLPAPER_CSS).not.toMatch(/pageBarWorkspace"\]::before\{[^}]*background:/);
+    // 滚到顶栏下方的工作区内容用 clip-path 裁掉（变量由 workspace-clip 按 scrollTop 同步）。
+    expect(WALLPAPER_CSS).toMatch(/\[data-plugin-body\]\s*>\s*\[class\*="myWorkspace"\]\s*\{[^}]*clip-path:inset\(var\(--wp-workspace-clip-top,0px\) -100vmax -100vmax\)/);
+    // 不再有吸附态 ::before / scroll-state 模糊与叠色。
+    expect(WALLPAPER_CSS).not.toContain('scroll-state');
+    expect(WALLPAPER_CSS).not.toMatch(/\[class\*="pageBarWorkspace"\]::before/);
+    expect(WALLPAPER_CSS).not.toMatch(/[^{}]*pageBarWorkspace[^{}]*\{[^}]*backdrop-filter/);
     expect(WALLPAPER_CSS).not.toMatch(/rgba\(16,\s*18,\s*24,\s*\.92\)/);
     // 工作区页取消旧全局面板居中叠加的毛玻璃带（用户反馈：中间还有毛玻璃效果）。
     expect(WALLPAPER_CSS).toMatch(/body\[data-we-wallpaper\]\[data-we-glass\]\s+\[class\*="mainPanel"\]\[data-global-panel\]:has\(\[data-plugin-panel\]\s+\[class\*="myWorkspace"\]\)::before\s*\{[^}]*display:none/);
