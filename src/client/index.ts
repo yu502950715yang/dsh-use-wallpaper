@@ -1,5 +1,5 @@
 import { injectWallpaperStyles } from './styles.js';
-import { installWorkspaceClip } from './workspace-clip.js';
+import { installPluginPageClip } from './plugin-page-clip.js';
 import { PLUGIN_VERSION } from './version.js';
 import { createBootPlayer } from './boot-player.js';
 import { WallpaperSettingsShell } from './settings-shell.js';
@@ -54,7 +54,7 @@ export function bootstrap(ctx?: any): void {
   // DSH 0.1.2-rc.1：设置走 ctx.remote.settings（Typert），须注入 settingsCtx 供读写
   setSettingsCtx(ctx);
   injectWallpaperStyles();
-  const disposeWorkspaceClip = installWorkspaceClip();
+  const disposePluginPageClip = installPluginPageClip();
   // 开机动画：独立于壁纸层（不参与 mount/controller），页面加载后尽早覆盖。
   // 播放期间临时抑制壁纸声音（用户报「动画在播、壁纸声音也在放」）；结束后按用户设置恢复。
   let bootActive = false;
@@ -222,7 +222,7 @@ export function bootstrap(ctx?: any): void {
   const teardown = () => {
     if (disposed) return;
     disposed = true;
-    disposeWorkspaceClip();
+    disposePluginPageClip();
     // 撤掉轮播定时器：收尾/HMR 后不得再有挂载实例的自动切换（只允许存在一份）。
     rotation.stop();
     // 收尾：撤掉全部在途的自动重试与健康订阅（否则延迟的回调会落到已释放的渲染器/层上）。

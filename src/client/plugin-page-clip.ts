@@ -1,31 +1,24 @@
-// 同步壁纸模式插件工作区的裁剪位置：保留原生 pageBody 滚动与吸顶顶栏，
-// 用 clip-path 裁掉滚到顶栏下方的内容，顶栏区域始终只显示统一表面（不叠色、不模糊）。
-export const WORKSPACE_CLIP_VAR = '--wp-workspace-clip-top';
+// 同步壁纸模式插件页内容的裁剪位置（「我的」工作区、贡献 tab 的列表/详情页）：
+// 保留原生 pageBody 滚动与吸顶顶栏，用 clip-path 裁掉滚到顶栏下方的内容。
+export const PLUGIN_PAGE_CLIP_VAR = '--wp-plugin-page-clip-top';
 
 const PLUGIN_BODY = '[data-plugin-body]';
-const WORKSPACE = '[class*="myWorkspace"]';
+const CONTENT = '[class*="myWorkspace"], [class*="tabPanel"], [class*="tabPage"]';
 
-/** 直接子元素为工作区时返回它（只认 pageBody 的直接子元素）。 */
-function workspaceOf(body: Element): HTMLElement | null {
-  for (let child = body.firstElementChild; child; child = child.nextElementSibling) {
-    if (child.matches(WORKSPACE)) return child as HTMLElement;
-  }
-  return null;
-}
-
-/** 把 pageBody 当前 scrollTop 写进工作区裁剪变量；无工作区时不做任何事。 */
+/** 把 pageBody 当前 scrollTop 写进直接子内容的裁剪变量；无匹配内容时不做任何事。 */
 function syncBody(body: Element): void {
   if (!body.matches(PLUGIN_BODY)) return;
-  const workspace = workspaceOf(body);
-  if (!workspace) return;
-  workspace.style.setProperty(WORKSPACE_CLIP_VAR, `${Math.max(0, (body as HTMLElement).scrollTop)}px`);
+  const top = `${Math.max(0, (body as HTMLElement).scrollTop)}px`;
+  for (let child = body.firstElementChild; child; child = child.nextElementSibling) {
+    if (child.matches(CONTENT)) (child as HTMLElement).style.setProperty(PLUGIN_PAGE_CLIP_VAR, top);
+  }
 }
 
 /**
- * 安装滚动同步与 DOM 变更同步（HMR、切换 tab 后工作区重新挂载也能立即对齐）。
+ * 安装滚动同步与 DOM 变更同步（HMR、切换 tab 后内容重新挂载也能立即对齐）。
  * 返回清理函数：只移除本实例的监听，不清变量（可能已被新 HMR 实例写入）。
  */
-export function installWorkspaceClip(doc: Document = document): () => void {
+export function installPluginPageClip(doc: Document = document): () => void {
   const onScroll = (event: Event) => {
     const target = event.target as Element | null;
     if (!target || typeof target.matches !== 'function' || !target.matches(PLUGIN_BODY)) return;
@@ -44,7 +37,7 @@ export function installWorkspaceClip(doc: Document = document): () => void {
       syncBody(el);
       return;
     }
-    if (el.matches(WORKSPACE)) {
+    if (el.matches(CONTENT)) {
       const parent = el.parentElement;
       if (parent?.matches(PLUGIN_BODY)) syncBody(parent);
       return;

@@ -144,7 +144,7 @@ describe('插件重挂载与收尾（HMR rebuilt）', () => {
     void api;
   });
 
-  it('bootstrap 安装工作区滚动裁剪同步，收尾后不再写入', async () => {
+  it('bootstrap 安装插件页内容滚动裁剪同步，收尾后不再写入', async () => {
     const panel = document.createElement('section');
     const body = document.createElement('div');
     body.setAttribute('data-plugin-body', '');
@@ -157,11 +157,11 @@ describe('插件重挂载与收尾（HMR rebuilt）', () => {
     await applyFresh();
     body.scrollTop = 120;
     body.dispatchEvent(new Event('scroll'));
-    expect(workspace.style.getPropertyValue('--wp-workspace-clip-top')).toBe('120px');
+    expect(workspace.style.getPropertyValue('--wp-plugin-page-clip-top')).toBe('120px');
 
     for (const dispose of disposers) dispose();
     body.scrollTop = 200;
     body.dispatchEvent(new Event('scroll'));
-    expect(workspace.style.getPropertyValue('--wp-workspace-clip-top')).toBe('120px');
+    expect(workspace.style.getPropertyValue('--wp-plugin-page-clip-top')).toBe('120px');
   });
 });

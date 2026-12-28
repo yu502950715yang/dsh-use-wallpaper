@@ -4,7 +4,8 @@
 // 主题 token CSS + PluginManagerPage / MyPluginsWorkspace / UnifiedPluginDetail 的 CSS module）与
 // **插件真实 CSS**（esbuild 打包 src/client/styles.ts 导出的 WALLPAPER_CSS）渲染新版插件页的真实 DOM 层级：
 //   ?plugin=1&theme=dark|light   有壁纸的「我的」工作区：统一表面挂在滚动容器；顶栏保持吸顶透明、滚动内容靠 clip-path 裁掉（无模糊/无叠色）；隐藏居中毛玻璃带
-//   ?plugin=1&theme=light&workspace=0  非工作区 tab 对照：保留原毛玻璃带与吸顶近实底顶栏
+//   ?plugin=1&theme=dark|light&workspace=0  贡献 tab（插件市场 / 发现）列表：与「我的」同一套统一表面 / 透明吸顶 / 裁剪 / 无毛玻璃带
+//   ?plugin=1&theme=light&workspace=0&subpage=1  贡献 tab 详情（tabPage，宿主此时不渲染顶栏）：统一表面 / 无毛玻璃带
 //   ?plugin=0&theme=light        无壁纸对照：工作区仍透明（插件不改变原生页面）
 // 用法：node e2e/verify/verify-plugin-workspace.mjs [--port=9825] [--cdp-port=9242] [--asar=<path>]
 // 退出码：0 = 全部判据通过；1 = 有判据失败或脚本异常（可作 CI 门禁）。
@@ -115,13 +116,13 @@ const { WALLPAPER_CSS } = await import(pathToFileURL(stylesTmp).href);
 
 // 真实滚动同步模块：打包成 IIFE，页面加载后像客户端一样安装。
 const clipBuilt = await esbuild.build({
-  entryPoints: [join(REPO, 'src/client/workspace-clip.ts')],
-  bundle: true, format: 'iife', globalName: '__wpWorkspaceClip', platform: 'browser', write: false, logLevel: 'silent',
+  entryPoints: [join(REPO, 'src/client/plugin-page-clip.ts')],
+  bundle: true, format: 'iife', globalName: '__wpPluginPageClip', platform: 'browser', write: false, logLevel: 'silent',
 });
-const workspaceClipJs = clipBuilt.outputFiles[0].text;
+const pluginPageClipJs = clipBuilt.outputFiles[0].text;
 
 // ── 页面：新版插件页 DOM 层级（类名/属性取自 0.4.0-rc.1 源码，哈希类名从产物实时读取） ──
-const page = ({ plugin, theme, compact = false, workspace = true, glass }) => {
+const page = ({ plugin, theme, compact = false, workspace = true, subpage = false, glass }) => {
   const glassOn = glass ?? plugin;
   const body = [
     theme === 'dark' ? 'data-ds-dark-theme' : '',
@@ -174,6 +175,13 @@ const page = ({ plugin, theme, compact = false, workspace = true, glass }) => {
         </div>
       </div>
     </div>`;
+  const contributedMarkup = subpage
+    ? `<div class="${pm.tabPage}">
+        <div class="${pm.detailTop}"><button class="${pm.crumb}">← 插件市场</button></div>
+        <div aria-hidden="true" style="height:1800px">插件市场详情</div>
+      </div>`
+    : `<div class="${pm.tabPanel}"><div aria-hidden="true" style="height:1800px">插件市场内容</div></div>`;
+  const showBar = !(workspace === false && subpage);
   return `<!doctype html><html><head><meta charset="utf-8">
 <style>${themeCss}</style>
 <style>${pageCss}</style>
@@ -187,19 +195,19 @@ ${plugin ? `<style>${WALLPAPER_CSS}</style>` : ''}
 <main class="mainPanel" data-global-panel>
 <section class="${pm.page}" data-plugin-panel>
   <div class="${pm.pageBody}" data-plugin-body>
-    <div class="${pm.pageBar} ${pm.pageBarWorkspace} ${pm.pageBarWithTabs}" data-plugin-bar>
+    ${showBar ? `<div class="${pm.pageBar} ${pm.pageBarWorkspace} ${pm.pageBarWithTabs}" data-plugin-bar>
       <header class="${pm.pageHead}">
         <h1 class="${pm.pageTitle}" data-plugin-header-part="title">插件</h1>
-        <div class="${pm.pageTabs}" data-plugin-header-part="tabs">我的 / 发现</div>
+        <div class="${pm.pageTabs}" data-plugin-header-part="tabs">我的 / 插件市场 / 发现</div>
       </header>
-    </div>
-    ${workspace ? workspaceMarkup : `<div class="${pm.tabPanel}">发现页内容</div>`}
+    </div>` : ''}
+    ${workspace ? workspaceMarkup : contributedMarkup}
   </div>
 </section>
 </main>
 </div>
-<script>${workspaceClipJs}</script>
-<script>window.__wpWorkspaceClip.installWorkspaceClip(document)</script>
+<script>${pluginPageClipJs}</script>
+<script>window.__wpPluginPageClip.installPluginPageClip(document)</script>
 </body></html>`;
 };
 
@@ -209,8 +217,9 @@ const server = createServer((req, res) => {
   const theme = u.searchParams.get('theme') === 'dark' ? 'dark' : 'light';
   const compact = u.searchParams.get('compact') === '1';
   const workspace = u.searchParams.get('workspace') !== '0';
+  const subpage = u.searchParams.get('subpage') === '1';
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-  res.end(page({ plugin, theme, compact, workspace }));
+  res.end(page({ plugin, theme, compact, workspace, subpage }));
 });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -227,16 +236,23 @@ const PROBE = `(() => {
   const prop = (sel, p) => q(sel) ? getComputedStyle(q(sel))[p] : '(missing)';
   const pseudo = (sel, p) => q(sel) ? getComputedStyle(q(sel), '::before')[p] : '(missing)';
   const ws = '[data-plugin-panel] [data-plugin-body] > [class*="myWorkspace"]';
+  const tabPanel = '[data-plugin-panel] [data-plugin-body] > [class*="tabPanel"]';
+  const tabPage = '[data-plugin-panel] [data-plugin-body] > [class*="tabPage"]';
+  const content = q('[data-plugin-panel] [data-plugin-body] > :is([class*="myWorkspace"], [class*="tabPanel"], [class*="tabPage"])');
   const bar = '[data-plugin-panel] [data-plugin-body] > [data-plugin-bar][class*="pageBarWorkspace"]';
   const main = '[class*="mainPanel"][data-global-panel]';
   const body = q('[data-plugin-panel] [data-plugin-body]');
   return JSON.stringify({
     bodyClass: document.body.getAttributeNames().join(','),
     hasWorkspace: !!q(ws),
+    hasTabPanel: !!q(tabPanel),
+    hasTabPage: !!q(tabPage),
+    hasBar: !!q(bar),
+    hasContent: !!content,
     scrollTop: body ? body.scrollTop : null,
     surfaceBg: prop('[data-plugin-panel] [data-plugin-body]', 'backgroundColor'),
     surfaceRadius: prop('[data-plugin-panel] [data-plugin-body]', 'borderRadius'),
-    workspaceClip: prop(ws, 'clipPath'),
+    contentClip: content ? getComputedStyle(content).clipPath : '(missing)',
     barBg: prop(bar, 'backgroundColor'),
     barPosition: prop(bar, 'position'),
     barTop: q(bar) ? Math.round(q(bar).getBoundingClientRect().top) : null,
@@ -266,7 +282,7 @@ async function measure(query) {
     return JSON.parse(r.result.value);
   };
   const rest = await read();
-  if (rest.hasWorkspace) {
+  if (rest.hasContent) {
     await send('Runtime.evaluate', { expression: `document.querySelector('[data-plugin-panel] [data-plugin-body]').scrollTop = 320` });
     await sleep(350);
     const scrolled = await read();
@@ -276,7 +292,7 @@ async function measure(query) {
     rest.scrolledBarTop = scrolled.barTop;
     rest.scrolledBarPosition = scrolled.barPosition;
     rest.scrolledOverlayFilter = scrolled.barOverlayFilter;
-    rest.scrolledWorkspaceClip = scrolled.workspaceClip;
+    rest.scrolledContentClip = scrolled.contentClip;
   }
   return rest;
 }
@@ -309,12 +325,16 @@ try {
   const light = await measure('plugin=1&theme=light');
   const compact = await measure('plugin=1&theme=light&compact=1');
   const native = await measure('plugin=0&theme=light');
-  const control = await measure('plugin=1&theme=light&workspace=0');
+  const tabPanelLight = await measure('plugin=1&theme=light&workspace=0');
+  const tabPanelDark = await measure('plugin=1&theme=dark&workspace=0');
+  const tabDetail = await measure('plugin=1&theme=light&workspace=0&subpage=1');
   console.log('\n--- dark (plugin=1) ---', JSON.stringify(dark));
   console.log('\n--- light (plugin=1) ---', JSON.stringify(light));
   console.log('\n--- compact light (plugin=1) ---', JSON.stringify(compact));
   console.log('\n--- native light (plugin=0) ---', JSON.stringify(native));
-  console.log('\n--- control light (plugin=1, 非工作区 tab) ---', JSON.stringify(control));
+  console.log('\n--- tabPanel light (plugin=1, 贡献 tab) ---', JSON.stringify(tabPanelLight));
+  console.log('\n--- tabPanel dark (plugin=1, 贡献 tab) ---', JSON.stringify(tabPanelDark));
+  console.log('\n--- tabDetail light (plugin=1, tabPage) ---', JSON.stringify(tabDetail));
 
   const checks = [
     ['深色 + 壁纸：统一表面挂在 pageBody 上，深色半透明底 rgba(16, 18, 24, 0.62)',
@@ -323,30 +343,49 @@ try {
       dark.barBg === 'rgba(0, 0, 0, 0)' && dark.barOverlayBg === 'rgba(0, 0, 0, 0)' && dark.barOverlayFilter === 'none'
       && dark.barPosition === 'sticky' && dark.barTop === 0
       && dark.barContainerType === 'inline-size' && dark.barContainerName.includes('plugin-page-bar')
-      && dark.workspaceClip.startsWith('inset(0')],
+      && dark.contentClip.startsWith('inset(0')],
     ['深色 + 壁纸：向下滚动后顶栏仍吸顶（top=0），透明无覆盖层、无模糊；工作区内容被裁到顶栏下方',
       dark.scrolledScrollTop > 0 && Math.abs(dark.scrolledBarTop) <= 1 && dark.scrolledBarPosition === 'sticky'
       && dark.scrolledBarBg === 'rgba(0, 0, 0, 0)' && dark.scrolledOverlayBg === 'rgba(0, 0, 0, 0)'
       && dark.scrolledOverlayFilter === 'none'
-      && typeof dark.scrolledWorkspaceClip === 'string' && dark.scrolledWorkspaceClip.includes('320px')],
+      && typeof dark.scrolledContentClip === 'string' && dark.scrolledContentClip.includes('320px')],
     ['浅色 + 壁纸：统一表面挂在 pageBody 上，浅色半透明底 rgba(255, 255, 255, 0.72)',
       light.surfaceBg === 'rgba(255, 255, 255, 0.72)'],
     ['浅色 + 壁纸：顶栏自身透明、保留原生吸顶；静止无模糊覆盖层',
       light.barBg === 'rgba(0, 0, 0, 0)' && light.barOverlayBg === 'rgba(0, 0, 0, 0)' && light.barOverlayFilter === 'none'
       && light.barPosition === 'sticky' && light.barTop === 0
-      && light.barContainerType === 'inline-size' && light.workspaceClip.startsWith('inset(0')],
+      && light.barContainerType === 'inline-size' && light.contentClip.startsWith('inset(0')],
     ['浅色 + 壁纸：向下滚动后顶栏仍吸顶（top=0），透明无覆盖层、无模糊；工作区内容被裁到顶栏下方',
       light.scrolledScrollTop > 0 && Math.abs(light.scrolledBarTop) <= 1 && light.scrolledBarPosition === 'sticky'
       && light.scrolledBarBg === 'rgba(0, 0, 0, 0)' && light.scrolledOverlayBg === 'rgba(0, 0, 0, 0)'
       && light.scrolledOverlayFilter === 'none'
-      && typeof light.scrolledWorkspaceClip === 'string' && light.scrolledWorkspaceClip.includes('320px')],
+      && typeof light.scrolledContentClip === 'string' && light.scrolledContentClip.includes('320px')],
     ['统一表面覆盖顶栏与工作区（顶部无圆角，底部 14px）',
       dark.surfaceRadius === '0px 0px 14px 14px' && light.surfaceRadius === '0px 0px 14px 14px'],
     ['「我的」工作区页隐藏全局面板居中毛玻璃带（深/浅主题）',
       dark.glassBandDisplay === 'none' && light.glassBandDisplay === 'none'],
-    ['对照：非工作区 tab 保留原毛玻璃带与吸顶近实底顶栏（改动只作用于工作区页）',
-      control.hasWorkspace === false && control.glassBandDisplay !== 'none'
-      && control.barBg === 'rgba(255, 255, 255, 0.92)' && control.barPosition === 'sticky'],
+    ['浅色贡献 tab（插件市场 / 发现）+ 壁纸：共用 pageBody 统一表面与透明吸顶顶栏，不再有 92% 兜底与居中毛玻璃带',
+      tabPanelLight.hasTabPanel === true && tabPanelLight.hasWorkspace === false
+      && tabPanelLight.surfaceBg === 'rgba(255, 255, 255, 0.72)' && tabPanelLight.surfaceRadius === '0px 0px 14px 14px'
+      && tabPanelLight.barBg === 'rgba(0, 0, 0, 0)' && tabPanelLight.barOverlayBg === 'rgba(0, 0, 0, 0)'
+      && tabPanelLight.barOverlayFilter === 'none' && tabPanelLight.barPosition === 'sticky' && tabPanelLight.barTop === 0
+      && tabPanelLight.glassBandDisplay === 'none'
+      && tabPanelLight.scrolledScrollTop > 0 && Math.abs(tabPanelLight.scrolledBarTop) <= 1
+      && tabPanelLight.scrolledBarPosition === 'sticky' && tabPanelLight.scrolledBarBg === 'rgba(0, 0, 0, 0)'
+      && tabPanelLight.scrolledOverlayFilter === 'none'
+      && typeof tabPanelLight.scrolledContentClip === 'string' && tabPanelLight.scrolledContentClip.includes('320px')],
+    ['深色贡献 tab + 壁纸：统一深色半透明底与透明吸顶顶栏，不再发黑、无毛玻璃带',
+      tabPanelDark.hasTabPanel === true && tabPanelDark.surfaceBg === 'rgba(16, 18, 24, 0.62)'
+      && tabPanelDark.barBg === 'rgba(0, 0, 0, 0)' && tabPanelDark.barPosition === 'sticky'
+      && tabPanelDark.barOverlayFilter === 'none' && tabPanelDark.glassBandDisplay === 'none'
+      && tabPanelDark.scrolledScrollTop > 0 && Math.abs(tabPanelDark.scrolledBarTop) <= 1
+      && tabPanelDark.scrolledBarBg === 'rgba(0, 0, 0, 0)' && tabPanelDark.scrolledOverlayFilter === 'none'
+      && typeof tabPanelDark.scrolledContentClip === 'string' && tabPanelDark.scrolledContentClip.includes('320px')],
+    ['贡献 tab 详情（tabPage，无顶栏）+ 壁纸：同样统一表面、隐藏居中毛玻璃带，滚动内容被裁',
+      tabDetail.hasTabPage === true && tabDetail.hasTabPanel === false && tabDetail.hasBar === false
+      && tabDetail.surfaceBg === 'rgba(255, 255, 255, 0.72)' && tabDetail.surfaceRadius === '0px 0px 14px 14px'
+      && tabDetail.glassBandDisplay === 'none' && tabDetail.scrolledScrollTop > 0
+      && typeof tabDetail.scrolledContentClip === 'string' && tabDetail.scrolledContentClip.includes('320px')],
     ['紧凑布局 + 壁纸：sticky 搜索头用卡片底（不读被置透明的 --dsw-alias-bg-base）',
       compact.searchHeaderBg === 'rgba(255, 255, 255, 0.72)'],
     ['紧凑布局 + 壁纸：返回条 mobileBar 用卡片底',
@@ -363,7 +402,7 @@ try {
       native.surfaceBg === 'rgba(0, 0, 0, 0)'],
     ['无壁纸对照：body 无 data-we-wallpaper，顶栏不被壁纸规则改成半透明 0.92',
       !native.bodyClass.includes('data-we-wallpaper') && native.barBg !== 'rgba(255, 255, 255, 0.92)'
-      && native.barPosition === 'sticky' && native.workspaceClip === 'none'],
+      && native.barPosition === 'sticky' && native.contentClip === 'none'],
     ['壁纸模式 body 属性正确（深色带 data-ds-dark-theme + data-we-wallpaper）',
       dark.bodyClass.includes('data-ds-dark-theme') && dark.bodyClass.includes('data-we-wallpaper')
       && dark.bodyClass.includes('data-we-glass') && light.bodyClass.includes('data-we-glass')
