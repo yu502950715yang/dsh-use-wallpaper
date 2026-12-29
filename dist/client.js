@@ -3280,7 +3280,7 @@ function installPluginPageClip(doc = document) {
 }
 
 // src/client/version.ts
-var PLUGIN_VERSION = true ? "1.4.0" : "0.0.0-dev";
+var PLUGIN_VERSION = true ? "1.4.1" : "0.0.0-dev";
 
 // src/client/boot-overlay.ts
 var LAYER_CLASS = "wp-boot-layer";

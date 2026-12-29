@@ -6,7 +6,7 @@
 - 单次发布的用户文案（GitHub Release）按 [`.github/RELEASE_NOTES_TEMPLATE.md`](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/.github/RELEASE_NOTES_TEMPLATE.md) 写；本文件面向长期回溯，按「破坏性变更 / 新增 / 变更 / 修复 / 移除」归类。
 - 兼容性、已知限制与素材边界的**现状**以[使用手册](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/user-guide.md)、[配置参考](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/docs/configuration.md)与 [`AGENT.md`](https://github.com/yu502950715yang/dsh-use-wallpaper/blob/master/AGENT.md) §7 为准，本文件不重复维护。
 
-## [Unreleased]
+## [1.4.1] - 2026-12-29
 
 ### 修复（Fixed）
 
