@@ -311,6 +311,25 @@ export function gitBranchContains(repoPath: string, branch: string, sha: string)
   return false
 }
 
+/**
+ * 仍包含该 commit 的本地 / 远程分支（完整 refname，排除符号 ref 如 `origin/HEAD`）。
+ *
+ * 用于「声明的分支已被删除」时判断锚点事实是否仍成立：commit 只要还被任何分支可达
+ * （普通 merge 后删 feature 分支就是这样），锚点就没失效。
+ */
+export function gitRefsContaining(repoPath: string, sha: string): string[] {
+  const r = git(repoPath, ['for-each-ref', '--contains', sha, '--format=%(refname)', 'refs/heads', 'refs/remotes'])
+  if (!r.ok) return []
+  return r.stdout.split('\n')
+    .map(s => s.trim())
+    .filter(s => s !== '' && !s.endsWith('/HEAD'))
+}
+
+/** 完整 refname 的人读短名：`refs/heads/main` → `main`，`refs/remotes/origin/main` → `origin/main`。 */
+function shortRef(ref: string): string {
+  return ref.replace(/^refs\/heads\//, '').replace(/^refs\/remotes\//, '')
+}
+
 /** 仓库是否跟踪该文件。 */
 export function gitTracksFile(repoPath: string, file: string): boolean {
   return git(repoPath, ['cat-file', '-e', `HEAD:${file}`]).ok
@@ -319,8 +338,17 @@ export function gitTracksFile(repoPath: string, file: string): boolean {
 /**
  * 校验单篇笔记的锚点。`repos` 为 仓库名 → 绝对路径。
  * 返回违规清单（空数组即通过）。调用方应先跑 checkRepoRoots 确认每个路径都是独立仓库根。
+ *
+ * `warnings`（可选，由调用方传入数组收集）：不判红的提示。目前只有一种——声明的分支已被删除
+ * （常见于合并后删 feature 分支），但声明的 commit 仍被任意本地/远程分支可达：锚点事实仍成立，
+ * 放行并提醒改锚到集成分支。commit 完全不可达（squash 合并）仍进违规清单。
  */
-export function verifyAnchors(noteRel: string, text: string, repos: Map<string, string>): string[] {
+export function verifyAnchors(
+  noteRel: string,
+  text: string,
+  repos: Map<string, string>,
+  warnings?: string[],
+): string[] {
   const { repos: declared, errors } = parseAnchors(text)
   const out = errors.map(e => `anchors: ${noteRel} — ${e}`)
   for (const d of declared) {
@@ -332,7 +360,32 @@ export function verifyAnchors(noteRel: string, text: string, repos: Map<string, 
     if (d.notInvolved) continue
     const branch = d.branch ?? ''
     if (!gitHasBranch(path, branch)) {
-      out.push(`anchors: ${noteRel} — 仓库 ${d.name} 的分支 ${branch} 不存在`)
+      // 分支被删/改名：降级为按 commit 的可达性判。全部 commit 仍可达 → 放行 + 提示；
+      // 任一 commit 不存在或不在任何分支上 → 仍 fail-closed
+      const problems: string[] = []
+      const via = new Set<string>()
+      for (const sha of d.commits) {
+        if (!gitHasCommit(path, sha)) {
+          problems.push(`仓库 ${d.name} 中不存在 commit ${sha}`)
+          continue
+        }
+        const refs = gitRefsContaining(path, sha)
+        const first = refs[0]
+        if (first === undefined) {
+          problems.push(
+            `仓库 ${d.name} 的分支 ${branch} 不存在，且 commit ${sha} 不在任何本地或远程分支上（squash 合并后是这样）；请把锚点改到集成分支上的合并 commit`,
+          )
+          continue
+        }
+        via.add(shortRef(first))
+      }
+      if (problems.length > 0) {
+        for (const p of problems) out.push(`anchors: ${noteRel} — ${p}`)
+        continue
+      }
+      warnings?.push(
+        `anchors: ${noteRel} — 仓库 ${d.name} 的分支 ${branch} 不存在，但 commits ${d.commits.map(c => `\`${c}\``).join(' ')} 仍可从 ${[...via].map(r => `\`${r}\``).join('、')} 到达，锚点视为有效；建议改锚到集成分支（见 references/note-format.md）`,
+      )
       continue
     }
     for (const sha of d.commits) {

@@ -54,9 +54,11 @@ for (const note of active) {
   }
   const rawLines = toLines(text)
   const hit = new Set<string>()
+  const commentState = { open: false }
   for (const line of fenceAwareLines(text)) {
+    const targets = localLinkTargets(line.text, commentState)
     if (isIndentedCodeBlock(line.text, rawLines[line.index - 1])) continue
-    for (const target of localLinkTargets(line.text)) {
+    for (const target of targets) {
       const resolved = resolve(dirname(join(notesRoot, note.rel)), target)
       if (resolved !== absOf(note.rel)) hit.add(resolved)
     }
@@ -79,9 +81,16 @@ const rows = notes
     } catch {
       // 不可读由门禁 1 报
     }
+    // 文件名日期不保证真实（门禁 1 只校验形态）：算不出天数的排最后并显示 `?天`，不能打成 NaN
     return { rel: n.rel, days: daysBetween(n.date, now), words: wordCount(text), links: inbound.get(absOf(n.rel)) ?? 0 }
   })
-  .sort((a, b) => b.days - a.days)
+  .sort((a, b) => {
+    const aOk = Number.isFinite(a.days)
+    const bOk = Number.isFinite(b.days)
+    if (aOk && bOk) return (b.days - a.days) || a.rel.localeCompare(b.rel)
+    if (aOk !== bOk) return aOk ? -1 : 1
+    return a.rel.localeCompare(b.rel)
+  })
 
 console.log(
   `audit-notes: implemented ${counts.implemented ?? 0} 篇 · ${ARCHIVE_DIR} ${counts[ARCHIVE_DIR] ?? 0} 篇 · proposed ${counts.proposed ?? 0} 篇 · rejected ${counts.rejected ?? 0} 篇`,
@@ -92,5 +101,8 @@ if (rows.length === 0) {
   console.log('implemented/ 下没有笔记，无候选。')
 } else {
   console.log('按存续天数降序：')
-  for (const r of rows) console.log(`  ${r.days}天  ${r.words}字  ${r.links}入链  ${r.rel}`)
+  for (const r of rows) {
+    const age = Number.isFinite(r.days) ? `${r.days}天` : '?天'
+    console.log(`  ${age}  ${r.words}字  ${r.links}入链  ${r.rel}`)
+  }
 }

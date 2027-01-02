@@ -21,6 +21,48 @@ export function toLines(text: string): string[] {
   return text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n')
 }
 
+/**
+ * 剥掉一行里的行内代码 span。
+ *
+ * CommonMark：n 个反引号开启的 span 必须由恰好 n 个反引号闭合；找不到闭合就按字面量处理。
+ * 行内代码里的 `{{...}}`、示例链接都不是文档结构，门禁 1 与门禁 2 同口径先剥再判。
+ */
+export function stripInlineCode(line: string): string {
+  let out = ''
+  let i = 0
+  while (i < line.length) {
+    if (line.charAt(i) !== '`') {
+      out += line.charAt(i)
+      i++
+      continue
+    }
+    let n = 0
+    while (line.charAt(i + n) === '`') n++
+    let j = i + n
+    let close = -1
+    while (j < line.length) {
+      if (line.charAt(j) !== '`') {
+        j++
+        continue
+      }
+      let m = 0
+      while (line.charAt(j + m) === '`') m++
+      if (m === n) {
+        close = j
+        break
+      }
+      j += m
+    }
+    if (close === -1) {
+      out += line.slice(i, i + n)
+      i += n
+      continue
+    }
+    i = close + n
+  }
+  return out
+}
+
 interface Fence {
   /** 围栏字符：`` ` `` 或 `~`。 */
   char: string

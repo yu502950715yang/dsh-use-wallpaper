@@ -11,7 +11,7 @@
  * 建目录、写 .gitignore 片段与 .agents/intent-notes/config.yml。
  * 不提交、不修改任何既有文件的内容（.gitignore 仅追加缺失段）。
  */
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, appendFileSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync, appendFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { AGENT_NOTE_CLASSES, AGENT_NOTE_LIFECYCLES, ARCHIVE_DIR } from './note-tree.ts'
@@ -34,6 +34,11 @@ const projectRoot = resolve(target)
 
 if (!existsSync(projectRoot)) {
   console.error(`init: 项目根不存在：${projectRoot}`)
+  process.exit(1)
+}
+// 目标存在但不是目录（传了文件）：继续往下 readdirSync 会抛 ENOTDIR 裸栈
+if (!statSync(projectRoot).isDirectory()) {
+  console.error(`init: 项目根不是目录：${projectRoot}`)
   process.exit(1)
 }
 

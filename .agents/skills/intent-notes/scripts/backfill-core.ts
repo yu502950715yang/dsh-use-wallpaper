@@ -93,9 +93,20 @@ function pushFiles(lines: string[], files: string[]): void {
   for (const f of files) lines.push(`  - \`${f}\``)
 }
 
+/** 集成分支名（按优先级）：锚点写在短命 feature 分支上，合并删分支后会失效（见 references/note-format.md）。 */
+const INTEGRATION_BRANCHES = ['main', 'master'] as const
+
+/** 从包含该 commit 的分支里挑锚点要写的那个：优先集成分支，没有就退回第一个。 */
+export function pickPrimaryBranch(branches: readonly string[]): string | undefined {
+  for (const name of INTEGRATION_BRANCHES) {
+    if (branches.includes(name)) return name
+  }
+  return branches[0]
+}
+
 /** 渲染成可贴进笔记的 markdown 片段。 */
 export function renderBackfill(ctx: CommitContext, matchedNotes: string[]): string {
-  const primaryBranch = ctx.branches[0]
+  const primaryBranch = pickPrimaryBranch(ctx.branches)
   // 没有分支就整段不出：段内写 `(未知分支)` 或提示行都会被自家门禁判红
   // （前者过不了 verifyAnchors，后者过不了 parseAnchors），等于制造必红片段。
   // 但事实载荷仍要给出——AI 补写笔记靠的就是它，丢了它这条命令在无分支场景下几乎没用。

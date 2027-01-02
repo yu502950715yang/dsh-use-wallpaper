@@ -28,9 +28,12 @@ for (const note of notes) {
   }
   // 必须按围栏解析：记录本格式的笔记会在代码块里引示例链接，扫全文会把示例当断链误红
   const rawLines = toLines(text)
+  // 跨行 HTML 注释的状态按笔记逐行延续：注释里的示例链接不是真链接
+  const commentState = { open: false }
   for (const line of fenceAwareLines(text)) {
+    const targets = localLinkTargets(line.text, commentState)
     if (isIndentedCodeBlock(line.text, rawLines[line.index - 1])) continue
-    for (const target of localLinkTargets(line.text)) {
+    for (const target of targets) {
       if (target === '') continue
       const resolved = resolve(dirname(abs), target)
       if (!existsSync(resolved)) {

@@ -59,6 +59,7 @@ if (rootIssues.length > 0) {
 }
 
 const { notes, errors } = walkAgentNoteTree(notesRoot)
+const warnings: string[] = []
 let checked = 0
 for (const note of notes) {
   if (note.lifecycle === 'archived') continue // 归档笔记已冻结，锚点不再实时校验
@@ -71,10 +72,16 @@ for (const note of notes) {
     errors.push(`anchors: ${note.rel} — 不可读`)
     continue
   }
-  errors.push(...verifyAnchors(note.rel, text, repos))
+  errors.push(...verifyAnchors(note.rel, text, repos, warnings))
+}
+
+// 放宽为放行时必须让人看见提示，不能静默绿；有违规时也一并打出，避免修完才看到第二层问题
+const printWarnings = (write: (line: string) => void): void => {
+  for (const w of warnings) write(`提示：${w}`)
 }
 
 if (errors.length === 0) {
+  printWarnings(line => console.log(line))
   // 0 篇时「锚点全部有效」是无信息的断言：与门禁 1/2 同口径，点明根目录可能写错
   console.log(
     checked === 0
@@ -83,6 +90,7 @@ if (errors.length === 0) {
   )
   process.exit(0)
 }
+printWarnings(line => console.error(line))
 console.error('verify-note-anchors: 发现违规：')
 for (const e of errors) console.error(`  ${e}`)
 process.exit(1)

@@ -14,7 +14,7 @@
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { walkAgentNoteTree } from './note-tree.ts'
-import { parseNote, toLines } from './note-text.ts'
+import { parseNote, stripInlineCode, toLines } from './note-text.ts'
 
 /** 状态行语法，按生命周期区分。注意 rejected 用 em dash。 */
 const STATUS: Record<string, RegExp> = {
@@ -43,7 +43,7 @@ const ARCHIVED_LINE = /^Archived: \d{4}-\d{2}-\d{2}$/
 /** 备选方案未记录的显式标记：仅用于从存量文档收割、原始材料确实没写备选的笔记。 */
 const ALTERNATIVES_NOT_RECORDED = '<!-- alternatives: not-recorded -->'
 
-/** 未替换的模板占位。`prose` 已剔代码围栏，引用模板语法的笔记不会被误伤。 */
+/** 未替换的模板占位。代码围栏与行内代码都已剥掉，引用模板语法的笔记不会被误伤。 */
 const PLACEHOLDER = /\{\{[^}]*\}\}/
 
 const root = resolve(process.argv[2] ?? join(process.cwd(), '.agents', 'notes'))
@@ -101,8 +101,9 @@ for (const note of notes) {
   if (!hasAlternatives && !marked) {
     fail('missing `## Alternatives considered`（存量收割的笔记若原始材料确实未记录备选，写 `<!-- alternatives: not-recorded -->`）')
   }
-  // 模板占位没填完等于没写：门禁 3 能抓到锚点段里的占位，正文里的必须在这里抓
-  if (prose.some(l => PLACEHOLDER.test(l))) {
+  // 模板占位没填完等于没写：门禁 3 能抓到锚点段里的占位，正文里的必须在这里抓。
+  // 行内代码里的 `{{...}}` 是示例（记录模板语法的笔记会这样写），先剥掉再判
+  if (prose.some(l => PLACEHOLDER.test(stripInlineCode(l)))) {
     fail('正文仍有未替换的模板占位 `{{...}}`；占位要么填成真实内容，要么整行删掉')
   }
 }
